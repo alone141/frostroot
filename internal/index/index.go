@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -139,11 +140,19 @@ func (x *Index) Sources() (searched, missing []string) {
 type loweredEntry struct{ name, description string }
 
 // CacheDir returns where index files belong for this user:
-// $XDG_CACHE_HOME/frostroot/index, or the specification's default under the
-// home directory. "" when neither is known, which Open treats as no cache.
+// $XDG_CACHE_HOME/frostroot/index, or else, on Windows, the user's local
+// application data, %LOCALAPPDATA%\frostroot\index, where Windows keeps a
+// cache, and elsewhere the specification's default under the home
+// directory. "" when none is known, which Open treats as no cache.
 func CacheDir(getenv func(string) string) string {
 	if cacheHome := getenv("XDG_CACHE_HOME"); filepath.IsAbs(cacheHome) {
 		return filepath.Join(cacheHome, "frostroot", "index")
+	}
+	if runtime.GOOS == "windows" {
+		if localAppData := getenv("LOCALAPPDATA"); filepath.IsAbs(localAppData) {
+			return filepath.Join(localAppData, "frostroot", "index")
+		}
+		return ""
 	}
 	if home := getenv("HOME"); filepath.IsAbs(home) {
 		return filepath.Join(home, ".cache", "frostroot", "index")
