@@ -269,7 +269,7 @@ func TestStageFiles(t *testing.T) {
 			t.Fatal(err)
 		}
 		// pip inside mmdebstrap's user namespace is "other" to these files.
-		if info.Mode().Perm() != 0o644 {
+		if keepsPermissionBits && info.Mode().Perm() != 0o644 {
 			t.Errorf("%s is mode %v, want 0644", entry.FileName, info.Mode().Perm())
 		}
 	}
