@@ -15,8 +15,10 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -39,9 +41,7 @@ func buildRoot(t *testing.T, files map[string]string) string {
 			t.Fatal(err)
 		}
 		if target, isLink := strings.CutPrefix(content, "-> "); isLink {
-			if err := os.Symlink(target, path); err != nil {
-				t.Fatal(err)
-			}
+			symlink(t, target, path)
 			continue
 		}
 		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
@@ -49,6 +49,25 @@ func buildRoot(t *testing.T, files map[string]string) string {
 		}
 	}
 	return root
+}
+
+// errPrivilegeNotHeld is Windows' ERROR_PRIVILEGE_NOT_HELD, which making
+// a symbolic link fails with for a user who may not make one.
+const errPrivilegeNotHeld = syscall.Errno(1314)
+
+// symlink makes a symbolic link at path to target, as the Linux systems
+// capture reads are full of. Windows lets only an administrator, or any
+// user in developer mode, make one; for any other user the test is skipped,
+// since what it checks is how a link is read. Any other failure fails it.
+func symlink(t *testing.T, target, path string) {
+	t.Helper()
+	err := os.Symlink(target, path)
+	if runtime.GOOS == "windows" && errors.Is(err, errPrivilegeNotHeld) {
+		t.Skipf("this Windows user may not make a symbolic link, which the test needs: %v", err)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
 // md5Of returns the checksum dpkg would record for content.
