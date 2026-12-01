@@ -125,9 +125,22 @@ func SystemPoolWith(extraPEM []byte) (*x509.CertPool, error) {
 	return pool, nil
 }
 
+// tlsHandshakeTimeout bounds one TLS handshake, verification included. The
+// default transport's 10 seconds is too short on Windows: there Go asks
+// Windows' own chain builder first, and for a certificate whose root Windows
+// does not hold, Windows tries to fetch its root list from Windows Update.
+// On a network that blocks Windows Update, as a teaching lab behind TLS
+// inspection may, that wait was measured at 15 seconds on a Windows 10 1809
+// machine, once per process; the first index or key fetch then timed out
+// before Windows gave up, even for a certificate --ca-bundle names. Thirty
+// seconds lets it give up and the verification finish, and still bounds the
+// handshake; a caller's context cancels it sooner.
+const tlsHandshakeTimeout = 30 * time.Second
+
 // Transport returns a transport that verifies against pool, keeping
-// everything else the default one does, the proxy environment above all. A
-// nil pool returns a plain clone, which verifies against the host's roots.
+// everything else the default one does, the proxy environment above all,
+// except that a handshake may take tlsHandshakeTimeout. A nil pool verifies
+// against the host's roots.
 //
 // insecure verifies nothing: any certificate is accepted, from anyone, and
 // pool is not consulted. It is what --insecure asks for, on a network whose
@@ -136,9 +149,10 @@ func SystemPoolWith(extraPEM []byte) (*x509.CertPool, error) {
 func Transport(pool *x509.CertPool, insecure bool) *http.Transport {
 	transport, isTransport := http.DefaultTransport.(*http.Transport)
 	if !isTransport {
-		return &http.Transport{Proxy: http.ProxyFromEnvironment, TLSClientConfig: tlsConfig(pool, insecure)}
+		return &http.Transport{Proxy: http.ProxyFromEnvironment, TLSClientConfig: tlsConfig(pool, insecure), TLSHandshakeTimeout: tlsHandshakeTimeout}
 	}
 	clone := transport.Clone()
+	clone.TLSHandshakeTimeout = tlsHandshakeTimeout
 	if pool != nil || insecure {
 		clone.TLSClientConfig = tlsConfig(pool, insecure)
 	}
