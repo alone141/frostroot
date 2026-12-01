@@ -7,12 +7,14 @@
 # usage: scripts/check.sh [--only STEPS] [--skip STEPS] [-- GO-TEST-ARGS...]
 #
 #   STEPS is a comma-separated list of:
-#     fmt vet test windows shellcheck lint vuln fuzz
+#     fmt vet test windows windows-test shellcheck lint vuln fuzz
 #   The default runs every step but vuln, which needs the network and can
-#   turn red on any day a vulnerability is disclosed, so it runs when asked,
-#   and fuzz, which runs every fuzz target for FROSTROOT_FUZZTIME (10s by
-#   default) each; their seed corpora run with the test step anyway.
-#   GO-TEST-ARGS replace ./... for the test step:
+#   turn red on any day a vulnerability is disclosed, so it runs when asked;
+#   fuzz, which runs every fuzz target for FROSTROOT_FUZZTIME (10s by
+#   default) each, their seed corpora running with the test step anyway;
+#   and windows-test, which runs go test ./..., without -race, where go env
+#   GOOS is windows, and fails anywhere else, saying so.
+#   GO-TEST-ARGS replace ./... for the test and windows-test steps:
 #     scripts/check.sh --only test -- -run TestInsecure ./internal/cli/
 #
 # Every step runs even when an earlier one fails, and the summary names the
@@ -22,7 +24,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 2
 
-allSteps=(fmt vet test windows shellcheck lint vuln fuzz)
+allSteps=(fmt vet test windows windows-test shellcheck lint vuln fuzz)
 defaultSteps=(fmt vet test windows shellcheck lint)
 # Bump together with release.yml, which installs the same version.
 govulncheckVersion=v1.8.0
@@ -161,6 +163,25 @@ step_windows() {
 	GOOS=windows go build ./... && GOOS=windows go vet ./...
 }
 
+step_windows_test() {
+	# The unit tests on Windows itself, where Go is Windows' own: the
+	# windows step compiles them but runs none. Without -race, which on
+	# Windows needs cgo and a C compiler. Anywhere else the step fails, as
+	# the lint and shellcheck steps do without their tools: a step that
+	# passed there would report tests nobody ran.
+	local goos
+	goos=$(go env GOOS) || return 1
+	if [ "$goos" != windows ]; then
+		echo "windows-test runs only where go env GOOS is windows, and here it is $goos; elsewhere, cross-compile the test binaries and run them on Windows, as AGENTS.md's \"On a Windows checkout\" says"
+		return 1
+	fi
+	if [ "${#testArgs[@]}" -eq 0 ]; then
+		go test ./...
+	else
+		go test "${testArgs[@]}"
+	fi
+}
+
 step_shellcheck() {
 	# Every shell script under scripts/, the e2e scenarios among them. The
 	# hooks and scripts the builder renders are not files here: a unit test
@@ -234,7 +255,7 @@ for step in "${allSteps[@]}"; do
 	fi
 	begin "$step"
 	started=$(date +%s)
-	if "step_$step"; then
+	if "step_${step//-/_}"; then
 		result=ok
 	else
 		result=FAILED

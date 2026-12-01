@@ -1372,6 +1372,15 @@ indexes, recipes and what a build reads back out of its image, has a fuzz
 target whose seeds run with the tests; `scripts/check.sh --only fuzz`
 fuzzes each for a while, and CI does so every week.
 
+On Windows, with Go for Windows installed, `scripts/check.sh --only
+windows-test` runs the same tests on Windows itself, from Git Bash, without
+the race detector, which needs cgo there; anywhere else that step fails and
+says so, rather than pass with nothing run. Without Go on Windows,
+cross-compile a package's tests where Go is (`GOOS=windows go test -c`) and
+run the binary on Windows, as [AGENTS.md](AGENTS.md) describes. A test of
+something Windows lacks, Unix permission bits or a symbolic link a user may
+not make, skips there and says why.
+
 ```sh
 scripts/integration.sh
 ```

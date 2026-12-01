@@ -32,7 +32,10 @@ That runs, in order:
 
 Every step runs even when one fails, and the summary names the failures.
 `--only` and `--skip` choose steps, and `--only vuln` runs govulncheck
-against the toolchain go.mod pins. CI runs the same script on every pull
+against the toolchain go.mod pins. `--only windows-test` runs `go test
+./...`, without `-race`, which needs cgo on Windows, where `go env GOOS`
+is `windows`, that is with Go for Windows on Windows itself; anywhere else
+it fails and says so, since a pass there would report tests nobody ran. CI runs the same script on every pull
 request and every push to `master`. On a Windows checkout the toolchain
 lives in WSL, so run it as `scripts/wsl.sh scripts/check.sh` from Git Bash
 or `.\scripts\wsl.ps1 scripts/check.sh` from PowerShell.
