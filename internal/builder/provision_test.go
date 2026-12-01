@@ -261,6 +261,7 @@ func TestShellQuoteSurvivesTheShell(t *testing.T) {
 }
 
 func TestCustomizeHooksOrderAndContent(t *testing.T) {
+	requireUnix(t, "slash-separated paths, which the hooks' files in a Linux build's stage are joined with")
 	stage := sampleStage("/w/stage")
 	stage.AptListsDir = "/w/stage/lists"
 	stage.ExtendedStatesPath = "/w/stage/extended-states"
@@ -446,6 +447,7 @@ func TestProvisionHookRunsTheStagedScriptWithHostilePaths(t *testing.T) {
 	// The work directory comes from XDG_CACHE_HOME, so its path is not ours to
 	// choose. Run the real hook text with a stand-in for chroot and check that
 	// the staged script, and only it, runs.
+	requireUnix(t, `file names that hold a double quote`)
 	stageDir := filepath.Join(t.TempDir(), `it's a "dir" $(touch pwned) `+"`id`")
 	if err := os.MkdirAll(stageDir, 0o755); err != nil {
 		t.Fatal(err)

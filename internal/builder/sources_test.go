@@ -163,8 +163,8 @@ func TestBuildWithSources(t *testing.T) {
 	hooks := strings.Join(spec.CustomizeHooks, "\n")
 	for _, wantHook := range []string{
 		`mkdir -p "$1/etc/apt/keyrings"`,
-		"upload '" + stageKeys + "/frostroot-docker.gpg' /etc/apt/keyrings/frostroot-docker.gpg",
-		"upload '" + stageKeys + "/frostroot-ppa-git-core-ppa.gpg' /etc/apt/keyrings/frostroot-ppa-git-core-ppa.gpg",
+		"upload '" + filepath.Join(stageKeys, "frostroot-docker.gpg") + "' /etc/apt/keyrings/frostroot-docker.gpg",
+		"upload '" + filepath.Join(stageKeys, "frostroot-ppa-git-core-ppa.gpg") + "' /etc/apt/keyrings/frostroot-ppa-git-core-ppa.gpg",
 		"' /etc/apt/sources.list",
 	} {
 		if !strings.Contains(hooks, wantHook) {

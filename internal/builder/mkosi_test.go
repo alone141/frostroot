@@ -191,6 +191,7 @@ func TestMkosiPreflightRefusesADnfThatDoesNotRun(t *testing.T) {
 }
 
 func TestMkosiPreflightRefusesAWorkRootTheNamespaceCannotEnter(t *testing.T) {
+	requireUnix(t, "POSIX permission bits, which make a directory others cannot enter")
 	unreachable := filepath.Join(t.TempDir(), "home")
 	if err := os.Mkdir(unreachable, 0o750); err != nil {
 		t.Fatal(err)

@@ -138,6 +138,7 @@ func runFedoraScript(t *testing.T, script string, stubs map[string]string, env m
 // substitute if it were ever unquoted.
 func hostileDir(t *testing.T, name string) string {
 	t.Helper()
+	requireUnix(t, "file names that hold a double quote")
 	dir := filepath.Join(t.TempDir(), `it's a "`+name+`" $(touch pwned) `+"`id`")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)

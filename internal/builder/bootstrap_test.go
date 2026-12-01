@@ -47,6 +47,7 @@ func createReachableDir(t *testing.T) string {
 // cannot enter, like a 0750 home directory.
 func createUnreachableDir(t *testing.T) string {
 	t.Helper()
+	requireUnix(t, "POSIX permission bits, which make a directory others cannot enter")
 	directory := filepath.Join(createReachableDir(t), "closed")
 	if err := os.Mkdir(directory, 0o750); err != nil {
 		t.Fatal(err)
@@ -140,6 +141,7 @@ func TestMmdebstrapCommandLine(t *testing.T) {
 	if !slices.Equal(args, wantArgs) {
 		t.Errorf("args =\n%s\nwant\n%s", strings.Join(args, "\n"), strings.Join(wantArgs, "\n"))
 	}
+	requireUnix(t, "slash-separated paths, which TMPDIR in a Linux build's work directory is joined with")
 	if wantEnvironment := []string{"TMPDIR=/w/tmp", "SOURCE_DATE_EPOCH=1758067200"}; !slices.Equal(environment, wantEnvironment) {
 		t.Errorf("environment = %q, want TMPDIR inside the work directory and the epoch", environment)
 	}
@@ -166,6 +168,7 @@ func TestMmdebstrapCommandLineForATree(t *testing.T) {
 	if !slices.Equal(args, wantArgs) {
 		t.Errorf("args =\n%s\nwant\n%s", strings.Join(args, "\n"), strings.Join(wantArgs, "\n"))
 	}
+	requireUnix(t, "slash-separated paths, which TMPDIR in a Linux build's work directory is joined with")
 	if want := []string{"TMPDIR=/w/disk-tools/tmp"}; !slices.Equal(environment, want) {
 		t.Errorf("environment = %q, want %q", environment, want)
 	}
@@ -198,6 +201,7 @@ func TestMmdebstrapCommandLineDefaultsAndOptionalFlags(t *testing.T) {
 	if strings.Contains(joinedArgs, "--include") {
 		t.Errorf("args = %q, want no --include when there is nothing to include", joinedArgs)
 	}
+	requireUnix(t, "slash-separated paths, which TMPDIR in a Linux build's work directory is joined with")
 	if wantEnvironment := []string{"TMPDIR=/w/tmp"}; !slices.Equal(environment, wantEnvironment) {
 		t.Errorf("environment = %q, want no SOURCE_DATE_EPOCH when the spec sets none", environment)
 	}
@@ -336,15 +340,16 @@ func TestMmdebstrapRunPreparesTMPDIR(t *testing.T) {
 		t.Fatalf("recorded %+v, want mmdebstrap to run once", record)
 	}
 	temporaryDir := filepath.Join(spec.WorkDir, "tmp")
+	if !slices.Contains(record.environment, "TMPDIR="+temporaryDir) {
+		t.Errorf("environment = %q, want TMPDIR=%s", record.environment, temporaryDir)
+	}
 	temporaryDirInfo, err := os.Stat(temporaryDir)
 	if err != nil {
 		t.Fatal(err)
 	}
+	requireUnix(t, "POSIX permission bits and the sticky bit")
 	if mode := temporaryDirInfo.Mode(); mode.Perm() != 0o777 || mode&os.ModeSticky == 0 {
 		t.Errorf("TMPDIR mode = %v, want sticky and world-writable", mode)
-	}
-	if !slices.Contains(record.environment, "TMPDIR="+temporaryDir) {
-		t.Errorf("environment = %q, want TMPDIR=%s", record.environment, temporaryDir)
 	}
 }
 
@@ -556,6 +561,7 @@ func TestMmdebstrapPreflight(t *testing.T) {
 		lookPath    func(string) (string, error)
 		kernel      map[string]string // the files under /proc/sys it reads; nil has none
 		spec        BootstrapSpec
+		unreachable bool // the spec's work directory is made one the namespace cannot enter
 		wantError   error
 		wantInError string
 	}{
@@ -639,10 +645,11 @@ func TestMmdebstrapPreflight(t *testing.T) {
 			wantError: ErrNoKeyring,
 		},
 		{
-			name:      "work root unreachable",
-			lookPath:  mmdebstrapFound,
-			spec:      BootstrapSpec{KeyringPath: createKeyringFile(t), WorkDir: filepath.Join(createUnreachableDir(t), "frostroot")},
-			wantError: ErrBadWorkRoot,
+			name:        "work root unreachable",
+			lookPath:    mmdebstrapFound,
+			spec:        BootstrapSpec{KeyringPath: createKeyringFile(t)},
+			unreachable: true,
+			wantError:   ErrBadWorkRoot,
 		},
 		{
 			name:     "all fine",
@@ -652,6 +659,9 @@ func TestMmdebstrapPreflight(t *testing.T) {
 	}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
+			if testCase.unreachable {
+				testCase.spec.WorkDir = filepath.Join(createUnreachableDir(t), "frostroot")
+			}
 			bootstrapper := Mmdebstrap{LookPath: testCase.lookPath, ReadFile: kernelFiles(testCase.kernel), CurrentUID: uidFunc(1000), Mode: testCase.mode}
 			err := bootstrapper.Preflight(testCase.spec)
 			if testCase.wantError == nil {
@@ -690,6 +700,7 @@ func (b *synchronizedBuffer) String() string {
 }
 
 func TestRunInterruptiblySignalsTheWholeProcessGroup(t *testing.T) {
+	requireUnix(t, "process groups and SIGINT")
 	// mmdebstrap's main process reacts to SIGINT by waiting for its worker,
 	// relying on a terminal to deliver Ctrl-C to the whole process group. So
 	// canceling must signal the group, or a build stopped with kill, timeout
@@ -818,7 +829,13 @@ func TestRunInterruptiblyDropsTheHostsPythonEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "unset:unset:unset:/work/dir:" + os.Getenv("PATH"); output.String() != want {
+	// PATH as sh shows the host's, which Git Bash's sh on Windows rewrites
+	// into its own form.
+	hostPath, err := exec.Command("sh", "-c", `printf %s "$PATH"`).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "unset:unset:unset:/work/dir:" + string(hostPath); output.String() != want {
 		t.Fatalf("the child saw %q, want %q: nothing of the host's Python, and the rest as it was", output.String(), want)
 	}
 }

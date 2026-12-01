@@ -39,6 +39,7 @@ func (h *fakeHost) bubblewrap(uid int) *Bubblewrap {
 // program's arguments after "--", every path an argument of its own
 // however hostile.
 func TestBubblewrapCommandLine(t *testing.T) {
+	requireUnix(t, "slash-separated paths, which bwrap's binds in a Linux build's tree are joined with")
 	run := ToolRun{
 		TreeDir:         "/var/tmp/frostroot 1000/build-1/disk-tools/tree",
 		WorkDir:         "/var/tmp/frostroot 1000/build-1/it's --here",
@@ -289,6 +290,7 @@ func TestBubblewrapPreflightRefusesWSL1(t *testing.T) {
 // tree's files belong to the subordinate ids mmdebstrap mapped, and rm
 // runs in a namespace that maps them again; root's rm needs none.
 func TestBubblewrapRemovesTheTreeInTheNamespaceThatMadeIt(t *testing.T) {
+	requireUnix(t, "slash-separated absolute paths, which a Linux build's tree must be below the root by")
 	tree := "/var/tmp/frostroot-1000/build-1/disk tools/tree"
 	for _, testCase := range []struct {
 		uid  int
@@ -601,7 +603,7 @@ func TestDiskBuildFailsWhenTheTreeCannotBeMade(t *testing.T) {
 		t.Fatalf("Build = %v, want the tree's failure with mmdebstrap's words", err)
 	}
 	var bootstrapErr *BootstrapError
-	if !errors.As(err, &bootstrapErr) || bootstrapErr.LogFile != "disk-tools/mmdebstrap.log" || bootstrapErr.Program != "mmdebstrap" {
+	if !errors.As(err, &bootstrapErr) || bootstrapErr.LogFile != filepath.Join("disk-tools", "mmdebstrap.log") || bootstrapErr.Program != "mmdebstrap" {
 		t.Errorf("Build = %#v, want it to name the tree's own log", err)
 	}
 	if bootstrapper.runCount != 0 {
