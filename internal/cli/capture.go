@@ -30,7 +30,9 @@ frostroot-capture.md, a report of everything a recipe cannot carry (pip and
 npm installs, /opt, edits to /etc, dotfiles...). Reads package metadata and
 a few configuration files; the only files it copies are the public signing
 keys of apt sources and the certificate authorities the machine added under
-/usr/local/share/ca-certificates, both public; needs no root.
+/usr/local/share/ca-certificates, both public; needs no root. On Windows it
+exits 1: run it inside the WSL distribution, or on the Linux machine, to
+capture.
 
 ` + indexUsageText
 
@@ -44,6 +46,12 @@ func (a *App) runCapture(args []string) int {
 		return exitCode
 	}
 	if !a.checkIndexFlags("capture", indexOptions) {
+		return exitUserError
+	}
+	// Only Windows is refused: another system may have a Linux tree mounted
+	// for --root, and capture there does what it always did.
+	if a.GOOS == "windows" {
+		a.stderrf("frostroot: capture reads an installed Ubuntu system from the inside, and Windows is not one; run it inside the WSL distribution, or on the Linux machine, to capture\n")
 		return exitUserError
 	}
 	recipePath := filepath.Join(a.RecipeDir, recipeFileName)
