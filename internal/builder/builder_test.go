@@ -914,7 +914,14 @@ func editVendoredLock(edit func(lock *recipe.Lockfile)) func(t *testing.T, optio
 
 func writeVendoredLock(t *testing.T, options Options) recipe.Lockfile {
 	t.Helper()
-	if _, err := buildWith(&fakeBootstrapper{}, options); err != nil {
+	return writeVendoredLockOf(t, sampleRecipe(), options)
+}
+
+// writeVendoredLockOf is writeVendoredLock for imageRecipe, whose name is
+// sampleRecipe's.
+func writeVendoredLockOf(t *testing.T, imageRecipe recipe.Recipe, options Options) recipe.Lockfile {
+	t.Helper()
+	if _, err := (&Builder{Bootstrapper: &fakeBootstrapper{}}).Build(context.Background(), imageRecipe, options); err != nil {
 		t.Fatal(err)
 	}
 	lockPath := filepath.Join(options.RecipeDir, LockFileName)

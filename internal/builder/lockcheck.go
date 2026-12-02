@@ -130,12 +130,18 @@ var (
 	lockDebArchPattern       = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 	lockPythonVersionPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+!_-]*$`)
 	lockSHA256Pattern        = regexp.MustCompile(`^[0-9A-Fa-f]{64}$`)
-	// lockSourceLinePattern is a line SourceLines renders: the archive's,
-	// or an extra source's with its keyring under ImageKeyringDir.
-	// The URL may not start with "[", so that an option of any other kind
-	// is no URL either.
-	lockSourceLinePattern = regexp.MustCompile(`^deb (\[signed-by=` + regexp.QuoteMeta(ImageKeyringDir) + `/frostroot-[a-z0-9][a-z0-9-]*\.gpg\] )?([^\s\[]\S*) (\S+)((?: \S+)+)$`)
+	// lockSourceLinePattern is a line SourceLines or UnverifiedSourceLines
+	// renders: the archive's, the archive's of a mirror the recipe names
+	// unverified, or an extra source's with its keyring under
+	// ImageKeyringDir. The URL may not start with "[", so that an option of
+	// any other kind is no URL either. Which lines may carry which option is
+	// checkLockSourceLines' to say.
+	lockSourceLinePattern = regexp.MustCompile(`^deb (\[(?:signed-by=` + regexp.QuoteMeta(ImageKeyringDir) + `/frostroot-[a-z0-9][a-z0-9-]*\.gpg|trusted=yes)\] )?([^\s\[]\S*) (\S+)((?: \S+)+)$`)
 )
+
+// unverifiedLineOption is the option on a line of an unverified mirror, as
+// lockSourceLinePattern captures it.
+const unverifiedLineOption = distro.UnverifiedOption + " "
 
 // checkUbuntuLockEntries checks what an Ubuntu lock says that an offline
 // build passes on without looking again: every package's name, version and
@@ -164,7 +170,7 @@ func checkUbuntuLockEntries(lock recipe.Lockfile) error {
 		return fmt.Errorf("%w: pip_version %q is not a version", pool.ErrBadLock, lock.Python.PipVersion)
 	}
 	for _, line := range lock.Sources {
-		if err := checkLockSourceLine(line); err != nil {
+		if err := checkLockSourceLine(line, lock.MirrorUnverified); err != nil {
 			return fmt.Errorf("%w: source line %q: %w", pool.ErrBadLock, redactSourceLine(line), err)
 		}
 	}
@@ -187,13 +193,15 @@ func redactSourceLine(line string) string {
 	return redacted
 }
 
-// checkLockSourceLine reports why line is not a deb line SourceLines could
-// have written, or nil: an http or https URL with no credentials, a suite
-// and components, and no option but an extra source's signed-by keyring,
-// so no [trusted=yes].
-func checkLockSourceLine(line string) error {
+// checkLockSourceLine reports why line is not a deb line SourceLines or
+// UnverifiedSourceLines could have written, or nil: an http or https URL
+// with no credentials, a suite and components, and no option but an extra
+// source's signed-by keyring or, in a lock that says mirrorUnverified, an
+// unverified mirror's [trusted=yes]. A lock that does not say it is refused
+// the option in the words it always was.
+func checkLockSourceLine(line string, mirrorUnverified bool) error {
 	parts := lockSourceLinePattern.FindStringSubmatch(line)
-	if parts == nil {
+	if parts == nil || (parts[1] == unverifiedLineOption && !mirrorUnverified) {
 		return errors.New("not a deb line frostroot writes")
 	}
 	if err := recipe.CheckSourceURL(parts[2]); err != nil {
@@ -226,12 +234,22 @@ var archivePocketSuffixes = []string{"", "-updates", "-security"}
 // The lines must already have passed checkLockSourceLine. An archive line
 // may have any of the release's components, not all of them: a lock written
 // before v0.10 has main and universe only, and still rebuilds.
+//
+// A lock that says mirror_unverified was built from a mirror the recipe
+// named without a key. Its archive lines, and only they, carry
+// [trusted=yes], every one of them, at the lock's own mirror; and they are
+// the pockets that mirror had, the release's own always among them. A lock
+// without the field is held to the three pockets, and to no option on the
+// archive's lines, whatever its mirror: a lock of build --mirror is one.
 func checkLockSourceLines(lock recipe.Lockfile, release distro.Release) error {
 	archiveURL := release.ArchiveURL
 	if lock.Mirror != "" {
 		archiveURL = lock.Mirror
 	}
 	archiveURL = strings.TrimRight(archiveURL, "/")
+	if lock.MirrorUnverified && strings.TrimRight(lock.Mirror, "/") == "" {
+		return fmt.Errorf("%w: it says mirror_unverified and names no mirror", pool.ErrBadLock)
+	}
 	repositoryByKeyring := map[string]recipe.LockRepository{}
 	for _, repository := range lock.Repositories {
 		if _, named := repositoryByKeyring[KeyringFileName(repository.Name)]; named {
@@ -245,19 +263,27 @@ func checkLockSourceLines(lock recipe.Lockfile, release distro.Release) error {
 		if parts == nil {
 			return fmt.Errorf("%w: source line %q: not a deb line frostroot writes", pool.ErrBadLock, redactSourceLine(line))
 		}
-		signedBy, lineURL, suite, components := parts[1], strings.TrimRight(parts[2], "/"), parts[3], strings.Fields(parts[4])
+		option, lineURL, suite, components := parts[1], strings.TrimRight(parts[2], "/"), parts[3], strings.Fields(parts[4])
 		var err error
-		if signedBy == "" {
+		if option == "" || option == unverifiedLineOption {
 			err = checkArchiveSourceLine(lineURL, suite, components, archiveURL, release, seenPockets)
+			if err == nil {
+				err = checkArchiveLineOption(option, lock.MirrorUnverified)
+			}
 		} else {
-			keyring := strings.TrimSuffix(strings.TrimPrefix(signedBy, "[signed-by="+ImageKeyringDir+"/"), "] ")
+			keyring := strings.TrimSuffix(strings.TrimPrefix(option, "[signed-by="+ImageKeyringDir+"/"), "] ")
 			err = checkRepositorySourceLine(lineURL, suite, components, keyring, repositoryByKeyring, seenRepositories)
 		}
 		if err != nil {
 			return fmt.Errorf("%w: source line %q: %w", pool.ErrBadLock, redactSourceLine(line), err)
 		}
 	}
-	for _, suffix := range archivePocketSuffixes {
+	requiredPockets := archivePocketSuffixes
+	if lock.MirrorUnverified {
+		// The pockets the mirror had; the release's own always.
+		requiredPockets = []string{""}
+	}
+	for _, suffix := range requiredPockets {
 		if !seenPockets[release.Suite+suffix] {
 			return fmt.Errorf("%w: it records no source line for the archive's %s pocket", pool.ErrBadLock, release.Suite+suffix)
 		}
@@ -292,6 +318,20 @@ func checkArchiveSourceLine(lineURL, suite string, components []string, archiveU
 		if slices.Contains(components[:index], component) {
 			return fmt.Errorf("component %s appears twice", component)
 		}
+	}
+	return nil
+}
+
+// checkArchiveLineOption reports why an archive line's option, "" or
+// unverifiedLineOption, is not the one a build of the lock writes, or nil:
+// every archive line of a mirror the lock says is unverified carries
+// [trusted=yes], and no other line does.
+func checkArchiveLineOption(option string, mirrorUnverified bool) error {
+	switch {
+	case option == "" && mirrorUnverified:
+		return errors.New("the lock says mirror_unverified, and this line of the mirror does not say [trusted=yes]")
+	case option != "" && !mirrorUnverified:
+		return errors.New("[trusted=yes] is only on the lines of a mirror the lock says is mirror_unverified")
 	}
 	return nil
 }
@@ -557,16 +597,25 @@ func normalizedPythonNames(names []string) []string {
 
 // archiveDifferences says how the mirror the recipe's [archive] names
 // differs from the one the lock was built from, as repositoryDifferences
-// does for a source: another mirror is other packages. A recipe without
-// [archive] is compared with nothing here, so that a lock of build --mirror
-// rebuilds as it always did. The lock's URL is hostile input, and is quoted
-// as a refusal may quote one.
+// does for a source: another mirror is other packages, and a mirror used
+// unverified is other trust than an archive checked with Ubuntu's keyring.
+// A recipe without [archive] and a lock that does not say mirror_unverified
+// are compared with nothing here, so that a lock of build --mirror rebuilds
+// as it always did. The lock's URL is hostile input, and is quoted as a
+// refusal may quote one.
 func archiveDifferences(lock recipe.Lockfile, imageRecipe recipe.Recipe) []string {
-	wanted := strings.TrimRight(imageRecipe.ArchiveURL(), "/")
-	if wanted == "" || strings.TrimRight(lock.Mirror, "/") == wanted {
+	wanted, locked := strings.TrimRight(imageRecipe.ArchiveURL(), "/"), strings.TrimRight(lock.Mirror, "/")
+	switch {
+	case wanted == "" && lock.MirrorUnverified:
+		return []string{fmt.Sprintf("the recipe names no [archive], the lock was built from the mirror %s, unverified", describeLockMirror(lock.Mirror))}
+	case wanted == "":
 		return nil
+	case locked != wanted:
+		return []string{fmt.Sprintf("[archive] url is %s, the lock was built from %s", wanted, describeLockMirror(lock.Mirror))}
+	case !lock.MirrorUnverified:
+		return []string{fmt.Sprintf("[archive] names %s, to be used unverified, and the lock was built from it checked with Ubuntu's keyring", wanted)}
 	}
-	return []string{fmt.Sprintf("[archive] url is %s, the lock was built from %s", wanted, describeLockMirror(lock.Mirror))}
+	return nil
 }
 
 // describeLockMirror names the archive a lock was built from, for a message.

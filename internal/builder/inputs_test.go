@@ -105,7 +105,11 @@ func matchingLock(t *testing.T, recipeDir string, imageRecipe recipe.Recipe) (re
 	}
 	lock.Suite = release.Suite
 	lock.Mirror = imageRecipe.ArchiveURL()
-	lock.Sources = SourceLines(release, imageRecipe.ArchiveURL(), imageRecipe.Sources, ImageKeyringDir)
+	lock.Sources = SourceLines(release, "", imageRecipe.Sources, ImageKeyringDir)
+	if imageRecipe.Archive != nil {
+		lock.MirrorUnverified = true
+		lock.Sources = UnverifiedSourceLines(release, imageRecipe.ArchiveURL(), release.Pockets(), imageRecipe.Sources, ImageKeyringDir)
+	}
 	lock.Repositories = lockRepositories(release, imageRecipe.Sources, keys)
 	lock.Certificates = certificates.Locked
 	lock.Packages = []recipe.LockPackage{
