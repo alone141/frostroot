@@ -17,6 +17,10 @@
 // answering is therefore noticed within the idle timeout, and every call
 // waiting on it fails with ErrConnectionLost.
 //
+// The package also holds the pin of the guest image that guest boots, and
+// fetches it: FetchGuest and InstallGuest put the image in place only once
+// its bytes are the pinned ones.
+//
 // golang.org/x/crypto/ssh is imported here and nowhere else in frostroot.
 package remote
 

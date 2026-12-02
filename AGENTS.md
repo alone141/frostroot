@@ -37,6 +37,7 @@ The README's "Layout" section maps the packages.
 | Run real-build scenarios | `scripts/e2e/run.sh`, then `scripts/e2e/run.sh NAME` | No arguments lists them. Each scenario checks its own results. See [scripts/e2e/README.md](scripts/e2e/README.md). |
 | Remove what the scenarios made | `scripts/e2e/clean.sh` | Deletes everything under `/var/tmp/frostroot-e2e-<uid>`. |
 | Re-record the TUI's golden frames | `FROSTROOT_UPDATE_FRAMES=1 go test ./internal/tui/` | Then read the diff; each frame is what a person sees. |
+| Rebuild the guest image and check it against the pin | `scripts/guest-image.sh` | `vendor` and `build --offline` of `guest/` in a copy under `/var/tmp`, then `gzip -n -9`; prints the values in the pin's form and fails unless they are `internal/remote/guestpin.go`'s. Needs what a disk build needs, and the network for `vendor`. |
 | Build the binary | `go build ./cmd/frostroot` | `frostroot version` shows the commit, with `+dirty` if there are uncommitted changes. |
 
 ### On a Windows checkout
@@ -307,4 +308,6 @@ Hand-typed alternatives break in ways that are easy to miss:
   agree: the local config has drifted once.
 - For a feature, write its plan in
   `docs/superpowers/plans/<date>-frostroot-<topic>.md` before the code.
-- Don't commit `vendor/`, `dist/` or a lock produced by a scenario.
+- Don't commit `vendor/`, `dist/` or a lock produced by a scenario. The
+  one lock committed on purpose is `guest/frostroot.lock`, the guest the
+  Windows build boots, which changes only with `guest/frostroot.toml`.
