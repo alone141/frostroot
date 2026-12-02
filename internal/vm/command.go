@@ -51,6 +51,11 @@ var ErrSpec = errors.New("invalid QEMU machine specification")
 // value like `file=PATH,if=virtio` at its commas, so a comma in a path is
 // doubled there, which QEMU reads as one comma; `-serial file:PATH` takes
 // the rest of its argument as the path, and is left as it is.
+//
+// Rendering a path is not the same as QEMU opening it: QEMU 11.1.0 for
+// Windows reads its arguments in the ANSI code page, so a letter outside
+// that page reaches it as "?", and it fails to open the file. A path of
+// letters outside ASCII works only when the code page has them all.
 func Arguments(spec Spec) ([]string, error) {
 	if err := spec.check(); err != nil {
 		return nil, err

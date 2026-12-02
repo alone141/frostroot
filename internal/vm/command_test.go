@@ -11,7 +11,8 @@ import (
 
 // hostileDirectory is a directory name a user's machine can have: spaces,
 // both quotes, a comma, which QEMU's option lists split at, and letters
-// outside ASCII.
+// outside ASCII. The tests check the arguments rendered from it, not
+// that QEMU opens it: see Arguments on the ANSI code page.
 const hostileDirectory = `Şükrü's "work", ğüş 日本`
 
 func TestArgumentsKeepEachPathOneArgument(t *testing.T) {
