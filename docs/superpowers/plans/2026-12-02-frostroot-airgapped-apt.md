@@ -12,7 +12,12 @@ easy experience when it comes to generating distros"; and, answering
 this plan's decisions on 2026-12-02, **"go with the most relaxed build.
 the mirror is users own responsibility"**, and of where the mirror is
 named, **"should be in recipe"**. One decision is left open: a run on a
-real network before the tag.
+real network before the tag. Pull request 0's spike ran the same day,
+and its spec,
+[`2026-12-02-frostroot-mirrors.md`](../specs/2026-12-02-frostroot-mirrors.md),
+settles the names, the lines, the lock's fields and the messages; this
+plan is revised to it, and the spec's "What changed in the plan" lists
+what moved.
 
 So the goal is narrow and the answer is given: on a machine whose only
 archive is a mirrored apt repository, a person writes a recipe and
@@ -32,9 +37,10 @@ Every statement says how it is known: **verified** (run for this plan on
 spike), **read** (in this repository's code at `aeaa884`, with the file
 and line, or in an earlier plan), or **assumed** (neither). Nothing here
 was built in a real airgap, and no real aptly, reprepro or Artifactory
-was asked anything: what this plan says of them is **assumed** until pull
-request 0's spike. Every message quoted in "The target journey" is a
-proposal; none exists yet.
+server was asked anything; the spike made mirrors with aptly 1.5.0 and
+reprepro 5.3.1 in the test VM and served them on loopback. Every message
+quoted in "The target journey" is a proposal, worded in the spec against
+apt's real output; none exists yet.
 
 Extends: [`2026-09-17-frostroot-sources.md`](../specs/2026-09-17-frostroot-sources.md)
 (`[[sources]]`) and
@@ -115,11 +121,11 @@ When something is wrong, one message, and the fix in it:
 
 | The trouble | What frostroot says |
 |---|---|
-| No mirror named, no internet | `cannot reach archive.ubuntu.com. If this network has its own mirror of Ubuntu, name it once: frostroot edit --mirror URL` |
+| No mirror named, no internet | `could not fetch from http://archive.ubuntu.com/ubuntu. If this network has its own mirror of Ubuntu, name it once: frostroot edit --mirror URL` |
 | The mirror does not answer | `cannot reach the mirror http://mirror.corp.example/ubuntu (connection refused). frostroot.toml names it under [archive].` Before mmdebstrap starts, not after apt's timeouts. |
 | The release is not on the mirror | `the mirror has no noble: http://mirror.corp.example/ubuntu/dists/noble/Release answered 404. Mirror that release, or choose one the mirror has.` |
 | A package is on no repository | `neither the mirror nor the recipe's sources have: foo, bar.` |
-| A key is named and the mirror is not signed with it | `the mirror's indexes are not signed with keys/mirror.gpg. Remove the key line to use the mirror unverified.` |
+| A key is named and the mirror is not signed with it | `the mirror's indexes are not signed with keys/mirror.gpg (apt: NO_PUBKEY D90E24DFDB8DB966). Remove the key line from [archive] to use the mirror unverified.` |
 | A catalog source or PPA is chosen with a mirror named | No fetch. `save docker's signing key as keys/docker.asc`, as a hand-written source is told today. |
 | An HTTPS repository signed by the organisation's CA | Today's certificate message, which names `[certificates]`. |
 
@@ -182,8 +188,14 @@ No new flag appears anywhere in the journey.
   (**read**: `internal/builder/integration_test.go:125` expects exactly
   three source lines, and nothing under `scripts/e2e/` writes a source).
 
-**GitHub issues were not read**: this machine has no `gh`. Whoever takes
-pull request 0 reads #85 and searches for mirror and source.
+**GitHub issues**, read for pull request 0 through GitHub's API: #85's
+children are all closed. Open and bearing on this: #162 (a stale or
+hostile mirror freezes what it serves into the lock; an unverified mirror
+widens it, accepted by the owner's answer), #164 (redirects from https to
+http; the question before the build is covered by its fix), #163 (a PPA's
+key trusted on first fetch; gone with a mirror named, task 8) and #165 (a
+changed checksum replaced silently). None changes a task; the spec's
+"The issues read" has each.
 
 ## The gap, for the journey only
 
@@ -195,15 +207,17 @@ pull request 0 reads #85 and searches for mirror and source.
    always verified with `/usr/share/keyrings/ubuntu-archive-keyring.gpg`
    (**read**, `internal/builder/builder.go:28`, `bootstrap.go:199-201`),
    and a host without that file is refused before the build (**read**,
-   `bootstrap.go:332-341`). aptly and reprepro publish with the
-   organisation's key (**assumed**), and apt refuses it (**assumed**).
+   `bootstrap.go:332-341`). aptly and reprepro publish with the key they
+   are given, and apt refuses it without that key: "NO_PUBKEY …" and
+   "is not signed"; an unsigned mirror is refused with "is not signed"
+   (**verified**, the spec's spike 1).
 3. **A mirror with fewer than three pockets does not build.** All three
    lines are always written (**read**, `distro/ubuntu.go:141-145`).
 4. **The messages are apt's.** Nothing asks the mirror anything before
    mmdebstrap starts, so an unreachable mirror and a missing release
-   each arrive as mmdebstrap's failure, with exit 2. What frostroot says
-   today of a package no repository has was not looked at (**assumed**:
-   apt's "Unable to locate package").
+   each arrive as mmdebstrap's failure, with exit 2. A package no
+   repository has gets apt's "E: Unable to locate package NAME", after
+   the essential set is installed (**verified**, spike 3), and exit 2.
 5. **A catalog source's or a PPA's key is fetched from the public
    internet** after the form, by the source's name (**read**,
    `sources/fetch.go:148-163`, `internal/cli/recipeform.go:282-354`).
@@ -211,8 +225,8 @@ pull request 0 reads #85 and searches for mirror and source.
    (**assumed**: a wait, then an error).
 6. **Nothing shows how to write an internal source.** The form offers
    the catalog and PPAs only (**read**, `internal/form/form.go:377-389`).
-   Whether the recipe template has a commented `[[sources]]` was not
-   checked (**assumed** not).
+   The recipe template writes `[[sources]]` only when there are some, with
+   no commented example (**read**, `internal/cli/init.go:82-94`).
 7. **Nothing checks that the journey stays off the public internet**, and
    nothing builds from a `[[sources]]` entry in any test.
 
@@ -303,7 +317,9 @@ key = "keys/mirror.gpg"   # optional: check the mirror's signatures with this ke
   terms. The lock records the mirror as today.
 - `url` follows the source URL's rule. `key` is a path beside the
   recipe, confined like a source's key (**read**, `validate.go:435-450`);
-  `key` without `url` is refused.
+  `key` without `url` is refused, and so is a `[[sources]]` entry named
+  `archive` beside a `key`, since its keyring would take the archive
+  key's name.
 - With no `[archive]`, every command, recipe, lock and image is what it
   is today, byte for byte, `build --mirror URL` included: the flag alone
   still means a faithful copy, checked with Ubuntu's keyring, three
@@ -314,10 +330,12 @@ key = "keys/mirror.gpg"   # optional: check the mirror's signatures with this ke
 - the archive's lines carry `[trusted=yes]`, for mmdebstrap and in the
   image's `sources.list`, so that `apt update` inside the image works on
   the same network. apt checks no signature. It still checks each
-  package against the checksums in the mirror's own index (**assumed**,
-  apt's behaviour; spike 1);
+  package against the checksums in the mirror's own index (**verified**,
+  spike 1: "Hash Sum mismatch");
 - mmdebstrap is given no `--keyring`, and the host needs no
-  `ubuntu-keyring`;
+  `ubuntu-keyring`; no setup hook is needed (**verified**, spike 1);
+- the components stay the release's four: apt skips one the mirror lacks
+  with a warning (**verified**, spike 2);
 - `build` prints the one line of the journey on stderr, every time;
 - the lock records that the archive was not verified, in one optional
   field, as it records a Python resolve made with `--insecure`
@@ -327,11 +345,14 @@ There is no `trusted = true`. It would be a second way to say what the
 table already says by naming no key.
 
 With `key`, the archive's lines are checked with that key in place of
-Ubuntu's keyring: staged and installed as a source's key is, `signed-by`
-on the image's lines, its SHA-256 in the lock. Someone who has a
-faithful copy and wants it checked copies Ubuntu's keyring beside the
-recipe and names it (**assumed** that apt takes that file as it is;
-spike 1).
+Ubuntu's keyring: staged and installed as a source's key is, as
+`frostroot-archive.gpg`, `signed-by` on mmdebstrap's lines and the
+image's, no `--keyring`, its SHA-256 in the lock (**verified** with
+aptly's and reprepro's signatures, spike 1; `--keyring` works too but
+makes apt warn of a legacy keyring). Someone who has a faithful copy and
+wants it checked copies Ubuntu's keyring beside the recipe and names it
+(**assumed** that apt takes that file as it is: the spike's mirrors were
+all re-made).
 
 `[[sources]]` do not change: each still has a key. The organisation
 signs its own repository and has the key.
@@ -347,29 +368,46 @@ nothing out of the answers and checks nothing in them:
   exit 1;
 - `-updates` or `-security` not there: left out of the lines; for
   `-security`, the one line of the journey. No refusal;
-- anything else, a 500 or a stalled answer: an error that names the URL.
+- anything else, a 500 or a stalled answer: an error that names the URL
+  and the status code, never the server's own phrase.
+
+A pocket is there when `InRelease` or `Release` answers 200: an
+`apt-ftparchive` mirror has only `Release` (**verified**). Without the
+question, apt under `[trusted=yes]` skips a missing `Release` and fails
+on the `Packages` file, so the "has no noble" message cannot come from
+apt's output (**verified**, spike 3).
 
 `internal/cli` asks, and hands the builder the pockets to enable;
 `builder` still does not import `index`.
 
 **Offline, the same.** `vendor` needs no change. `build --offline`
-accepts a lock whose `mirror` is set with fewer than three pockets, the
-release's own always among them, and archive lines that carry
-`[trusted=yes]` when the lock's field says the archive was unverified,
-or `signed-by` when it records the key's digest; with a key, the recipe
-directory's file is compared with that digest as a source's key is
-(**read**, `internal/builder/lockcheck.go:557-606`). It repeats the
-unverified line. A lock with neither field is held to today's rules.
-A lock is hostile input, so the pattern admits those two options on
-lines at the lock's own `mirror` and nothing else.
+accepts a lock with one of the two fields, `mirror_unverified` or
+`mirror_key_sha256`, with fewer than three pockets, the release's own
+always among them, and archive lines that carry `[trusted=yes]` when
+the lock says the archive was unverified, or
+`signed-by=/etc/apt/keyrings/frostroot-archive.gpg` when it records the
+key's digest; with a key, the recipe directory's file is compared with
+that digest as a source's key is (**read**,
+`internal/builder/lockcheck.go:557-606`). It repeats the unverified
+line. A lock with neither field, a `build --mirror` lock among them, is
+held to today's rules. A lock is hostile input, so the pattern admits
+those two options on lines at the lock's own `mirror` and nothing else;
+the spec's "The lock" has the pattern and every rule.
 
 **apt's words turned into the journey's.** When mmdebstrap fails, its
 output is already searched for apt's "cannot reach" phrases. Two more
-sets join them: a package apt could not find, which gets the list of
-names; and, with a `key`, a signature apt could not check. apt's exact
-phrases are the spike's to record. With a mirror named, no message
-suggests `--mirror`. Each is something the user can fix, so each exits 1
-and joins the `errors.Is` list in `reportBuildFailure`.
+sets join them: a package apt could not find ("Unable to locate
+package"), which gets the list of names; and, with a `key`, a signature
+apt could not check ("is not signed" on a line naming the mirror). apt
+also says "is not signed" after a fetch that failed (**verified**, spike
+4), so a "Failed to fetch" for the same pocket wins. Each message is
+printed after apt's output, not in place of it: the phrases are the
+host's apt's, recorded for 24.04's apt 2.8.3 and **assumed** to differ
+for a signature on a 26.04 host, where an unmatched failure exits 2 with
+apt's words as today. The spec has the phrases and the wording. With a
+mirror named, no message suggests `--mirror`. Each is something the user
+can fix, so each exits 1 and joins the `errors.Is` list in
+`reportBuildFailure`.
 
 **No fetch of a source key with a mirror named.** The form writes the
 catalog source or PPA into the recipe and says which key file to save.
@@ -385,8 +423,11 @@ commented out.
 - A scenario, `mirror`: a mirror, an internal source and a CA on
   loopback, and `http_proxy` and `https_proxy` pointed at a small
   loopback proxy that refuses every request and writes down the host,
-  with `no_proxy` naming loopback. Anything that asks a public host, apt
-  included, fails and is in that log. No root, no network namespace.
+  with `no_proxy=127.0.0.1,localhost`. Anything that asks a public host,
+  apt included, fails and is in that log. No root, no network namespace.
+  apt honours `no_proxy`, inside the image too, and without it sends even
+  loopback to the proxy; Go never proxies loopback (**verified**, spike
+  4).
 
 ## Where this meets the project's rules
 
@@ -520,6 +561,10 @@ which only a run gives. It settles
    frostroot renders
    `mirror.corp.example:8081_artifactory_ubuntu%5fremote`).
 
+All five ran on 2026-12-02; the spec's "The spike" has the results and
+the programs that ran beside it. Spike 2 grew one run: the release's
+four components against a mirror that holds only `main`.
+
 ## Tasks
 
 Three pull requests, numbered from 0, one after the other. Every task
@@ -594,19 +639,22 @@ The whole journey for a mirror with no key. Every gap.
    mirror named now says `frostroot edit --mirror URL`, and no hint
    suggests a mirror when one is named; with a mirror named, the form
    fetches no source key and names the file to save. Tests: each message
-   with the fake bootstrapper printing the spike's recorded output; the
-   test of task 3 now expects no public host, proven with
+   with the fake bootstrapper printing the spike's recorded output; a
+   "Failed to fetch" followed by "is not signed" for the same pocket gets
+   no signature message; the test of task 3 now expects no public host,
+   proven with
    `scripts/mutate.sh --sed`; without a mirror the key is fetched as
    today.
 9. **Offline, the same.** The lock check admits `[trusted=yes]` on
-   lines at the lock's `mirror` when the lock's field is set, and fewer
-   than three pockets when `mirror` is set; `build --offline` repeats
-   the unverified line; `vendor` is run against such a lock. Tests:
-   each admitted shape; each near miss refused in today's words: the
-   option with no field, the option on a source's line, a line at
-   another host, a lock with fewer pockets and no `mirror`, the
-   release's own pocket missing; every lock under the tests' `testdata`
-   still loads and rebuilds.
+   lines at the lock's `mirror` when `mirror_unverified` is set, and
+   fewer than three pockets when it is; `build --offline` repeats the
+   unverified line; `vendor` is run against such a lock. Tests: each
+   admitted shape; each near miss refused in today's words: the option
+   with no field, the option on a source's line, a line at another host,
+   a lock with fewer pockets and no `mirror`, a lock with fewer pockets,
+   a `mirror` and neither field (a `build --mirror` lock), the field
+   without `mirror`, the release's own pocket missing; every lock under
+   the tests' `testdata` still loads and rebuilds.
 10. **An integration test with a source.**
     `TestIntegrationSourceFromALocalRepository`: a signed repository on
     an `httptest` server, one package from it, the lock's
@@ -629,9 +677,12 @@ The whole journey for a mirror with no key. Every gap.
     `scripts/e2e/README.md` gains its row.
 12. **README, usage text and AGENTS.md together.** A README section
     "Building from a mirror": the journey, the table of troubles, what
-    "unverified" means for the build and for `apt` inside the image, an
-    internal source, the CA, a corporate mirror behind a proxy with
-    `no_proxy`, and the list of what is not promised in an airgap;
+    "unverified" means for the build and for `apt` inside the image (and
+    #162's stale mirror), that `unattended-upgrades` installs nothing
+    from a mirror whose `Release` does not say `Origin: Ubuntu`, an
+    internal source, the CA, a corporate mirror behind a proxy with its
+    host in `no_proxy`, and the list of what is not promised in an
+    airgap;
     "Scope" and "Deliberately not yet" with it. AGENTS.md as "What
     AGENTS.md must say after it" lists, all but the key's sentence.
 13. **Proof.** `scripts/check.sh`; `scripts/integration.sh`; `mirror`,
@@ -648,12 +699,15 @@ The whole journey for a mirror with no key. Every gap.
 ### Pull request 2: a mirror with a key
 
 14. **`[archive] key`.** Validated and confined as a source's key;
-    staged and installed as a source's key is; `signed-by` on the
-    archive's lines for mmdebstrap and the image, or `--keyring` if the
-    spike says so; its SHA-256 in the lock's second optional field; no
-    unverified line. Offline: the lock check admits `signed-by` on the
-    mirror's lines when the digest is recorded, and the file is compared
-    with it. apt's phrase for a signature the key does not match gets
+    staged and installed as a source's key is, as
+    `frostroot-archive.gpg`; `signed-by` on the archive's lines for
+    mmdebstrap and the image, and no `--keyring`; its SHA-256 in the
+    lock's second optional field, `mirror_key_sha256`; no unverified
+    line; a `[[sources]]` entry named `archive` refused beside it.
+    Offline: the lock check admits `signed-by` on the mirror's lines,
+    and fewer than three pockets, when the digest is recorded, refuses a
+    repository named `archive` beside it, and the file is compared with
+    it. apt's phrase for a signature the key does not match gets
     its message. Tests: the rendered arguments; any new hook text run
     through a real `sh` with hostile paths; a missing or non-key file is
     `ErrSourceKey` before any work; an offline build with another key is
@@ -695,22 +749,32 @@ None is promised:
 
 ## Open questions
 
+Answered by the spike, 2026-12-02:
+
 - Does mmdebstrap bootstrap from lines with `[trusted=yes]` and no
-  `--keyring`, from a mirror with a `Release` and no `InRelease`? Spike
-  1. If not, the unverified path is a setup hook's apt setting, removed
-  by the cleanup hook, as the certificate settings are.
+  `--keyring`, from a mirror with a `Release` and no `InRelease`? **Yes**
+  (spike 1). No setup hook.
 - Does apt, run by mmdebstrap, take the base suite's key from
-  `signed-by`, as it does a source's, or must it be `--keyring`? Spike
-  1.
+  `signed-by`, as it does a source's, or must it be `--keyring`? **It
+  takes it from `signed-by`**, with no warning; `--keyring` works and
+  warns of a legacy keyring (spike 1).
 - Are apt's phrases for a missing package and a foreign signature stable
-  enough across 24.04 and 26.04 to match on? Spike 3. If not, the
-  message is printed beside apt's own output and not in place of it.
+  enough across 24.04 and 26.04 to match on? The phrases are the host's
+  apt's, not the image's. A 24.04 host's are recorded; a 26.04 host's
+  were not run. So the message is printed beside apt's own output and
+  not in place of it (spike 3).
 - Does anything in a stock image mind a missing `-security` pocket,
-  `unattended-upgrades` for one? Spike 2.
+  `unattended-upgrades` for one? **No**: it exits 0 and upgrades
+  nothing, and it would upgrade nothing from a re-made mirror whose
+  `Release` does not say `Origin: Ubuntu` either (spike 2).
 - Does apt honour `no_proxy`, so that the refusing proxy sees only what
-  should not have been asked? Spike 4. If not, the check is the unit
-  tests alone.
+  should not have been asked? **Yes**, inside the image too; without it,
+  apt sends even loopback to the proxy (spike 4).
+
+Still open:
+
 - An Artifactory that answers a package with a redirect to a second
-  internal host: **assumed** to work, decision 1's run.
+  internal host: **assumed** to work, decision 1's run; #164's fix must
+  not refuse it when both are https or both http.
 - Should `edit --mirror ""` remove the setting, or is deleting two lines
   by hand enough?
