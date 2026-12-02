@@ -583,7 +583,7 @@ func stagingError(err error, offline *offlinePlan) error {
 // Its mode is 0755 whatever the umask: in unshare mode mmdebstrap's root is
 // "other" to this directory and must be able to enter it.
 func createBuildDir(workRoot string) (string, error) {
-	buildDir, err := os.MkdirTemp(workRoot, "build-*")
+	buildDir, err := os.MkdirTemp(workRoot, BuildDirPattern)
 	if err != nil {
 		return "", fmt.Errorf("%w: creating a build directory under %s: %w; set XDG_CACHE_HOME to use another location", ErrBadWorkRoot, workRoot, err)
 	}
