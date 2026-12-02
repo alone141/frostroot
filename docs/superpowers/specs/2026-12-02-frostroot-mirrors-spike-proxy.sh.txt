@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+#
+# The record of what ran for 2026-12-02-frostroot-mirrors.md, in the
+# project's test VM (Ubuntu 24.04, mmdebstrap 1.4.3, apt 2.8.3), not code
+# frostroot ships: it is kept as .txt so that nothing runs it.
+#
+# Spike 4: does everything honour http_proxy, https_proxy and no_proxy, so
+# that a refusing proxy's log names every request to a host the journey
+# should not ask? refusing-proxy.py listens on 127.0.0.1:3199; the mirror
+# is www/ftp on 127.0.0.1:8081. The proxy's log is emptied before each run
+# and printed after it.
+#   proxy.sh
+set -uo pipefail
+w=/var/tmp/mirror0-spike
+m=http://127.0.0.1:8081
+proxy=http://127.0.0.1:3199
+log=$w/logs/proxy.log
+mkdir -p "$w/logs"
+python3 "$w/bin/refusing-proxy.py" 3199 "$log" &
+proxyPID=$!
+trap 'kill $proxyPID' EXIT
+sleep 1
+
+run() { # NAME NO_PROXY MMDEBSTRAP-ARGS...
+	local name=$1 noProxy=$2
+	shift 2
+	: > "$log"
+	echo "### $name (no_proxy=${noProxy:-unset})"
+	if [ -n "$noProxy" ]; then
+		env http_proxy=$proxy https_proxy=$proxy no_proxy="$noProxy" \
+			mmdebstrap --verbose --mode=unshare --architectures=amd64 "$@" > "$w/logs/$name.log" 2>&1
+	else
+		env http_proxy=$proxy https_proxy=$proxy \
+			mmdebstrap --verbose --mode=unshare --architectures=amd64 "$@" > "$w/logs/$name.log" 2>&1
+	fi
+	echo "exit $?"
+	echo "-- the proxy was asked for:"
+	sort "$log" | uniq -c
+}
+
+inside='echo "== in the image"; chroot "$1" dpkg-query -W -f="\${Package} \${Version}\n" ubuntu-pro-client apt 2>&1; ls "$1/etc/apt/apt.conf.d"; echo "== apt-get update inside the image, the proxy variables inherited"; env | grep -i _proxy; chroot "$1" apt-get update; echo "apt-get update exit $?"'
+
+# a. The mirror on loopback, named in no_proxy: the image's own apt too.
+run 4a-noproxy-loopback 127.0.0.1,localhost --variant=important \
+	--include=systemd,systemd-sysv,dbus,sudo,locales,tzdata,passwd,ca-certificates,unattended-upgrades \
+	--customize-hook="$inside" noble /dev/null "deb [trusted=yes] $m/ftp noble main"
+# b. The same with no no_proxy: does apt send loopback through the proxy?
+run 4b-proxy-loopback "" --variant=apt noble /dev/null "deb [trusted=yes] $m/ftp noble main"
+# c. A public host beside the mirror: the proxy must see it and refuse it.
+run 4c-public-host 127.0.0.1,localhost --variant=apt noble /dev/null \
+	"deb [trusted=yes] $m/ftp noble main" "deb http://archive.ubuntu.com/ubuntu noble-security main"

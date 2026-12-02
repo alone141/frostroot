@@ -1,0 +1,59 @@
+// The record of what ran for 2026-12-02-frostroot-mirrors.md, not code
+// frostroot ships: it is kept as .txt so that nothing builds it.
+//
+// Spikes 4 and 5 of the mirrors spec, as a test file dropped into a copy of
+// the checkout in the test VM and never committed as Go: the record of what
+// ran. TestSpikeProxy asks each URL in SPIKE_URLS through pki.Transport, the
+// transport every frostroot client uses, so that the proxy environment it was
+// run with decides; TestSpikeListPrefix prints AptListPrefix of each URL in
+// SPIKE_URLS.
+//
+// Built at 667b235 as internal/builder/zz_spike_test.go with
+//
+//	go test -c -o builder.test ./internal/builder/
+//
+// and run, with refusing-proxy.py on 127.0.0.1:3198 and the mirror on
+// 127.0.0.1:8081, as
+//
+//	env -u no_proxy -u NO_PROXY http_proxy=http://127.0.0.1:3198 https_proxy=http://127.0.0.1:3198 \
+//	    SPIKE_URLS="http://127.0.0.1:8081/ftp/dists/noble/Release http://localhost:8081/ftp/dists/noble/Release \
+//	    http://archive.ubuntu.com/ubuntu/dists/noble/Release https://archive.ubuntu.com/ubuntu/dists/noble/Release" \
+//	    ./builder.test -test.run TestSpikeProxy -test.v
+//	env http_proxy=http://127.0.0.1:3198 https_proxy=http://127.0.0.1:3198 no_proxy=127.0.0.1,localhost \
+//	    SPIKE_URLS="http://127.0.0.1:8081/ftp/dists/noble/Release http://archive.ubuntu.com/ubuntu/dists/noble/Release" \
+//	    ./builder.test -test.run TestSpikeProxy -test.v
+//	SPIKE_URLS="http://127.0.0.1:8099/ftp/dists/noble/InRelease http://127.0.0.1:8081/ftp/dists/plucky/InRelease \
+//	    http://no-such-host.invalid/ubuntu/dists/noble/InRelease" ./builder.test -test.run TestSpikeProxy -test.v
+//	SPIKE_URLS="http://127.0.0.1:8081/artifactory/ubuntu_remote http://127.0.0.1:8081/artifactory/ubuntu_remote/ \
+//	    http://mirror.corp.example:8081/artifactory/ubuntu_remote" ./builder.test -test.run TestSpikeListPrefix -test.v
+package builder_test
+
+import (
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"frostroot/internal/builder"
+	"frostroot/internal/pki"
+)
+
+func TestSpikeProxy(t *testing.T) {
+	client := &http.Client{Transport: pki.Transport(nil, false), Timeout: 20 * time.Second}
+	for _, address := range strings.Fields(os.Getenv("SPIKE_URLS")) {
+		response, err := client.Get(address)
+		if err != nil {
+			t.Logf("%s: %v", address, err)
+			continue
+		}
+		_ = response.Body.Close()
+		t.Logf("%s: %s", address, response.Status)
+	}
+}
+
+func TestSpikeListPrefix(t *testing.T) {
+	for _, address := range strings.Fields(os.Getenv("SPIKE_URLS")) {
+		t.Logf("%s -> %s", address, builder.AptListPrefix(address))
+	}
+}
