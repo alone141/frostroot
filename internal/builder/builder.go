@@ -71,9 +71,10 @@ type BootstrapSpec struct {
 	Arch                    string // CPU architecture, such as "amd64"
 	InstallRecommends       bool   // install Recommends, as apt does by default
 	KeyringPath             string // keyring that verifies the archive; unused when Trusted
-	// Trusted means the source lines carry [trusted=yes] and no keyring is
-	// involved: an offline build's local repository, whose files frostroot
-	// verified against the lock itself.
+	// Trusted means the archive's source lines carry [trusted=yes] and no
+	// keyring is involved: an offline build's local repository, whose files
+	// frostroot verified against the lock itself, or a mirror the recipe's
+	// [archive] names without a key, which is the user's to trust.
 	Trusted bool
 	// SourceDateEpoch is the instant, in seconds since 1970, that every
 	// timestamp in the image is clamped to, passed to mmdebstrap as

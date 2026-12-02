@@ -354,7 +354,7 @@ func Summary(values Values) string {
 	// against the answers just given.
 	if family != distro.Fedora {
 		if archiveURL := imageRecipe.ArchiveURL(); archiveURL != "" {
-			lines = append(lines, fmt.Sprintf("Archive   %s", archiveURL))
+			lines = append(lines, fmt.Sprintf("Archive   %s, used unverified", archiveURL))
 		}
 		sourcesText := "Ubuntu's archive only"
 		if imageRecipe.ArchiveURL() != "" {

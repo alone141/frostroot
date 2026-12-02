@@ -21,7 +21,7 @@ func TestEditKeepsTheArchive(t *testing.T) {
 	if got := ToRecipe(values).ArchiveURL(); got != imageRecipe.ArchiveURL() {
 		t.Errorf("archive url after a round trip = %q, want %q", got, imageRecipe.ArchiveURL())
 	}
-	if summary := Summary(values); !strings.Contains(summary, "Archive   "+imageRecipe.ArchiveURL()) || !strings.Contains(summary, "Sources   the archive's mirror only") {
+	if summary := Summary(values); !strings.Contains(summary, "Archive   "+imageRecipe.ArchiveURL()+", used unverified\n") || !strings.Contains(summary, "Sources   the archive's mirror only") {
 		t.Errorf("the summary does not name the mirror:\n%s", summary)
 	}
 	for _, field := range Fields(noHost) {

@@ -266,6 +266,15 @@ func TestBuildUsesTheRecipesMirror(t *testing.T) {
 					t.Errorf("source line %q is not %s's", line, testCase.want)
 				}
 			}
+			// The mirror the recipe names is used unverified, and the build
+			// says so on stderr, as information: it exits 0.
+			unverifiedLine := "frostroot: archive: " + testCase.want + ", used unverified (frostroot.toml names no key for it)\n"
+			if said := strings.Contains(stderr.String(), unverifiedLine); said != (testCase.inRecipe != "") {
+				t.Errorf("stderr says %q: %v, want %v:\n%s", unverifiedLine, said, testCase.inRecipe != "", stderr.String())
+			}
+			if strings.Contains(stdout.String(), "unverified") {
+				t.Errorf("stdout carries the unverified line:\n%s", stdout.String())
+			}
 		})
 	}
 }

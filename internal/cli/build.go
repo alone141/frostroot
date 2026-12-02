@@ -145,6 +145,14 @@ func (a *App) runBuild(args []string) int {
 	if *mirrorURL != "" {
 		archiveURL = *mirrorURL
 	}
+	if imageRecipe.Archive != nil {
+		// Information, every time, offline too: the lock says the same.
+		mirrorUsed := archiveURL
+		if *offline {
+			mirrorUsed = imageRecipe.ArchiveURL()
+		}
+		a.stderrf("frostroot: archive: %s, used unverified (%s names no key for it)\n", mirrorUsed, recipeFileName)
+	}
 	if *offline {
 		archiveURL = vendorDebsDisplayName
 	}

@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -30,7 +31,22 @@ func KeyringFileName(sourceName string) string { return "frostroot-" + sourceNam
 // image keeps, with keyringDir ImageKeyringDir; apt resolves signed-by
 // where it runs.
 func SourceLines(release distro.Release, mirrorURL string, sources []recipe.Source, keyringDir string) []string {
-	lines := release.SourceLines(mirrorURL)
+	return slices.Concat(release.SourceLines(mirrorURL), repositoryLines(release, sources, keyringDir))
+}
+
+// UnverifiedSourceLines returns every "deb" line of a build from a mirror
+// the recipe names without a key: the mirror's pockets, each the user's to
+// trust, then one line per extra source whose key sits in keyringDir, as
+// SourceLines writes them. A source always has its key: the option on the
+// mirror's lines is never on a source's.
+func UnverifiedSourceLines(release distro.Release, mirrorURL string, pockets []string, sources []recipe.Source, keyringDir string) []string {
+	return slices.Concat(release.UnverifiedSourceLines(mirrorURL, pockets), repositoryLines(release, sources, keyringDir))
+}
+
+// repositoryLines returns one "deb" line per extra source, signed by its
+// key in keyringDir.
+func repositoryLines(release distro.Release, sources []recipe.Source, keyringDir string) []string {
+	lines := make([]string, 0, len(sources))
 	for _, source := range sources {
 		lines = append(lines, fmt.Sprintf("deb [signed-by=%s/%s] %s %s %s",
 			keyringDir, KeyringFileName(source.Name), strings.TrimRight(source.URL, "/"), source.SuiteFor(release.Suite), strings.Join(source.ComponentsOrDefault(), " ")))

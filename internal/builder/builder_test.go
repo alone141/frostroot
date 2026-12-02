@@ -183,7 +183,10 @@ func listsForSpec(lists map[string]string, spec BootstrapSpec) map[string]string
 	if len(spec.SourceLines) == 0 {
 		return lists
 	}
-	fields := strings.Fields(spec.SourceLines[0]) // deb URL suite components...
+	fields := strings.Fields(spec.SourceLines[0]) // deb [option] URL suite components...
+	if len(fields) > 3 && fields[1] == "[trusted=yes]" && strings.HasPrefix(fields[2], "http") {
+		fields = fields[1:] // a mirror the recipe names, unverified
+	}
 	if len(fields) < 3 || strings.HasPrefix(fields[1], "[") {
 		return lists
 	}

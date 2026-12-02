@@ -82,8 +82,10 @@ include = {{tomlQuoteList .Certificates.Include}}
 {{end}}{{if .Archive}}
 [archive]
 # The mirror of Ubuntu's archive this network has, which every command uses
-# in place of http://archive.ubuntu.com/ubuntu. http or https, and no
-# credentials: this file is committed.
+# in place of http://archive.ubuntu.com/ubuntu. It is yours to trust: it is
+# used as it is, with the pockets it has, and no signature on it is checked,
+# in the build or by apt in the image. http or https, and no credentials:
+# this file is committed.
 url = {{tomlQuote .Archive.URL}}
 {{else if and (ne .Image.Distro "fedora") (ne .Image.Target "disk")}}
 # On a network with its own mirror of Ubuntu's archive, name it once, here

@@ -76,6 +76,9 @@ func (f *fakeBootstrapper) Run(_ context.Context, spec builder.BootstrapSpec) er
 			}
 			// Named for the archive and suite of this build, as apt would.
 			fields := strings.Fields(spec.SourceLines[0])
+			if strings.HasPrefix(fields[1], "[") {
+				fields = fields[1:] // a mirror the recipe names, unverified
+			}
 			_, archive, _ := strings.Cut(fields[1], "://")
 			indexName := strings.ReplaceAll(archive, "/", "_") + "_dists_" + fields[2] + "_main_binary-amd64_Packages"
 			if err := os.WriteFile(filepath.Join(listsDir, indexName), []byte(fakeAptIndex), 0o644); err != nil {

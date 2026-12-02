@@ -154,7 +154,9 @@ func TestBuildWithoutArchiveIsTodays(t *testing.T) {
 }
 
 // TestBuildFromTheRecipesArchive: the build installs from the mirror the
-// recipe names, and --mirror replaces it for one build.
+// recipe names, and --mirror replaces it for one build, on the recipe's
+// terms: the mirror is the user's, used unverified, with no keyring, in the
+// build and in the image, and the lock says so.
 func TestBuildFromTheRecipesArchive(t *testing.T) {
 	for flag, wantURL := range map[string]string{"": sampleMirrorURL, "http://other.corp.example/ubuntu": "http://other.corp.example/ubuntu"} {
 		t.Run("flag "+flag, func(t *testing.T) {
@@ -164,19 +166,80 @@ func TestBuildFromTheRecipesArchive(t *testing.T) {
 			if _, err := buildRecipeWith(sampleArchiveRecipe(), bootstrapper, options); err != nil {
 				t.Fatal(err)
 			}
-			for _, line := range bootstrapper.lastSpec.SourceLines {
-				if !strings.Contains(line, " "+wantURL+" jammy") {
-					t.Errorf("source line %q does not install from %s", line, wantURL)
-				}
+			spec := bootstrapper.lastSpec
+			wantLines := []string{
+				"deb [trusted=yes] " + wantURL + " jammy main restricted universe multiverse",
+				"deb [trusted=yes] " + wantURL + " jammy-updates main restricted universe multiverse",
+				"deb [trusted=yes] " + wantURL + " jammy-security main restricted universe multiverse",
+			}
+			if !slices.Equal(spec.SourceLines, wantLines) {
+				t.Errorf("mmdebstrap's lines = %q, want %q", spec.SourceLines, wantLines)
+			}
+			if want := strings.Join(wantLines, "\n") + "\n"; bootstrapper.stagedSourcesList != want {
+				t.Errorf("the image's sources.list = %q, want %q", bootstrapper.stagedSourcesList, want)
+			}
+			if !spec.Trusted || spec.KeyringPath != "" {
+				t.Errorf("Trusted = %v, KeyringPath = %q; want a mirror no keyring checks", spec.Trusted, spec.KeyringPath)
+			}
+			commandLine := renderedCommandLine(spec)
+			if slices.ContainsFunc(commandLine, func(arg string) bool { return strings.HasPrefix(arg, "--keyring") }) {
+				t.Errorf("mmdebstrap is given a keyring: %q", commandLine)
+			}
+			// A host without ubuntu-keyring builds from it.
+			if err := checkKeyring(spec); err != nil {
+				t.Errorf("checkKeyring = %v, want nil: the mirror needs no keyring", err)
 			}
 			lock, err := recipe.LoadLock(filepath.Join(options.RecipeDir, LockFileName))
 			if err != nil {
 				t.Fatal(err)
 			}
-			if lock.Mirror != wantURL {
-				t.Errorf("the lock's mirror = %q, want %q", lock.Mirror, wantURL)
+			if lock.Mirror != wantURL || !lock.MirrorUnverified || !slices.Equal(lock.Sources, wantLines) {
+				t.Errorf("the lock records mirror %q, unverified %v, sources %q", lock.Mirror, lock.MirrorUnverified, lock.Sources)
 			}
 		})
+	}
+}
+
+// TestASourceBesideTheMirrorKeepsItsKey: the option the mirror's lines carry
+// is never on a source's, which is always signed.
+func TestASourceBesideTheMirrorKeepsItsKey(t *testing.T) {
+	options := frozenTestOptions(t)
+	imageRecipe := sampleArchiveRecipe()
+	imageRecipe.Sources = sampleSources()
+	writeSampleKeys(t, options.RecipeDir)
+	bootstrapper := &fakeBootstrapper{}
+	if _, err := buildRecipeWith(imageRecipe, bootstrapper, options); err != nil {
+		t.Fatal(err)
+	}
+	lock, err := recipe.LoadLock(filepath.Join(options.RecipeDir, LockFileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lock.Sources) != 3+len(imageRecipe.Sources) {
+		t.Fatalf("Sources = %q", lock.Sources)
+	}
+	for _, line := range lock.Sources[3:] {
+		if !strings.HasPrefix(line, "deb [signed-by="+ImageKeyringDir+"/frostroot-") || strings.Contains(line, "trusted") {
+			t.Errorf("a source's line %q is not signed, or carries the mirror's option", line)
+		}
+	}
+}
+
+// TestAHostWithoutTheKeyringIsRefusedWithoutArchive: without [archive], the
+// archive is checked with Ubuntu's keyring, and a host without it is
+// refused before anything is built, as it always was.
+func TestAHostWithoutTheKeyringIsRefusedWithoutArchive(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "ubuntu-archive-keyring.gpg")
+	if err := checkKeyring(BootstrapSpec{KeyringPath: missing}); !errors.Is(err, ErrNoKeyring) {
+		t.Errorf("checkKeyring = %v, want ErrNoKeyring", err)
+	}
+	options := frozenTestOptions(t)
+	bootstrapper := &fakeBootstrapper{}
+	if _, err := buildWith(bootstrapper, options); err != nil {
+		t.Fatal(err)
+	}
+	if spec := bootstrapper.lastSpec; spec.Trusted || spec.KeyringPath != UbuntuArchiveKeyring {
+		t.Errorf("Trusted = %v, KeyringPath = %q; want Ubuntu's keyring", spec.Trusted, spec.KeyringPath)
 	}
 }
 
