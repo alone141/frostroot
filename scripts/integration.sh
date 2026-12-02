@@ -5,10 +5,11 @@
 #
 # usage: scripts/integration.sh [GO-TEST-ARGS...]
 #
-#   With no arguments every integration test runs (five real Ubuntu
-#   bootstraps, four real Fedora builds, two of them offline, two disk tools
-#   trees, one of them offline, and the real index of every release: 15 to
-#   20 minutes), and the run fails unless each
+#   With no arguments every integration test runs (six real Ubuntu
+#   bootstraps, one of them with a signed repository of its own on loopback,
+#   four real Fedora builds, two of them offline, two disk tools trees, one
+#   of them offline, and the real index of every release: 15 to 20 minutes),
+#   and the run fails unless each
 #   test CI requires was seen to pass. Arguments replace ./..., e.g.
 #   -run TestIntegrationPython ./internal/builder/; a subset cannot prove the
 #   list, so only the skip check applies then.
@@ -22,7 +23,7 @@
 #   They need the host's e2fsprogs, util-linux, dosfstools and mtools too,
 #   which read the disk back.
 #
-# Needs Linux, mmdebstrap, ubuntu-keyring, mkosi 20.2 with dnf, rpm,
+# Needs Linux, mmdebstrap, ubuntu-keyring, gpg, mkosi 20.2 with dnf, rpm,
 # createrepo_c and bubblewrap (Ubuntu 24.04's), uidmap unless root, the
 # network, and user namespaces or root. The log goes to $FROSTROOT_INTEGRATION_LOG, by default
 # /var/tmp/frostroot-integration-<uid>.log. $FROSTROOT_INTEGRATION_TIMEOUT
@@ -52,6 +53,7 @@ requiredTests=(
 	TestIntegrationFedoraOfflineRebuild
 	TestIntegrationFedoraCatalogExistsInEveryRelease
 	TestIntegrationDiskToolsTree
+	TestIntegrationSourceFromALocalRepository
 )
 
 # skipUnlessMmdebstrapAvailable and skipUnlessFedoraToolsAvailable skip when
@@ -68,6 +70,11 @@ command -v mmdebstrap > /dev/null || {
 }
 test -e /usr/share/keyrings/ubuntu-archive-keyring.gpg || {
 	echo "the Ubuntu archive keyring is not installed: sudo apt install ubuntu-keyring"
+	exit 1
+}
+# TestIntegrationSourceFromALocalRepository signs its repository with gpg.
+command -v gpg > /dev/null || {
+	echo "gpg is not installed: sudo apt install gpg"
 	exit 1
 }
 # Fedora's preflight names anything else missing, and its version, in the
@@ -98,7 +105,7 @@ status=${PIPESTATUS[0]}
 # TestIntegrationUnreachableWorkRootFailsFast skips as root on purpose,
 # because root mode has no user namespace to make unreachable, and that is a
 # fact about the host rather than a run that did nothing.
-skipReasons="needs Linux|mmdebstrap not installed|ubuntu-keyring not installed|Fedora's build tools are not available|bubblewrap not installed"
+skipReasons="needs Linux|mmdebstrap not installed|ubuntu-keyring not installed|gpg not installed|Fedora's build tools are not available|bubblewrap not installed"
 if grep -qE -- "$skipReasons" "$log"; then
 	echo "The integration tests skipped for want of a prerequisite:"
 	grep -E -- "$skipReasons" "$log"
