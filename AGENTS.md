@@ -254,8 +254,8 @@ Hand-typed alternatives break in ways that are easy to miss:
 - `golang.org/x/crypto/ssh` is imported only in `remote`, the session
   with the Windows build guest.
 - `builder` doesn't import `index`, and `pool` doesn't import `builder`.
-- `deb`, `pgp`, `pki`, `distro`, `export`, `textdiff`, `paxstrip` and
-  `wslapi` import no other frostroot package. `deb`, `pgp`, `pki`,
+- `deb`, `pgp`, `pki`, `distro`, `export`, `textdiff`, `paxstrip`,
+  `wslapi` and `vm` import no other frostroot package. `deb`, `pgp`, `pki`,
   `paxstrip` and `wslapi` know nothing of recipes and hold no policy.
   `wslapi` is the only place `wslapi.dll` is named, and loads it by its
   full path in the system directory.
