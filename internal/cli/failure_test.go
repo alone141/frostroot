@@ -43,8 +43,10 @@ func TestBuildFailurePrintsTheLineThatExplainsItFirst(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	app := newBuildApp(t, newRecipeDir(t, "valid.toml"), bootstrapper, &stdout, &stderr)
-	if exitCode := app.Run([]string{"build"}); exitCode != exitBuildFailed {
-		t.Fatalf("exit code = %d, want %d; stderr %s", exitCode, exitBuildFailed, stderr.String())
+	// A package no repository has is the person's to fix, and is named after
+	// apt's output, from the whole log: the tail does not hold its line.
+	if exitCode := app.Run([]string{"build"}); exitCode != exitUserError {
+		t.Fatalf("exit code = %d, want %d; stderr %s", exitCode, exitUserError, stderr.String())
 	}
 	output := stderr.String()
 	inOrder := []string{
@@ -53,6 +55,7 @@ func TestBuildFailurePrintsTheLineThatExplainsItFirst(t *testing.T) {
 		"E: Unable to locate package ninja-buld",
 		"--- last lines of mmdebstrap output ---",
 		"Removing libfoo",
+		"frostroot: http://archive.ubuntu.com/ubuntu does not have: ninja-buld\n",
 		"work directory kept",
 	}
 	position := 0

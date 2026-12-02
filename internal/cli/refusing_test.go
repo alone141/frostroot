@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -171,18 +172,40 @@ func TestPlainEditOfInternalSourcesWithAMirrorAsksNoOtherHost(t *testing.T) {
 	}
 }
 
-// TestPlainInitWithAMirrorAndACatalogSourceAsksForItsKey pins what init
-// asks when a catalog source is chosen with a mirror named: the source's
-// signing key, from its vendor's public host.
-func TestPlainInitWithAMirrorAndACatalogSourceAsksForItsKey(t *testing.T) {
+// TestPlainInitWithAMirrorAndACatalogSourceFetchesNoKey: a recipe that names
+// its own mirror is on a network with no route to a vendor's public host,
+// so init asks none for a catalog source's key, and names the file to save,
+// as it does for a source written by hand.
+func TestPlainInitWithAMirrorAndACatalogSourceFetchesNoKey(t *testing.T) {
 	mirror := indextest.Serve(t, "noble", noblePackages)
 	client, transport := newRecordingClient(t, mirror.URL)
 	answers := answersWith(map[int]string{answerRelease: "24.04", answerSources: "docker", answerOtherPackages: "docker-ce"})
 	exitCode, _, stderr := runWithClient(t, t.TempDir(), client, answers, "init", "--plain", "--mirror", mirror.URL)
 	if exitCode != exitUserError {
-		t.Errorf("exit code = %d, want %d: the key could not be fetched; stderr:\n%s", exitCode, exitUserError, stderr)
+		t.Errorf("exit code = %d, want %d: the key is missing; stderr:\n%s", exitCode, exitUserError, stderr)
+	}
+	if got := transport.refused(); len(got) != 0 {
+		t.Errorf("hosts asked besides the mirror = %q, want none", got)
+	}
+	for _, wantText := range []string{"frostroot init: save docker's signing key as keys/docker.asc\n", "frostroot validate will refuse it until every key is in place\n"} {
+		if !strings.Contains(stderr, wantText) {
+			t.Errorf("stderr lacks %q:\n%s", wantText, stderr)
+		}
+	}
+	if strings.Contains(stderr, "fetches them again") {
+		t.Errorf("stderr sends the person to a fetch the network cannot make:\n%s", stderr)
+	}
+}
+
+// TestPlainInitWithoutAMirrorFetchesACatalogSourcesKey: without a mirror
+// named, a catalog source's key is fetched from its vendor, as it always was.
+func TestPlainInitWithoutAMirrorFetchesACatalogSourcesKey(t *testing.T) {
+	client, transport := newRecordingClient(t)
+	answers := answersWith(map[int]string{answerRelease: "24.04", answerSources: "docker", answerOtherPackages: "docker-ce"})
+	if exitCode, _, stderr := runWithClient(t, t.TempDir(), client, answers, "init", "--plain"); exitCode != exitUserError {
+		t.Errorf("exit code = %d, want %d: the refused fetch fails; stderr:\n%s", exitCode, exitUserError, stderr)
 	}
 	if got, want := transport.refused(), []string{"download.docker.com"}; !slices.Equal(got, want) {
-		t.Errorf("hosts asked besides the mirror = %q, want %q", got, want)
+		t.Errorf("hosts asked = %q, want %q", got, want)
 	}
 }

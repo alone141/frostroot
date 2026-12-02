@@ -286,7 +286,7 @@ func (a *App) runBuildPlain(ctx context.Context, stopSignalHandling func(), imag
 	buildFinished.Store(true)
 
 	if err != nil {
-		return a.reportBuildFailure(err, interrupted, archiveURL, result.WorkDir)
+		return a.reportBuildFailure(err, interrupted, imageRecipe, archiveURL, result.WorkDir)
 	}
 	a.reportBuildSuccess(imageRecipe, result)
 	return exitSuccess
@@ -329,7 +329,7 @@ func (a *App) runBuildFullScreen(ctx context.Context, imageRecipe recipe.Recipe,
 	}
 	// done has delivered, so result is complete and no longer written to.
 	if outcome.Err != nil {
-		return a.reportBuildFailure(outcome.Err, outcome.Interrupted || ctx.Err() != nil, archiveURL, result.WorkDir)
+		return a.reportBuildFailure(outcome.Err, outcome.Interrupted || ctx.Err() != nil, imageRecipe, archiveURL, result.WorkDir)
 	}
 	a.reportBuildSuccess(imageRecipe, result)
 	return exitSuccess
@@ -349,8 +349,9 @@ func (a *App) followWithoutScreen(events <-chan builder.ProgressEvent) {
 	}
 }
 
-// reportBuildFailure explains a failed build and returns its exit code.
-func (a *App) reportBuildFailure(err error, interrupted bool, archiveURL, keptWorkDir string) int {
+// reportBuildFailure explains a failed build of imageRecipe, which installed
+// from archiveURL, and returns its exit code.
+func (a *App) reportBuildFailure(err error, interrupted bool, imageRecipe recipe.Recipe, archiveURL, keptWorkDir string) int {
 	switch {
 	case errors.Is(err, context.Canceled) || interrupted:
 		a.stderrf("frostroot: build interrupted; no lock or tarball was written\n")
@@ -376,12 +377,59 @@ func (a *App) reportBuildFailure(err error, interrupted bool, archiveURL, keptWo
 		return exitUserError
 	default:
 		a.reportBuildError(err, keptWorkDir)
-		if archiveURL != "" && archiveURL != vendorDebsDisplayName && containsAny(err.Error(), archiveUnreachableMessages) {
-			a.stderrf("frostroot: could not fetch from %s; check the network, or retry with --mirror URL\n", archiveURL)
+		// apt's words for what the person can fix, said after apt's own
+		// output rather than in place of it: the words are the build host's
+		// apt's, and one that says them otherwise leaves apt's to read.
+		fromArchive := archiveURL != "" && archiveURL != vendorDebsDisplayName
+		if missing := unlocatedPackages(err, keptWorkDir); fromArchive && len(missing) > 0 {
+			a.stderrf("frostroot: %s\n", describeUnlocated(imageRecipe, archiveURL, missing))
+			a.reportKeptWorkDir(keptWorkDir)
+			return exitUserError
+		}
+		// A mirror the recipe names was asked before the build, and a hint
+		// to name one would send the person in a circle.
+		if fromArchive && imageRecipe.Archive == nil && containsAny(err.Error(), archiveUnreachableMessages) {
+			if imageRecipe.Target() == recipe.TargetDisk {
+				// A disk image is not built from the recipe's mirror yet.
+				a.stderrf("frostroot: could not fetch from %s; check the network, or retry with --mirror URL\n", archiveURL)
+			} else {
+				a.stderrf("frostroot: could not fetch from %s. If this network has its own mirror of Ubuntu, name it once: frostroot edit --mirror URL\n", archiveURL)
+			}
 		}
 		a.reportKeptWorkDir(keptWorkDir)
 		return exitBuildFailed
 	}
+}
+
+// unlocatedPackages returns the packages apt said no repository has, from
+// mmdebstrap's whole log in the kept work directory, or from the end of its
+// output the error carries when there is no log to read.
+func unlocatedPackages(err error, keptWorkDir string) []string {
+	var bootstrapErr *builder.BootstrapError
+	if !errors.As(err, &bootstrapErr) || bootstrapErr.Program != "" {
+		return nil
+	}
+	if keptWorkDir != "" {
+		if logFile, openErr := os.Open(filepath.Join(keptWorkDir, builder.LogFileName)); openErr == nil {
+			defer func() { _ = logFile.Close() }() // read-only: closing cannot lose data
+			return builder.UnlocatedPackages(logFile)
+		}
+	}
+	return builder.UnlocatedPackages(strings.NewReader(bootstrapErr.Tail))
+}
+
+// describeUnlocated says which repositories lack the packages: the mirror
+// the recipe names, or the archive's URL, and the recipe's sources when it
+// adds any.
+func describeUnlocated(imageRecipe recipe.Recipe, archiveURL string, missing []string) string {
+	archive := archiveURL
+	if imageRecipe.Archive != nil {
+		archive = "the mirror"
+	}
+	if len(imageRecipe.Sources) > 0 {
+		return fmt.Sprintf("neither %s nor the recipe's sources have: %s", archive, strings.Join(missing, ", "))
+	}
+	return fmt.Sprintf("%s does not have: %s", archive, strings.Join(missing, ", "))
 }
 
 // megabyte is the unit tarball sizes are reported in.

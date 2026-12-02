@@ -140,7 +140,7 @@ func (a *App) runRecipeForm(ctx context.Context, commandName string, initial for
 	}
 	a.stdoutf("\nWrote %s.\n", recipeFileName)
 	a.trustWrittenCertificates(imageRecipe.CertificatePaths(), indexes)
-	if exitCode := a.fetchMissingKeys(ctx, commandName, imageRecipe.Sources, providedKeys, indexes.insecureTLS()); exitCode != exitSuccess {
+	if exitCode := a.fetchMissingKeys(ctx, commandName, imageRecipe.Sources, providedKeys, indexes.insecureTLS(), imageRecipe.Archive != nil); exitCode != exitSuccess {
 		return exitCode, true
 	}
 	a.stdoutf("Next: frostroot validate, then frostroot build.\n")
@@ -278,8 +278,12 @@ func hasOwnComments(current, rendered string) bool {
 // insecure is --insecure: a key whose fingerprint was discovered over such a
 // connection is saved with a word on where to check it. When ctx ends, the
 // fetch in flight stops and no other key is fetched: the result is
-// exitInterrupted, with the keys still missing named.
-func (a *App) fetchMissingKeys(ctx context.Context, commandName string, recipeSources []recipe.Source, providedKeys map[string][]byte, insecure bool) int {
+// exitInterrupted, with the keys still missing named. mirrorNamed is a
+// recipe that names its own mirror of Ubuntu, which says the network has no
+// route to the public hosts a key comes from: nothing is fetched, and each
+// missing key is named for the person to save, as a hand-written source's
+// always is.
+func (a *App) fetchMissingKeys(ctx context.Context, commandName string, recipeSources []recipe.Source, providedKeys map[string][]byte, insecure, mirrorNamed bool) int {
 	failed := false
 	var missing []string
 	for _, source := range recipeSources {
@@ -290,6 +294,12 @@ func (a *App) fetchMissingKeys(ctx context.Context, commandName string, recipeSo
 		armored, provided := providedKeys[source.Name]
 		origin := "the machine"
 		discovered := false
+		if !provided && mirrorNamed {
+			a.stderrf("frostroot %s: save %s's signing key as %s\n", commandName, source.Name, source.Key)
+			missing = append(missing, source.Name)
+			failed = true
+			continue
+		}
 		if !provided {
 			if ctx.Err() != nil {
 				missing = append(missing, source.Name)
@@ -345,6 +355,10 @@ func (a *App) fetchMissingKeys(ctx context.Context, commandName string, recipeSo
 	if ctx.Err() != nil && len(missing) > 0 {
 		a.stderrf("frostroot %s: interrupted; %s is written without the keys of %s, so frostroot validate will refuse it until every key is in place; frostroot edit fetches them again\n", commandName, recipeFileName, strings.Join(missing, ", "))
 		return exitInterrupted
+	}
+	if failed && mirrorNamed {
+		a.stderrf("frostroot %s: %s is written, but frostroot validate will refuse it until every key is in place\n", commandName, recipeFileName)
+		return exitUserError
 	}
 	if failed {
 		a.stderrf("frostroot %s: %s is written, but frostroot validate will refuse it until every key is in place; frostroot edit fetches them again\n", commandName, recipeFileName)
