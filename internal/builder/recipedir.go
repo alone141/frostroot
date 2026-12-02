@@ -47,17 +47,21 @@ func (h *RecipeDirHold) Release() {
 // Windows drive, where locking is doubtful, and the lock goes with the
 // process however it ends. holdRoot is DefaultWorkRoot when "", whatever
 // XDG_CACHE_HOME says, so that every run of this user holds one file
-// whichever environment it was started from; tests name their own.
+// whichever environment it was started from; tests name their own. On
+// Windows, where vendor runs too, it is %LOCALAPPDATA%\frostroot.
 // Another user's run, or one under sudo, has a directory of its own and is
 // not kept out. command names the run in the message the next one gets.
-// Where frostroot does not build, nothing is held.
+// Where frostroot neither builds nor vendors, nothing is held.
 func HoldRecipeDir(getenv func(string) string, holdRoot, recipeDir, command string) (*RecipeDirHold, error) {
 	if !recipeDirLocking {
 		return &RecipeDirHold{}, nil
 	}
 	uid := os.Getuid()
 	if holdRoot == "" {
-		holdRoot = DefaultWorkRoot(uid)
+		var err error
+		if holdRoot, err = defaultHoldRoot(getenv, uid); err != nil {
+			return nil, err
+		}
 	}
 	holdRoot, err := prepareHoldRoot(getenv, holdRoot, uid)
 	if err != nil {
@@ -73,11 +77,15 @@ func HoldRecipeDir(getenv func(string) string, holdRoot, recipeDir, command stri
 // it keeps working, but two runs of it with different XDG_CACHE_HOME are
 // then not kept apart. When the work root is holdRoot, or cannot be used
 // either, the error is holdRoot's, which a work root under /mnt would only
-// hide.
+// hide. On Windows there is no work root to fall back to, and holdRoot's
+// error is the one returned.
 func prepareHoldRoot(getenv func(string) string, holdRoot string, uid int) (string, error) {
 	holdRootErr := prepareWorkRoot(holdRoot, uid)
 	if holdRootErr == nil {
 		return holdRoot, nil
+	}
+	if !holdRootFallsBackToWorkRoot {
+		return "", holdRootErr
 	}
 	workRoot, err := WorkRoot(getenv, uid)
 	if err != nil || workRoot == holdRoot {
@@ -141,9 +149,9 @@ func holdFileNames(resolvedDir string) []string {
 	return names
 }
 
-// holdFileName names the hold file of key: a resolved path, which starts
-// with a slash, or a directory identity, which does not, so the two never
-// share a file.
+// holdFileName names the hold file of key: a resolved path, which is
+// absolute, or a directory identity, which is not, so the two never share a
+// file.
 func holdFileName(key string) string {
 	digest := sha256.Sum256([]byte(key))
 	return hex.EncodeToString(digest[:12]) + ".lock"

@@ -521,6 +521,7 @@ func TestBuildRefusesUnwritableOutputBeforeBootstrapping(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("root can write anywhere")
 	}
+	requireUnix(t, "read-only directories, which POSIX permission bits make")
 	options, workRoot := newTestOptions(t)
 	// dist/ as a sudo build leaves it: not writable by this user.
 	distDir := filepath.Join(options.RecipeDir, "dist")
@@ -720,6 +721,7 @@ func TestBuildStopsBeforeAnyWork(t *testing.T) {
 		name         string
 		adjust       func(*Options)
 		bootstrapper Bootstrapper
+		needs        string // what only a Unix has, which the case needs; "" for nothing
 		wantError    error
 	}{
 		{
@@ -734,6 +736,7 @@ func TestBuildStopsBeforeAnyWork(t *testing.T) {
 				options.Getenv = fakeEnvironment(map[string]string{"XDG_CACHE_HOME": "/mnt/c/cache"})
 			},
 			bootstrapper: &fakeBootstrapper{},
+			needs:        "slash-separated paths, which a Linux build's work root under /mnt is recognized by",
 			wantError:    ErrBadWorkRoot,
 		},
 		{
@@ -766,6 +769,9 @@ func TestBuildStopsBeforeAnyWork(t *testing.T) {
 	}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
+			if testCase.needs != "" {
+				requireUnix(t, testCase.needs)
+			}
 			options, workRoot := newTestOptions(t)
 			testCase.adjust(&options)
 			result, err := buildWith(testCase.bootstrapper, options)
@@ -1001,7 +1007,7 @@ func TestBuildOfflineRebuildsFromThePool(t *testing.T) {
 	if strings.Contains(strings.Join(spec.CustomizeHooks, "\n"), "download /var/lib/apt/extended_states") {
 		t.Errorf("hooks = %q, want no download of apt's marks offline", spec.CustomizeHooks)
 	}
-	if len(spec.SourceLines) != 1 || !strings.HasPrefix(spec.SourceLines[0], "deb [trusted=yes] copy://"+spec.WorkDir+"/pool ./") {
+	if len(spec.SourceLines) != 1 || !strings.HasPrefix(spec.SourceLines[0], "deb [trusted=yes] copy://"+filepath.Join(spec.WorkDir, "pool")+" ./") {
 		t.Errorf("SourceLines = %q, want the local repository only", spec.SourceLines)
 	}
 	if wantInclude := []string{"git", "libc6"}; !slices.Equal(spec.Include, wantInclude) {
@@ -1514,6 +1520,9 @@ func TestBuildLeavesThePreviousPairWhenTheLockRenameFails(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("root can write anywhere")
 	}
+	// Windows' own way of failing this rename is a lock held open:
+	// TestBuildLeavesThePreviousPairWhenTheLockIsOpen.
+	requireUnix(t, "read-only directories, which POSIX permission bits make")
 	options, _ := newTestOptions(t)
 	lockPath := filepath.Join(options.RecipeDir, LockFileName)
 	previousTarball := expectedTarballPath(options)

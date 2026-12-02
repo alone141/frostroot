@@ -12,6 +12,15 @@ import (
 // recipeDirLocking says that HoldRecipeDir holds anything here.
 const recipeDirLocking = true
 
+// holdRootFallsBackToWorkRoot says that a hold root that cannot be
+// prepared gives way to the work root (see prepareHoldRoot).
+const holdRootFallsBackToWorkRoot = true
+
+// defaultHoldRoot returns DefaultWorkRoot, whatever XDG_CACHE_HOME says.
+func defaultHoldRoot(_ func(string) string, uid int) (string, error) {
+	return DefaultWorkRoot(uid), nil
+}
+
 // lockExclusive opens the file at path, creating it, and takes an exclusive
 // flock on it without waiting. held is false, with no error, when another
 // open file holds it already.

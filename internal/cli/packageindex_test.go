@@ -808,7 +808,7 @@ func TestIndexFlagsRefuseWhatTheCacheMustNotKeep(t *testing.T) {
 						formShown := false
 						var stderr bytes.Buffer
 						app := App{
-							Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: &stderr, RecipeDir: recipeDir, ReadFile: noHostFile,
+							Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: &stderr, RecipeDir: recipeDir, ReadFile: noHostFile, GOOS: "linux",
 							Prompt: prompt, IsTerminal: terminalChecker(!plain),
 							Getenv:      environmentWith(map[string]string{"TERM": "xterm-256color", "XDG_CACHE_HOME": cacheHome}),
 							IndexClient: &http.Client{Transport: loopbackOnly{}},

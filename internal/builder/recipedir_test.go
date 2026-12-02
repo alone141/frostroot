@@ -28,7 +28,7 @@ func (h *heldBootstrapper) Run(ctx context.Context, spec BootstrapSpec) error {
 
 func TestBuildRefusesASecondRunInTheSameRecipeDir(t *testing.T) {
 	if !recipeDirLocking {
-		t.Skip("recipe directories are held on Linux only")
+		t.Skip("recipe directories are held on Linux and Windows only")
 	}
 	options, _ := newTestOptions(t)
 	first := &heldBootstrapper{started: make(chan struct{}), release: make(chan struct{})}
@@ -71,7 +71,7 @@ func TestBuildRefusesASecondRunInTheSameRecipeDir(t *testing.T) {
 
 func TestHoldRecipeDirSharesTheHoldAcrossPathsToOneDirectory(t *testing.T) {
 	if !recipeDirLocking {
-		t.Skip("recipe directories are held on Linux only")
+		t.Skip("recipe directories are held on Linux and Windows only")
 	}
 	cacheHome := t.TempDir()
 	getenv := fakeEnvironment(map[string]string{"XDG_CACHE_HOME": cacheHome})
@@ -106,7 +106,7 @@ func TestHoldRecipeDirSharesTheHoldAcrossPathsToOneDirectory(t *testing.T) {
 // shared. A run that finds it busy lets go of the one named for its path.
 func TestHoldRecipeDirRefusesWhenTheDirectoryIsHeldByAnotherPath(t *testing.T) {
 	if !recipeDirLocking {
-		t.Skip("recipe directories are held on Linux only")
+		t.Skip("recipe directories are held on Linux and Windows only")
 	}
 	holdRoot := t.TempDir()
 	recipeDir := t.TempDir()
@@ -149,7 +149,7 @@ func TestHoldRecipeDirRefusesWhenTheDirectoryIsHeldByAnotherPath(t *testing.T) {
 
 func TestRecipeDirHoldReleaseFreesEveryFile(t *testing.T) {
 	if !recipeDirLocking {
-		t.Skip("recipe directories are held on Linux only")
+		t.Skip("recipe directories are held on Linux and Windows only")
 	}
 	holdRoot := t.TempDir()
 	recipeDir := t.TempDir()
@@ -183,7 +183,7 @@ func TestRecipeDirHoldReleaseFreesEveryFile(t *testing.T) {
 // one file: otherwise each removes the other's staged tarball as a leftover.
 func TestHoldRecipeDirIgnoresXDGCacheHome(t *testing.T) {
 	if !recipeDirLocking {
-		t.Skip("recipe directories are held on Linux only")
+		t.Skip("recipe directories are held on Linux and Windows only")
 	}
 	holdRoot := t.TempDir()
 	recipeDir := t.TempDir()
@@ -199,7 +199,7 @@ func TestHoldRecipeDirIgnoresXDGCacheHome(t *testing.T) {
 
 func TestBuildRefusesARunWithAnotherXDGCacheHome(t *testing.T) {
 	if !recipeDirLocking {
-		t.Skip("recipe directories are held on Linux only")
+		t.Skip("recipe directories are held on Linux and Windows only")
 	}
 	options, _ := newTestOptions(t)
 	hold, err := HoldRecipeDir(fakeEnvironment(map[string]string{"XDG_CACHE_HOME": t.TempDir()}), options.HoldRoot, options.RecipeDir, "vendor")
@@ -219,8 +219,8 @@ func TestBuildRefusesARunWithAnotherXDGCacheHome(t *testing.T) {
 // A host whose /var/tmp cannot hold the directory still holds the recipe
 // directory, under the work root XDG_CACHE_HOME names.
 func TestHoldRecipeDirFallsBackToTheWorkRoot(t *testing.T) {
-	if !recipeDirLocking {
-		t.Skip("recipe directories are held on Linux only")
+	if !holdRootFallsBackToWorkRoot {
+		t.Skip("only Linux falls back to the work root; Windows has no work root")
 	}
 	holdRoot := filepath.Join(t.TempDir(), "frostroot-1000")
 	if err := os.WriteFile(holdRoot, nil, 0o600); err != nil {
@@ -248,7 +248,7 @@ func TestHoldRecipeDirFallsBackToTheWorkRoot(t *testing.T) {
 
 func TestHoldRecipeDirRefusesWhenNeitherRootIsUsable(t *testing.T) {
 	if !recipeDirLocking {
-		t.Skip("recipe directories are held on Linux only")
+		t.Skip("recipe directories are held on Linux and Windows only")
 	}
 	tests := []struct {
 		name      string

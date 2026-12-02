@@ -53,6 +53,7 @@ func TestCaptureInterruptedWhileFetchingKeys(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	app := App{
 		Stdout: &stdout, Stderr: &stderr, RecipeDir: recipeDir, ReadFile: noHostFile,
+		GOOS:             "linux",
 		Prompt:           &scriptedPrompt{answers: answersWith(map[int]string{answerSources: "docker", answerPPAs: "deadsnakes/ppa"})},
 		KeyClient:        client,
 		interruptContext: func() (context.Context, context.CancelFunc) { return interrupted, func() {} },
@@ -96,6 +97,7 @@ func TestCaptureKeyFailureIsNotAnInterrupt(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	app := App{
 		Stdout: &stdout, Stderr: &stderr, RecipeDir: recipeDir, ReadFile: noHostFile,
+		GOOS:      "linux",
 		Prompt:    &scriptedPrompt{answers: answersWith(map[int]string{answerSources: "docker"})},
 		KeyClient: &fakeKeyClient{},
 		interruptContext: func() (context.Context, context.CancelFunc) {

@@ -15,6 +15,7 @@ func fakeEnvironment(variables map[string]string) func(string) string {
 }
 
 func TestWorkRoot(t *testing.T) {
+	requireUnix(t, "slash-separated paths, which a Linux build's work root is joined with")
 	testCases := []struct {
 		name         string
 		cacheHome    string // XDG_CACHE_HOME; empty means unset
@@ -47,6 +48,7 @@ func TestWorkRoot(t *testing.T) {
 func TestWorkRootRefusesMnt(t *testing.T) {
 	// /mnt/<drive> under WSL is 9p: slow, and unreliable for chown and device
 	// nodes. Never bootstrap there.
+	requireUnix(t, "slash-separated paths, which a Linux build's work root under /mnt is recognized by")
 	for _, cacheHome := range []string{"/mnt/c/Users/me/cache", "/mnt/d", "/mnt/../mnt/d/x"} {
 		_, err := WorkRoot(fakeEnvironment(map[string]string{"XDG_CACHE_HOME": cacheHome}), 1000)
 		if !errors.Is(err, ErrBadWorkRoot) {
@@ -68,12 +70,16 @@ func TestPrepareWorkRootCreatesItOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !workRootInfo.IsDir() || workRootInfo.Mode().Perm() != 0o755 {
-		t.Fatalf("work root mode = %v, want a 0755 directory", workRootInfo.Mode())
-	}
 	// A second build reuses it.
 	if err := prepareWorkRoot(workRoot, os.Getuid()); err != nil {
 		t.Fatal(err)
+	}
+	if !workRootInfo.IsDir() {
+		t.Fatalf("work root mode = %v, want a 0755 directory", workRootInfo.Mode())
+	}
+	requireUnix(t, "POSIX permission bits")
+	if workRootInfo.Mode().Perm() != 0o755 {
+		t.Fatalf("work root mode = %v, want a 0755 directory", workRootInfo.Mode())
 	}
 }
 
@@ -81,6 +87,7 @@ func TestPrepareWorkRootRefusesSomeoneElsesDirectory(t *testing.T) {
 	// A work root owned by another user is either left over from their build,
 	// which could not be written into anyway, or planted in shared /var/tmp.
 	// Simulated by passing a uid the test does not run as.
+	requireUnix(t, "file owner uids")
 	err := prepareWorkRoot(t.TempDir(), os.Getuid()+1)
 	if !errors.Is(err, ErrBadWorkRoot) {
 		t.Fatalf("prepareWorkRoot error = %v, want ErrBadWorkRoot", err)
@@ -107,11 +114,13 @@ func TestPrepareWorkRootSymbolicLinks(t *testing.T) {
 	// else is refused like any other foreign directory.
 	linkPath := filepath.Join(t.TempDir(), "frostroot")
 	if err := os.Symlink(t.TempDir(), linkPath); err != nil {
+		requireUnix(t, "symbolic links a user may make")
 		t.Fatal(err)
 	}
 	if err := prepareWorkRoot(linkPath, os.Getuid()); err != nil {
 		t.Errorf("own symbolic link: %v", err)
 	}
+	requireUnix(t, "file owner uids")
 	if err := prepareWorkRoot(linkPath, os.Getuid()+1); !errors.Is(err, ErrBadWorkRoot) {
 		t.Errorf("someone else's symbolic link: error = %v, want ErrBadWorkRoot", err)
 	}
@@ -138,6 +147,7 @@ func TestCheckOutputWritable(t *testing.T) {
 
 	// dist/ left behind by `sudo frostroot build` is owned by root, so this
 	// user cannot write to it. Simulated with a read-only directory.
+	requireUnix(t, "read-only directories, which POSIX permission bits make")
 	if err := os.Chmod(distDir, 0o555); err != nil {
 		t.Fatal(err)
 	}

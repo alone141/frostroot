@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -128,10 +129,19 @@ func (f *fakeToolRunner) Run(_ context.Context, run builder.ToolRun) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(path, nil, 0o644); err != nil {
+	file, err := os.Create(path)
+	if err != nil {
 		return err
 	}
-	return os.Truncate(path, size)
+	if err := makeSparse(file); err != nil {
+		_ = file.Close() // already failed; that error is the one returned
+		return err
+	}
+	if err := file.Truncate(size); err != nil {
+		_ = file.Close() // already failed; that error is the one returned
+		return err
+	}
+	return file.Close()
 }
 
 func (f *fakeToolRunner) RemoveTree(_ context.Context, dir string) error { return os.RemoveAll(dir) }
@@ -774,6 +784,9 @@ func TestBuildUnwritableOutputIsUserError(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("root can write anywhere")
 	}
+	if runtime.GOOS == "windows" {
+		t.Skip("a directory without write permission keeps its owner out on Unix only: Windows lets a file be made in a read-only directory")
+	}
 	recipeDir := newRecipeDir(t, "valid.toml")
 	distDir := filepath.Join(recipeDir, "dist")
 	if err := os.Mkdir(distDir, 0o555); err != nil {
@@ -847,6 +860,9 @@ func TestBuildOnWSL1SaysSoFirst(t *testing.T) {
 }
 
 func TestBuildWorkRootUnderMntIsUserError(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("/mnt/c/cache is a Windows drive as WSL mounts it, and an absolute path only on Linux: on Windows it is no work root at all, and the build went on under \\var\\tmp")
+	}
 	var stdout, stderr bytes.Buffer
 	app := newBuildApp(t, newRecipeDir(t, "valid.toml"), &fakeBootstrapper{}, &stdout, &stderr)
 	app.Getenv = func(name string) string {

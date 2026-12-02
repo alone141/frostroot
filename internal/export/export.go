@@ -78,23 +78,21 @@ func stage(ctx context.Context, sourcePath, destinationPath string, rename renam
 		return "", err
 	}
 	// The name is claimed first, so that no other build takes it, and the
-	// source is renamed over the claim: one directory, so anything but EXDEV
-	// is a real failure, and the source stays where it is.
+	// source is renamed over the claim: one directory, so anything but a
+	// move across filesystems is a real failure, and the source stays where
+	// it is. The claim is closed before the rename, because Windows refuses
+	// to rename over a file that is open; the empty file keeps the name.
 	temporary, err := CreateTemp(filepath.Dir(destinationPath), "."+filepath.Base(destinationPath)+".*.tmp")
 	if err != nil {
 		return "", err
 	}
 	stagedPath := temporary.Name()
-	err = rename(sourcePath, stagedPath)
-	copied := false
-	if errors.Is(err, syscall.EXDEV) {
-		copied = true
-		err = copyInto(ctx, sourcePath, temporary, onCopyProgress)
-	}
-	if closeErr := temporary.Close(); err == nil && copied {
-		// A rename replaced the file this handle was on, so its close has
-		// nothing to say; a copy's does.
-		err = closeErr
+	err = temporary.Close()
+	if err == nil {
+		err = rename(sourcePath, stagedPath)
+		if crossesFilesystems(err) {
+			err = copyInto(ctx, sourcePath, stagedPath, onCopyProgress)
+		}
 	}
 	if err != nil {
 		_ = os.Remove(stagedPath)
@@ -103,11 +101,17 @@ func stage(ctx context.Context, sourcePath, destinationPath string, rename renam
 	return stagedPath, nil
 }
 
-// copyInto copies the file at sourcePath into destination, keeping its
-// holes where the system can, reporting its progress, and syncs it, so
-// that what the caller renames into place is on disk. A canceled ctx stops
-// it between two chunks.
-func copyInto(ctx context.Context, sourcePath string, destination *os.File, onCopyProgress CopyProgressFunc) error {
+// crossesFilesystems reports whether err is a rename's refusal to move a
+// file to another filesystem, which a copy can do instead.
+func crossesFilesystems(err error) bool {
+	return errors.Is(err, syscall.EXDEV) || isCrossVolumeRename(err)
+}
+
+// copyInto copies the file at sourcePath into the empty file at
+// destinationPath, keeping its holes where the system can, reporting its
+// progress, and syncs it, so that what the caller renames into place is on
+// disk. A canceled ctx stops it between two chunks.
+func copyInto(ctx context.Context, sourcePath, destinationPath string, onCopyProgress CopyProgressFunc) (err error) {
 	source, err := os.Open(sourcePath)
 	if err != nil {
 		return err
@@ -119,6 +123,17 @@ func copyInto(ctx context.Context, sourcePath string, destination *os.File, onCo
 	if err != nil {
 		return err
 	}
+	// The claim was created with its final mode; opening it again for
+	// writing keeps that mode, so nothing is ever chmodded.
+	destination, err := os.OpenFile(destinationPath, os.O_WRONLY, 0)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if closeErr := destination.Close(); err == nil {
+			err = closeErr
+		}
+	}()
 	size := sourceInfo.Size()
 	report := func(copied int64) {
 		if onCopyProgress != nil {

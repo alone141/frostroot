@@ -46,7 +46,8 @@ func addIndexFlags(flags *flag.FlagSet) *indexFlags {
 // the index; the flags themselves are listed after it.
 const indexUsageText = `The form searches the release's apt archive, the sources the recipe adds
 and PyPI, or a Fedora release's own repositories, each fetched once and kept
-under $XDG_CACHE_HOME/frostroot/index (or ~/.cache) for a week. They
+under $XDG_CACHE_HOME/frostroot/index (or ~/.cache, and on Windows
+%LOCALAPPDATA%\frostroot\index) for a week. They
 only suggest names: build checks every package against the signed archive,
 and pip resolves the Python ones. --plain never fetches; it checks names
 against the cached indexes when there are any.

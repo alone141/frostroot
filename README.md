@@ -376,7 +376,7 @@ does not read from the file. WSL 1 starts no systemd.
 |---|---|
 | `frostroot init [--distro ubuntu\|fedora] [--target wsl\|disk] [--force] [--plain] [--mirror URL] [--python-index URL] [--ca-bundle FILE] [--insecure] [--refresh-index]` | Opens the form and writes a commented `frostroot.toml`, then fetches the signing keys of the sources you picked into `keys/`. The form asks for the distribution first, unless `--distro` answers it, and for the target after the release, unless `--target` answers it: a tarball for WSL, or a disk image (see [Disk images](#disk-images)), which is built for Ubuntu only so far: `--distro fedora --target disk` is refused before any question. Refuses to overwrite a recipe without `--force`. Writes nothing unless the answers validate and you confirm. |
 | `frostroot edit [--plain] [--mirror URL] [--python-index URL] [--ca-bundle FILE] [--insecure] [--refresh-index]` | Opens the existing `frostroot.toml` in the same form, with its values preselected, and writes it back; fetches any missing source keys. The full-screen form can move the recipe to the other distribution, or to the other target. The file is regenerated from the template, so your own comments in it do not survive. |
-| `frostroot capture [--root DIR] [--force] [--plain] [--mirror URL] [--python-index URL] [--ca-bundle FILE] [--insecure] [--refresh-index]` | Describes an installed Ubuntu system (this one, or one mounted at `DIR`) as a recipe: opens the form with what apt, the source files and the configuration say, starting with a page of what it found and what a recipe cannot carry, writes `frostroot.toml`, the signing keys of the third-party sources it could carry and the certificate authorities the machine added under `/usr/local/share/ca-certificates`, and writes `frostroot-capture.md`, a report of everything a recipe cannot carry. Copies nothing but those public keys and certificates; needs no root. |
+| `frostroot capture [--root DIR] [--force] [--plain] [--mirror URL] [--python-index URL] [--ca-bundle FILE] [--insecure] [--refresh-index]` | Describes an installed Ubuntu system (this one, or one mounted at `DIR`) as a recipe: opens the form with what apt, the source files and the configuration say, starting with a page of what it found and what a recipe cannot carry, writes `frostroot.toml`, the signing keys of the third-party sources it could carry and the certificate authorities the machine added under `/usr/local/share/ca-certificates`, and writes `frostroot-capture.md`, a report of everything a recipe cannot carry. Copies nothing but those public keys and certificates; needs no root. On Windows it exits 1: run it inside the WSL distribution, or on the Linux machine, to capture. |
 | `frostroot validate` | Checks `frostroot.toml`, including that every source's key file is there and is a key, and prints every problem. No network, no root. |
 | `frostroot build [--mirror URL] [--ca-bundle FILE] [--insecure] [--keep-work] [--plain]` | Recipe to `frostroot.lock` plus `dist/<name>-<distro>-<release>-amd64.tar.gz`, such as `dist/lab-ubuntu-24.04-amd64.tar.gz`. A recipe with `[python]` also gets a virtual environment at `/opt/frostroot/venv`. Never prompts. Overwrites the previous lock and tarball. A disk recipe gets `dist/<name>-<distro>-<release>-amd64.img` instead, a raw GPT image that boots with Secure Boot on (see [Disk images](#disk-images)). |
 | `frostroot vendor [--mirror URL] [--ca-bundle FILE] [--insecure] [--prune] [--plain]` | Downloads every package `frostroot.lock` names into `vendor/debs/`, a disk image's tools tree's included, or `vendor/rpms/` for Fedora, and every wheel it names into `vendor/wheels/`, checked against the lock's checksums. Keeps what is already there and correct, so rerunning resumes. `--prune` removes files the lock does not name, including the partial download an abandoned run leaves behind. |
@@ -410,7 +410,7 @@ before anything is fetched.
 | Exit code | Meaning |
 |---|---|
 | 0 | success |
-| 1 | something you can fix: invalid or missing recipe, not Linux, mmdebstrap or ubuntu-keyring missing, a host without `mount` or one that cannot mount in the build, for Fedora mkosi or a program it runs missing, an mkosi frostroot does not know, or user namespaces restricted, or a package in its package cache twice with different contents (the work directory is kept), WSL 1, a kernel without user namespaces when building as yourself, for a disk image bubblewrap or uidmap missing or a `disk.size` too small for the image (the work directory is kept), unusable work directory, a `dist/` you cannot write to or a directory where the lock or the image goes, a source key or certificate file that cannot be read, an unusable `SOURCE_DATE_EPOCH`, another `build` or `vendor` of yours running in the same directory; for `vendor` and `--offline`, no lock, a lock that cannot be read or holds what no build writes, a lock without checksums, a recipe that changed since the lock, an incomplete `vendor/debs/` or `vendor/rpms/`, or a file in it that cannot be read; for `vendor`, a pool it cannot create, write or prune; for `init`, `edit` and `capture`, declining to write the recipe; for `import`, not Windows, a Windows without WSL, a name WSL cannot have or one already registered, a tarball that is missing, not a `.tar.gz` or not a tar archive it can read, an `INSTALL-DIR` that is not empty or whose directory does not exist |
+| 1 | something you can fix: invalid or missing recipe, not Linux, mmdebstrap or ubuntu-keyring missing, a host without `mount` or one that cannot mount in the build, for Fedora mkosi or a program it runs missing, an mkosi frostroot does not know, or user namespaces restricted, or a package in its package cache twice with different contents (the work directory is kept), WSL 1, a kernel without user namespaces when building as yourself, for a disk image bubblewrap or uidmap missing or a `disk.size` too small for the image (the work directory is kept), unusable work directory, a `dist/` you cannot write to or a directory where the lock or the image goes, a source key or certificate file that cannot be read, an unusable `SOURCE_DATE_EPOCH`, another `build` or `vendor` of yours running in the same directory; for `vendor` and `--offline`, no lock, a lock that cannot be read or holds what no build writes, a lock without checksums, a recipe that changed since the lock, an incomplete `vendor/debs/` or `vendor/rpms/`, or a file in it that cannot be read; for `vendor`, a pool it cannot create, write or prune; for `init`, `edit` and `capture`, declining to write the recipe; for `capture`, Windows; for `import`, not Windows, a Windows without WSL, a name WSL cannot have or one already registered, a tarball that is missing, not a `.tar.gz` or not a tar archive it can read, an `INSTALL-DIR` that is not empty or whose directory does not exist |
 | 2 | the build failed: mmdebstrap or mkosi failed (unknown package, mirror unreachable), provisioning failed, the tarball could not be placed, an offline build's packages differ from the lock; for `vendor`, a download failed or a file did not match its checksum; for `import`, Windows refused the tarball, or making the image's user the default failed, after which the distribution is unregistered again |
 | 130 | interrupted with Ctrl-C, at any step up to placing the image, or Ctrl-C or Esc in the form; nothing is written and the work directory is kept; `vendor` keeps finished downloads; `capture --plain` interrupted while it fetches signing keys keeps the recipe it wrote and its report, and names the keys still missing; `import` unregisters what it registered, once Windows has finished registering it. A build killed outright may leave a hidden `.tmp` file in the recipe directory or `dist/`; the next build there removes it |
 
@@ -557,9 +557,10 @@ tens to hundreds of kilobytes rather than megabytes: deadsnakes, Docker and
 Kitware together took under two seconds and added 15 packages to the 85,574
 of `noble`. `--mirror` is an Ubuntu mirror and is never applied to a source. It is reduced to names, versions,
 sections and one-line descriptions and kept as one 1.7 MB file a release under
-`$XDG_CACHE_HOME/frostroot/index/` (or `~/.cache/frostroot/index/`) for a
-week, or fetched again at once if it is dated later than the clock;
-`--refresh-index` fetches it sooner. The recipe directory is never
+`$XDG_CACHE_HOME/frostroot/index/` (or `~/.cache/frostroot/index/`, and on
+Windows `%LOCALAPPDATA%\frostroot\index\`) for a week, or fetched again at
+once if it is dated later than the clock; `--refresh-index` fetches it
+sooner. The recipe directory is never
 written to. `--mirror` fetches from another archive, `--ca-bundle` trusts an
 authority for an HTTPS one, and `http_proxy` is honored as everywhere else.
 
@@ -910,7 +911,8 @@ flag names the index's host and `files.pythonhosted.org`. A custom
 Most labs start from a machine that works, not from a blank recipe. Run
 `frostroot capture` on it (inside the WSL distribution, or on the server)
 and it reads what apt installed and how the machine is set up, opens the
-form with those values, and writes the recipe.
+form with those values, and writes the recipe. On Windows itself it exits
+1 and says so: what it reads is an installed Ubuntu, from the inside.
 
 It recovers what you asked for, not the dependency closure: apt remembers
 which packages were installed automatically, and `capture` drops those, the
@@ -1369,6 +1371,15 @@ or a captured machine hands over, from signing keys and `.deb` files to
 indexes, recipes and what a build reads back out of its image, has a fuzz
 target whose seeds run with the tests; `scripts/check.sh --only fuzz`
 fuzzes each for a while, and CI does so every week.
+
+On Windows, with Go for Windows installed, `scripts/check.sh --only
+windows-test` runs the same tests on Windows itself, from Git Bash, without
+the race detector, which needs cgo there; anywhere else that step fails and
+says so, rather than pass with nothing run. Without Go on Windows,
+cross-compile a package's tests where Go is (`GOOS=windows go test -c`) and
+run the binary on Windows, as [AGENTS.md](AGENTS.md) describes. A test of
+something Windows lacks, Unix permission bits or a symbolic link a user may
+not make, skips there and says why.
 
 ```sh
 scripts/integration.sh

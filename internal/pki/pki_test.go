@@ -141,6 +141,32 @@ func TestParseCertificatesNamesTheCertificateThatIsBroken(t *testing.T) {
 	}
 }
 
+func TestTransportWaitsOutWindowsRootFetch(t *testing.T) {
+	// Windows spent 15 seconds failing to reach Windows Update on the first
+	// verification of a process, on a network that blocks it. The handshake
+	// timeout has to outlast that with room to spare, or the first fetch
+	// fails however the certificate would have verified.
+	const measuredWindowsRootFetch = 15 * time.Second
+	if tlsHandshakeTimeout < measuredWindowsRootFetch+10*time.Second {
+		t.Errorf("tlsHandshakeTimeout is %v, too close to the %v Windows was measured to wait", tlsHandshakeTimeout, measuredWindowsRootFetch)
+	}
+	pool, err := SystemPoolWith(nil)
+	if err != nil {
+		t.Fatalf("SystemPoolWith: %v", err)
+	}
+	transports := map[string]*http.Transport{
+		"the host's roots": Transport(nil, false),
+		"a pool":           Transport(pool, false),
+		"no verification":  Transport(nil, true),
+		"a pool, insecure": Transport(pool, true),
+	}
+	for name, transport := range transports {
+		if transport.TLSHandshakeTimeout != tlsHandshakeTimeout {
+			t.Errorf("the transport for %s has a handshake timeout of %v, want %v", name, transport.TLSHandshakeTimeout, tlsHandshakeTimeout)
+		}
+	}
+}
+
 func TestTransportInsecureAcceptsAnyCertificate(t *testing.T) {
 	// A server whose certificate no root signed, which is what a network that
 	// inspects TLS looks like to someone without its authority.

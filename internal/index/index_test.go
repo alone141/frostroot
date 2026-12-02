@@ -442,13 +442,31 @@ func TestCacheDir(t *testing.T) {
 	environment := func(variables map[string]string) func(string) string {
 		return func(name string) string { return variables[name] }
 	}
+	// Each system has its own absolute paths, and its own place for a
+	// cache: Windows keeps one in the local application data and has no
+	// HOME of its own, so on Windows a HOME is no reason to cache.
+	root := "/"
+	if runtime.GOOS == "windows" {
+		root = `C:\`
+	}
+	cacheHome := filepath.Join(root, "x", "cache")
+	home := filepath.Join(root, "home", "u")
+	localAppData := filepath.Join(root, "Users", "u", "AppData", "Local")
+	onWindows := func(windows, elsewhere string) string {
+		if runtime.GOOS == "windows" {
+			return windows
+		}
+		return elsewhere
+	}
 	tests := []struct {
 		variables map[string]string
 		want      string
 	}{
-		{map[string]string{"XDG_CACHE_HOME": "/x/cache", "HOME": "/home/u"}, "/x/cache/frostroot/index"},
-		{map[string]string{"XDG_CACHE_HOME": "relative", "HOME": "/home/u"}, "/home/u/.cache/frostroot/index"},
-		{map[string]string{"HOME": "/home/u"}, "/home/u/.cache/frostroot/index"},
+		{map[string]string{"XDG_CACHE_HOME": cacheHome, "HOME": home, "LOCALAPPDATA": localAppData}, filepath.Join(cacheHome, "frostroot", "index")},
+		{map[string]string{"XDG_CACHE_HOME": "relative", "HOME": home, "LOCALAPPDATA": localAppData}, onWindows(filepath.Join(localAppData, "frostroot", "index"), filepath.Join(home, ".cache", "frostroot", "index"))},
+		{map[string]string{"HOME": home}, onWindows("", filepath.Join(home, ".cache", "frostroot", "index"))},
+		{map[string]string{"LOCALAPPDATA": localAppData}, onWindows(filepath.Join(localAppData, "frostroot", "index"), "")},
+		{map[string]string{"LOCALAPPDATA": "relative", "HOME": "relative"}, ""},
 		{map[string]string{}, ""},
 	}
 	for _, test := range tests {

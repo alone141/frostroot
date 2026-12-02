@@ -183,12 +183,17 @@ func TestReadStanzas(t *testing.T) {
 // between them with room on both sides. The short field takes the best of
 // three readings, and the long one is read again, up to three times, only
 // while it is over the bound, so that a pause in one reading does not decide.
+// A reading reads the field again and again for at least minimumDuration and
+// takes the time of one: Windows' clock moves in steps of a millisecond or
+// more, and read once, the short field took no time there at all and the
+// long one a step.
 func TestReadStanzasLongFoldedFieldTakesLinearTime(t *testing.T) {
 	const (
-		shortLines   = 5_000
-		longLines    = 8 * shortLines
-		maximumRatio = 22
-		readings     = 3
+		shortLines      = 5_000
+		longLines       = 8 * shortLines
+		maximumRatio    = 22
+		readings        = 3
+		minimumDuration = 100 * time.Millisecond
 	)
 	folded := func(continuationLines int) string {
 		var text strings.Builder
@@ -202,15 +207,18 @@ func TestReadStanzasLongFoldedFieldTakesLinearTime(t *testing.T) {
 	var stanzas []Stanza
 	read := func(text string) time.Duration {
 		start := time.Now()
-		stanzas = collectStanzas(t, text)
-		return time.Since(start)
+		for count := 1; ; count++ {
+			stanzas = collectStanzas(t, text)
+			if elapsed := time.Since(start); elapsed >= minimumDuration {
+				return elapsed / time.Duration(count)
+			}
+		}
 	}
 	shortText, longText := folded(shortLines), folded(longLines)
 	short := read(shortText)
 	for range readings - 1 {
 		short = min(short, read(shortText))
 	}
-	short = max(short, time.Microsecond)
 	long := read(longText)
 	for range readings - 1 {
 		if float64(long)/float64(short) <= maximumRatio {

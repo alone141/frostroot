@@ -116,20 +116,6 @@ func TestBuildFedoraOfflineRebuildsFromTheLock(t *testing.T) {
 			t.Errorf("%s/mkosi.conf = %q, %v; want it to end with %q", configDir, conf, err, want)
 		}
 	}
-	for configDir, part := range map[string]string{spec.ToolsConfigDir: "tools", spec.ImageConfigDir: "image"} {
-		repoFile, err := os.ReadFile(filepath.Join(configDir, fedoraPackageManagerTree, "etc", "yum.repos.d", "mkosi.repo"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, repository := range []string{"fedora", "updates"} {
-			if want := "baseurl=file://" + filepath.Join(spec.LocalMirror, part, repository) + "\n"; !strings.Contains(string(repoFile), want) {
-				t.Errorf("%s's repository file lacks %q:\n%s", part, want, repoFile)
-			}
-		}
-		if strings.Contains(string(repoFile), "metalink=") {
-			t.Errorf("%s's repository file reaches for the network:\n%s", part, repoFile)
-		}
-	}
 	// dnf5's reasons as the lock has them, which the finalize script puts
 	// back, and no query of what the mirrors have.
 	reasons, err := os.ReadFile(filepath.Join(spec.ImageConfigDir, fedoraReasonsFile))
@@ -144,6 +130,21 @@ func TestBuildFedoraOfflineRebuildsFromTheLock(t *testing.T) {
 	finalize, err := os.ReadFile(filepath.Join(spec.ImageConfigDir, fedoraFinalizeName))
 	if err != nil || !strings.Contains(string(finalize), `cat "$SRCDIR/packages.toml" >`) || strings.Contains(string(finalize), "--available") {
 		t.Errorf("finalize = %s, %v; want the reasons put back and no query of the mirrors", finalize, err)
+	}
+	requireUnix(t, "slash-separated paths, which a file:// URL of a Linux build's local mirror is made of")
+	for configDir, part := range map[string]string{spec.ToolsConfigDir: "tools", spec.ImageConfigDir: "image"} {
+		repoFile, err := os.ReadFile(filepath.Join(configDir, fedoraPackageManagerTree, "etc", "yum.repos.d", "mkosi.repo"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, repository := range []string{"fedora", "updates"} {
+			if want := "baseurl=file://" + filepath.Join(spec.LocalMirror, part, repository) + "\n"; !strings.Contains(string(repoFile), want) {
+				t.Errorf("%s's repository file lacks %q:\n%s", part, want, repoFile)
+			}
+		}
+		if strings.Contains(string(repoFile), "metalink=") {
+			t.Errorf("%s's repository file reaches for the network:\n%s", part, repoFile)
+		}
 	}
 }
 

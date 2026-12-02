@@ -57,7 +57,7 @@ func fakeUbuntuRoot(t *testing.T, release string) string {
 // scripted answers.
 func runCaptureWithAnswers(recipeDir, root string, answers []string, args ...string) (exitCode int, stdout, stderr string) {
 	var stdoutBuffer, stderrBuffer bytes.Buffer
-	app := App{Stdout: &stdoutBuffer, Stderr: &stderrBuffer, RecipeDir: recipeDir, Prompt: &scriptedPrompt{answers: answers}, ReadFile: noHostFile}
+	app := App{Stdout: &stdoutBuffer, Stderr: &stderrBuffer, RecipeDir: recipeDir, Prompt: &scriptedPrompt{answers: answers}, ReadFile: noHostFile, GOOS: "linux"}
 	exitCode = app.Run(append([]string{"capture", "--root", root}, args...))
 	return exitCode, stdoutBuffer.String(), stderrBuffer.String()
 }
@@ -157,6 +157,38 @@ func TestCaptureRefusesUnsupportedRelease(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(recipeDir); len(entries) != 0 {
 		t.Errorf("nothing may be written, found %v", entries)
+	}
+}
+
+// TestCaptureOnWindowsSaysWhereToRunIt: capture reads the system it runs
+// on, and on Windows that is no Ubuntu: it is refused with one line saying
+// where to run it, before anything is read, asked or written. Another
+// system is not refused, since a Linux tree may be mounted there for
+// --root.
+func TestCaptureOnWindowsSaysWhereToRunIt(t *testing.T) {
+	root := fakeUbuntuRoot(t, "24.04")
+	withLocalAuthority(t, root, corpCertificatePEM(t))
+	recipeDir := t.TempDir()
+	prompt := &scriptedPrompt{}
+	var stdout, stderr bytes.Buffer
+	app := App{Stdout: &stdout, Stderr: &stderr, RecipeDir: recipeDir, Prompt: prompt, ReadFile: noHostFile, GOOS: "windows"}
+	if exitCode := app.Run([]string{"capture", "--root", root, "--plain"}); exitCode != exitUserError {
+		t.Errorf("exit code = %d, want %d", exitCode, exitUserError)
+	}
+	want := "frostroot: capture reads an installed Ubuntu system from the inside, and Windows is not one; run it inside the WSL distribution, or on the Linux machine, to capture\n"
+	if stderr.String() != want || stdout.Len() != 0 {
+		t.Errorf("stdout %q, stderr %q; want nothing on stdout and only %q", stdout.String(), stderr.String(), want)
+	}
+	if len(prompt.questionsAsked) != 0 {
+		t.Errorf("asked %q, want nothing asked", prompt.questionsAsked)
+	}
+	if entries, _ := os.ReadDir(recipeDir); len(entries) != 0 {
+		t.Errorf("nothing may be written, found %v", entries)
+	}
+
+	app = App{Stdout: io.Discard, Stderr: &stderr, RecipeDir: t.TempDir(), Prompt: &scriptedPrompt{answers: answersWith(nil)}, ReadFile: noHostFile, GOOS: "darwin"}
+	if exitCode := app.Run([]string{"capture", "--root", root, "--plain"}); exitCode != exitSuccess {
+		t.Errorf("darwin: exit code = %d, want success: only Windows is refused; stderr %s", exitCode, stderr.String())
 	}
 }
 
@@ -333,7 +365,7 @@ func TestCaptureInterruptedLeavesNoCertificates(t *testing.T) {
 	root := fakeUbuntuRoot(t, "24.04")
 	withLocalAuthority(t, root, corpCertificatePEM(t))
 	var stdout, stderr bytes.Buffer
-	app := App{Stdout: &stdout, Stderr: &stderr, RecipeDir: recipeDir, Prompt: &interruptedPrompt{at: answerUserName + 1}, ReadFile: noHostFile}
+	app := App{Stdout: &stdout, Stderr: &stderr, RecipeDir: recipeDir, Prompt: &interruptedPrompt{at: answerUserName + 1}, ReadFile: noHostFile, GOOS: "linux"}
 	if exitCode := app.Run([]string{"capture", "--root", root, "--plain"}); exitCode != exitInterrupted {
 		t.Fatalf("exit code = %d, want %d; stderr %s", exitCode, exitInterrupted, stderr.String())
 	}
@@ -534,7 +566,7 @@ func TestCaptureLeavesARecipeThatAppearedWhileTheFormWasOpen(t *testing.T) {
 		}
 	}}
 	var stdout, stderr bytes.Buffer
-	app := App{Stdout: &stdout, Stderr: &stderr, RecipeDir: recipeDir, Prompt: prompt, ReadFile: noHostFile}
+	app := App{Stdout: &stdout, Stderr: &stderr, RecipeDir: recipeDir, Prompt: prompt, ReadFile: noHostFile, GOOS: "linux"}
 	if exitCode := app.Run([]string{"capture", "--root", root}); exitCode != exitUserError {
 		t.Fatalf("exit code = %d, want %d; stderr %s", exitCode, exitUserError, stderr.String())
 	}

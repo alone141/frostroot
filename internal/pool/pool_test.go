@@ -22,6 +22,14 @@ import (
 	"frostroot/internal/recipe"
 )
 
+// keepsPermissionBits reports whether files here have the Unix permission
+// bits that Stage sets so that apt and pip in the build's user namespace can
+// read what is staged. Windows keeps only a read-only flag, and Go reports
+// every writable file there as 0666 and every directory as 0777. Nothing
+// builds on Windows, so only the bits go unchecked there, never what was
+// staged.
+const keepsPermissionBits = runtime.GOOS != "windows"
+
 // fileContent is what a fake .deb file in these tests holds; the pool only
 // hashes it, except where noted.
 func fileContent(name string) []byte { return []byte("deb " + name + " " + strings.Repeat("x", 100)) }
@@ -1015,11 +1023,11 @@ func TestStageBuildsARepository(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if info.Mode().Perm() != 0o644 || info.Size() != entry.Size {
+		if info.Size() != entry.Size || (keepsPermissionBits && info.Mode().Perm() != 0o644) {
 			t.Errorf("%s: mode %v, size %d", entry.FileName, info.Mode().Perm(), info.Size())
 		}
 	}
-	if dirInfo, err := os.Stat(repositoryDir); err != nil || dirInfo.Mode().Perm() != 0o755 {
+	if dirInfo, err := os.Stat(repositoryDir); err != nil || !dirInfo.IsDir() || (keepsPermissionBits && dirInfo.Mode().Perm() != 0o755) {
 		t.Errorf("repository dir: %v, %v", dirInfo, err)
 	}
 	packages, err := os.ReadFile(filepath.Join(repositoryDir, deb.PackagesFileName))
