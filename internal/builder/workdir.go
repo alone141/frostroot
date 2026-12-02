@@ -11,6 +11,19 @@ import (
 	"frostroot/internal/export"
 )
 
+// BuildDirPattern names each build's work directory under the work root, as
+// os.MkdirTemp and filepath.Match read it.
+const BuildDirPattern = "build-*"
+
+// LogNames returns the logs a build's work directory may hold, as
+// slash-separated paths relative to it: mmdebstrap's, mkosi's, and that of
+// the mmdebstrap that makes a disk build's tools tree. A failed build keeps
+// them; which are there depends on the family, the target and how far it
+// got.
+func LogNames() []string {
+	return []string{LogFileName, MkosiLogFileName, diskToolsDirName + "/" + LogFileName}
+}
+
 // DefaultWorkRoot returns where builds work when XDG_CACHE_HOME is unset. It
 // is per user because /var/tmp is shared: a root-owned /var/tmp/frostroot left
 // by one `sudo frostroot build` would block every later unprivileged build.

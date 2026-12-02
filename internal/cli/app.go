@@ -71,7 +71,7 @@ func (a *App) ensureKeyClient(rootCAs *x509.CertPool, insecure bool) {
 }
 
 // recipeFileName is the recipe every command works on, in App.RecipeDir.
-const recipeFileName = "frostroot.toml"
+const recipeFileName = builder.RecipeFileName
 
 // Exit codes returned by App.Run.
 const (
@@ -251,6 +251,9 @@ func (a *App) Run(args []string) int {
 		return a.runVendor(commandArgs)
 	case "import":
 		return a.runImport(commandArgs)
+	case "guest":
+		// Not in usageText: the Windows launcher runs it in its guest.
+		return a.runGuest(commandArgs)
 	case "version", "--version", "-v":
 		return a.runVersion(commandArgs)
 	case "help", "-h", "--help":
