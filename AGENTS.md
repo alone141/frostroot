@@ -27,6 +27,7 @@ The README's "Layout" section maps the packages.
 |---|---|---|
 | Run every check before a push | `scripts/check.sh` | gofmt, vet with and without the integration tag, `go test -race`, the Windows build, shellcheck over `scripts/`, golangci-lint. About 2 minutes. CI runs the same script. |
 | Test one package, or one test | `scripts/check.sh --only test -- -run TestName ./internal/cli/` | Arguments after `--` go to `go test`. |
+| Run the unit tests on Windows | `scripts/check.sh --only windows-test` | Where `go env GOOS` is windows: `go test ./...` without `-race`. Anywhere else the step fails and says so; there, cross-compile the test binaries and carry them over, as "On a Windows checkout" says. Not a default step. |
 | Check for known vulnerabilities | `scripts/check.sh --only vuln` | Runs govulncheck against the toolchain go.mod pins. Needs the network. |
 | Fuzz the parsers of hostile input | `scripts/check.sh --only fuzz` | Every `Fuzz` target for `FROSTROOT_FUZZTIME` (10s) each; CI runs them two minutes each, weekly. A crasher lands in the package's `testdata/fuzz`: commit it with the fix. |
 | Run the integration tests as CI does | `scripts/integration.sh` | Real mmdebstrap and real mkosi. About 12 minutes in CI and much longer on a slow link; `FROSTROOT_INTEGRATION_TIMEOUT=90m` raises the 40m limit. Fails if a required test skipped or went missing. |
@@ -63,10 +64,12 @@ GOOS=windows GOARCH=amd64 go test -c -o cli.test.exe ./internal/cli/
 ```
 
 then `wslapi.test.exe`, `cli.test.exe -test.run 'Import|WSLConf'` and the
-`import-boot` scenario. Only those tests: some forty elsewhere fail on
-Windows for reasons of the platform. Windows 10 before version 1903 starts
-no distribution from inside another, so there neither `import` nor
-`import-boot` works from a WSL shell.
+`import-boot` scenario. Every package's unit tests pass on Windows, each
+test binary run from its package's directory (`go test -c` for each
+package), and a test of something Windows lacks skips itself with the
+reason; a change to code Windows runs is checked so too. Windows 10
+before version 1903 starts no distribution from inside another, so there
+neither `import` nor `import-boot` works from a WSL shell.
 
 Hand-typed alternatives break in ways that are easy to miss:
 
