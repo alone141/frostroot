@@ -1,10 +1,19 @@
 package cli
 
 import (
+	"bytes"
+	"context"
+	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"frostroot/internal/form"
+	"frostroot/internal/index/indextest"
 	"frostroot/internal/recipe"
+	"frostroot/internal/sources"
+	"frostroot/internal/tui"
 )
 
 // commentedArchive and commentedSource are what the template writes in place
@@ -115,3 +124,148 @@ timezone = "UTC"  # kept under WSL instead of following Windows
 # Dependencies and Recommends come along automatically.
 include = ["git", "build-essential", "cmake"]
 `
+
+// archiveRecipeDir returns a recipe directory holding testdata/archive.toml
+// with its [archive] url replaced by mirrorURL, or without [archive] when
+// mirrorURL is "".
+func archiveRecipeDir(t *testing.T, mirrorURL string) string {
+	t.Helper()
+	recipeDir := newRecipeDir(t, "archive.toml")
+	recipePath := filepath.Join(recipeDir, "frostroot.toml")
+	recipeText, err := os.ReadFile(recipePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const fixtureLines = "\n[archive]\nurl = \"http://mirror.corp.example:8081/artifactory/ubuntu_remote\"\n"
+	replacement := ""
+	if mirrorURL != "" {
+		replacement = "\n[archive]\nurl = \"" + mirrorURL + "\"\n"
+	}
+	updatedText := strings.Replace(string(recipeText), fixtureLines, replacement, 1)
+	if updatedText == string(recipeText) {
+		t.Fatal("fixture has no [archive] to replace")
+	}
+	if err := os.WriteFile(recipePath, []byte(updatedText), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return recipeDir
+}
+
+// TestInitWritesTheMirrorIntoTheRecipe: init --mirror names the mirror
+// once, in the recipe, for a WSL recipe; a disk recipe is not built from
+// one yet, and takes only its form's index from it, as before.
+func TestInitWritesTheMirrorIntoTheRecipe(t *testing.T) {
+	const mirrorURL = "http://mirror.corp.example/ubuntu"
+	recipeDir := t.TempDir()
+	if exitCode, _, stderr := runInitWithAnswers(recipeDir, nil, "--plain", "--mirror", mirrorURL); exitCode != exitSuccess {
+		t.Fatalf("exit code = %d; stderr:\n%s", exitCode, stderr)
+	}
+	if got := loadWrittenRecipe(t, recipeDir).ArchiveURL(); got != mirrorURL {
+		t.Errorf("archive url = %q, want %q", got, mirrorURL)
+	}
+	diskDir := t.TempDir()
+	if exitCode, _, stderr := runInitWithAnswers(diskDir, nil, "--plain", "--target", "disk", "--mirror", mirrorURL); exitCode != exitSuccess {
+		t.Fatalf("disk: exit code = %d; stderr:\n%s", exitCode, stderr)
+	}
+	if got := loadWrittenRecipe(t, diskDir).Archive; got != nil {
+		t.Errorf("a disk recipe has [archive] %+v", got)
+	}
+}
+
+// TestEditReadsAndWritesTheMirror: edit takes its index from the mirror the
+// recipe names, and --mirror names another one in its place; with the
+// refusing client, nothing else is asked.
+func TestEditReadsAndWritesTheMirror(t *testing.T) {
+	recipeMirror := indextest.Serve(t, "noble", noblePackages)
+	flagMirror := indextest.Serve(t, "noble", noblePackages)
+	testCases := []struct {
+		name        string
+		inRecipe    string
+		flag        string
+		wantArchive string
+		wantAsked   *indextest.Archive
+	}{
+		{name: "recipe", inRecipe: recipeMirror.URL, wantArchive: recipeMirror.URL, wantAsked: recipeMirror},
+		{name: "flag", flag: flagMirror.URL, wantArchive: flagMirror.URL, wantAsked: flagMirror},
+		{name: "both", inRecipe: recipeMirror.URL, flag: flagMirror.URL, wantArchive: flagMirror.URL, wantAsked: flagMirror},
+	}
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			recipeDir := archiveRecipeDir(t, testCase.inRecipe)
+			client, _ := newRefusingClient(t, recipeMirror.URL, flagMirror.URL)
+			recipeBefore, flagBefore := recipeMirror.Requests(), flagMirror.Requests()
+			var stderr bytes.Buffer
+			app := App{
+				Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: &stderr, RecipeDir: recipeDir, ReadFile: noHostFile,
+				IsTerminal:  terminalChecker(true),
+				Getenv:      environmentWith(map[string]string{"TERM": "xterm-256color", "XDG_CACHE_HOME": t.TempDir()}),
+				IndexClient: client,
+				KeyClient:   sources.HTTPClient{Client: client},
+			}
+			// The form opens the packages' index, as a person reaching the
+			// picker would, and then takes the answers it was given.
+			app.runForm = func(ctx context.Context, fields []form.Field, initial form.Values, _ tui.PreviewFunc, _ io.Reader, _ io.Writer) (form.Values, error) {
+				for _, field := range fields {
+					if field.OpenIndex != nil && field.Key == form.KeyOtherPackages && field.Sourced {
+						if _, err := field.OpenIndex(ctx, form.IndexRequestFor(initial), nil); err != nil {
+							t.Errorf("opening the index: %v", err)
+						}
+					}
+				}
+				return initial, nil
+			}
+			args := []string{"edit"}
+			if testCase.flag != "" {
+				args = append(args, "--mirror", testCase.flag)
+			}
+			if exitCode := app.Run(args); exitCode != exitSuccess {
+				t.Fatalf("exit code = %d; stderr:\n%s", exitCode, stderr.String())
+			}
+			if got := loadWrittenRecipe(t, recipeDir).ArchiveURL(); got != testCase.wantArchive {
+				t.Errorf("archive url = %q, want %q", got, testCase.wantArchive)
+			}
+			asked := map[*indextest.Archive]int{recipeMirror: recipeMirror.Requests() - recipeBefore, flagMirror: flagMirror.Requests() - flagBefore}
+			for archive, requests := range asked {
+				if (archive == testCase.wantAsked) != (requests > 0) {
+					t.Errorf("%s was asked %d times; want only %s asked", archive.URL, requests, testCase.wantAsked.URL)
+				}
+			}
+		})
+	}
+}
+
+// TestBuildUsesTheRecipesMirror: build installs from the mirror the recipe
+// names, and --mirror replaces it for one build.
+func TestBuildUsesTheRecipesMirror(t *testing.T) {
+	const recipeMirror, flagMirror = "http://mirror.corp.example/ubuntu", "http://other.corp.example/ubuntu"
+	testCases := []struct {
+		name, inRecipe, flag, want string
+	}{
+		{name: "neither", want: "http://archive.ubuntu.com/ubuntu"},
+		{name: "recipe", inRecipe: recipeMirror, want: recipeMirror},
+		{name: "flag", flag: flagMirror, want: flagMirror},
+		{name: "both", inRecipe: recipeMirror, flag: flagMirror, want: flagMirror},
+	}
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			bootstrapper := &fakeBootstrapper{}
+			app := newBuildApp(t, archiveRecipeDir(t, testCase.inRecipe), bootstrapper, &stdout, &stderr)
+			args := []string{"build", "--plain"}
+			if testCase.flag != "" {
+				args = append(args, "--mirror", testCase.flag)
+			}
+			if exitCode := app.Run(args); exitCode != exitSuccess {
+				t.Fatalf("exit code = %d; stderr:\n%s", exitCode, stderr.String())
+			}
+			if !strings.Contains(stderr.String(), "· "+testCase.want+"\n") {
+				t.Errorf("the build does not say it installs from %s:\n%s", testCase.want, stderr.String())
+			}
+			for _, line := range bootstrapper.lastSpec.SourceLines {
+				if !strings.Contains(line, " "+testCase.want+" noble") {
+					t.Errorf("source line %q is not %s's", line, testCase.want)
+				}
+			}
+		})
+	}
+}

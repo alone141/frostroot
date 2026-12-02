@@ -31,12 +31,20 @@ func (a *App) runEdit(args []string) int {
 	if !ok {
 		return exitUserError
 	}
+	initial := form.FromRecipe(imageRecipe)
+	// --mirror names the mirror once, in the recipe; without it, the form's
+	// index comes from the mirror the recipe already names.
+	if indexOptions.mirror != "" {
+		initial[form.KeyArchiveURL] = indexOptions.mirror
+	} else {
+		indexOptions.mirror = imageRecipe.ArchiveURL()
+	}
 	indexOptions.pythonIndex = pythonIndexFor(indexOptions.pythonIndex, imageRecipe)
 	indexOptions.certificates = imageRecipe.CertificatePaths()
 	indexes, ok := a.packageIndexes(indexOptions)
 	if !ok {
 		return exitUserError
 	}
-	exitCode, _ := a.runRecipeForm(context.Background(), "edit", form.FromRecipe(imageRecipe), filepath.Join(a.RecipeDir, recipeFileName), true, *plain, form.Fixed{}, nil, nil, indexes)
+	exitCode, _ := a.runRecipeForm(context.Background(), "edit", initial, filepath.Join(a.RecipeDir, recipeFileName), true, *plain, form.Fixed{}, nil, nil, indexes)
 	return exitCode
 }

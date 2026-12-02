@@ -432,6 +432,7 @@ func planOffline(recipeDir string, imageRecipe recipe.Recipe, release distro.Rel
 	if difference := diskSizeDifference(lock, imageRecipe); difference != "" {
 		differences = append(differences, difference)
 	}
+	differences = append(differences, archiveDifferences(lock, imageRecipe)...)
 	differences = append(differences, repositoryDifferences(lock, imageRecipe.Sources, release)...)
 	// The key files are read from beside the recipe and installed as the
 	// sources' signed-by keyrings, so an offline rebuild would quietly trust
@@ -552,6 +553,28 @@ func normalizedPythonNames(names []string) []string {
 		normalized = append(normalized, recipe.NormalizePythonName(name))
 	}
 	return normalized
+}
+
+// archiveDifferences says how the mirror the recipe's [archive] names
+// differs from the one the lock was built from, as repositoryDifferences
+// does for a source: another mirror is other packages. A recipe without
+// [archive] is compared with nothing here, so that a lock of build --mirror
+// rebuilds as it always did. The lock's URL is hostile input, and is quoted
+// as a refusal may quote one.
+func archiveDifferences(lock recipe.Lockfile, imageRecipe recipe.Recipe) []string {
+	wanted := strings.TrimRight(imageRecipe.ArchiveURL(), "/")
+	if wanted == "" || strings.TrimRight(lock.Mirror, "/") == wanted {
+		return nil
+	}
+	return []string{fmt.Sprintf("[archive] url is %s, the lock was built from %s", wanted, describeLockMirror(lock.Mirror))}
+}
+
+// describeLockMirror names the archive a lock was built from, for a message.
+func describeLockMirror(mirror string) string {
+	if mirror == "" {
+		return "Ubuntu's archive"
+	}
+	return recipe.RedactURL(mirror)
 }
 
 // repositoryDifferences says how the recipe's sources differ from the lock's

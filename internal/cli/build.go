@@ -137,7 +137,11 @@ func (a *App) runBuild(args []string) int {
 		a.stderrf("frostroot: %v\n", err)
 		return exitUserError
 	}
+	// The mirror the recipe names, which --mirror replaces for this build.
 	archiveURL := release.ArchiveURL
+	if recipeMirror := imageRecipe.ArchiveURL(); recipeMirror != "" {
+		archiveURL = recipeMirror
+	}
 	if *mirrorURL != "" {
 		archiveURL = *mirrorURL
 	}

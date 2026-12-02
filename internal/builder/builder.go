@@ -109,7 +109,7 @@ type Preflighter interface {
 // Options are the settings of one build.
 type Options struct {
 	RecipeDir string              // directory holding frostroot.toml; the lock and dist/ go here
-	MirrorURL string              // replaces the archive URL in all three pockets when set
+	MirrorURL string              // replaces the archive URL, or the recipe's [archive] url, for this build when set
 	KeepWork  bool                // keep the work directory after a successful build
 	GOOS      string              // operating system; defaults to runtime.GOOS
 	Getenv    func(string) string // environment lookup; defaults to os.Getenv

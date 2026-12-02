@@ -22,7 +22,11 @@ type ubuntuBuild struct {
 	options      Options
 	progress     Progress
 	release      distro.Release
-	archiveURL   string
+	archiveURL   string // the archive's base URL: the release's own, or mirrorURL
+	// mirrorURL is the mirror that stands in for the release's archive: the
+	// recipe's [archive] url, or --mirror, which replaces it for one build;
+	// "" when neither names one.
+	mirrorURL    string
 	offline      *offlinePlan // nil online
 	sourceKeys   map[string]sourceKey
 	certificates CertificateSet
@@ -45,9 +49,13 @@ func newUbuntuBuild(bootstrapper Bootstrapper, imageRecipe recipe.Recipe, option
 	if err != nil {
 		return nil, nil, err
 	}
-	archiveURL := release.ArchiveURL
+	mirrorURL := imageRecipe.ArchiveURL()
 	if options.MirrorURL != "" {
-		archiveURL = options.MirrorURL
+		mirrorURL = options.MirrorURL
+	}
+	archiveURL := release.ArchiveURL
+	if mirrorURL != "" {
+		archiveURL = mirrorURL
 	}
 	var offline *offlinePlan
 	var sourceKeys map[string]sourceKey
@@ -80,6 +88,7 @@ func newUbuntuBuild(bootstrapper Bootstrapper, imageRecipe recipe.Recipe, option
 		progress:     progress,
 		release:      release,
 		archiveURL:   archiveURL,
+		mirrorURL:    mirrorURL,
 		offline:      offline,
 		sourceKeys:   sourceKeys,
 		certificates: certificates,
@@ -100,7 +109,7 @@ func (u *ubuntuBuild) preflight(_ context.Context, workRoot string, instant froz
 	u.instant, u.disk = instant, disk
 	// The lines the image keeps: keys under /etc/apt/keyrings. The lines
 	// mmdebstrap gets name the staged keys instead, once the stage exists.
-	u.imageSourceLines = SourceLines(u.release, u.options.MirrorURL, u.imageRecipe.Sources, ImageKeyringDir)
+	u.imageSourceLines = SourceLines(u.release, u.mirrorURL, u.imageRecipe.Sources, ImageKeyringDir)
 	u.bootstrapSpec = BootstrapSpec{
 		Suite:             u.release.Suite,
 		SourceLines:       u.imageSourceLines,
@@ -204,7 +213,7 @@ func (u *ubuntuBuild) bootstrap(ctx context.Context, workDir string) (string, er
 	case len(imageRecipe.Sources) > 0:
 		// apt run by mmdebstrap resolves signed-by on the host (see the v0.5
 		// spec's spike), so the lines it gets name the staged keys.
-		u.bootstrapSpec.SourceLines = SourceLines(u.release, options.MirrorURL, imageRecipe.Sources, stage.KeyringDir)
+		u.bootstrapSpec.SourceLines = SourceLines(u.release, u.mirrorURL, imageRecipe.Sources, stage.KeyringDir)
 	}
 	u.bootstrapSpec.CustomizeHooks = CustomizeHooks(stage)
 	u.bootstrapSpec.TarballPath = filepath.Join(workDir, "image.tar.gz")

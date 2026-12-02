@@ -160,6 +160,11 @@ func (a *App) runInit(args []string) int {
 		}
 		initial[form.KeyTarget] = *targetName
 	}
+	// The mirror is named once, in the recipe, and every later command reads
+	// it there.
+	if indexOptions.mirror != "" {
+		initial[form.KeyArchiveURL] = indexOptions.mirror
+	}
 	// Neither page can change what the flags answered, so a family that
 	// builds no disk image would cost every answer and still write nothing.
 	if fixed.Family && *targetName == recipe.TargetDisk {
