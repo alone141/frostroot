@@ -182,16 +182,26 @@ func (a *App) runBuild(args []string) int {
 	if !ok {
 		return exitUserError
 	}
+	// The mirror the recipe names is asked which pockets it has before any
+	// work is done; Ubuntu's archive and --mirror's copy of it are not.
+	var pockets []string
+	if imageRecipe.Archive != nil && !*offline {
+		var exitCode int
+		if pockets, exitCode = a.askMirror(ctx, imageRecipe, release, archiveURL, *mirrorURL != "", extraTrust, *insecure); exitCode != exitSuccess {
+			return exitCode
+		}
+	}
 	options := builder.Options{
-		RecipeDir:     a.RecipeDir,
-		MirrorURL:     *mirrorURL,
-		KeepWork:      *keepWork,
-		GOOS:          a.GOOS,
-		Getenv:        a.Getenv,
-		HoldRoot:      a.holdRoot,
-		Offline:       *offline,
-		ExtraTrustPEM: extraTrust,
-		Insecure:      *insecure,
+		RecipeDir:      a.RecipeDir,
+		MirrorURL:      *mirrorURL,
+		ArchivePockets: pockets,
+		KeepWork:       *keepWork,
+		GOOS:           a.GOOS,
+		Getenv:         a.Getenv,
+		HoldRoot:       a.holdRoot,
+		Offline:        *offline,
+		ExtraTrustPEM:  extraTrust,
+		Insecure:       *insecure,
 	}
 	phases := builder.Phases(hasPython)
 	if *offline {

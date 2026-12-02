@@ -200,6 +200,63 @@ func TestBuildFromTheRecipesArchive(t *testing.T) {
 	}
 }
 
+// TestBuildEnablesThePocketsTheMirrorHas: the build writes a line for each
+// pocket the mirror answered for, in the release's order, and the lock
+// records those; a pocket list without the release's own, or with another
+// release's, is refused before anything is built.
+func TestBuildEnablesThePocketsTheMirrorHas(t *testing.T) {
+	testCases := []struct {
+		pockets   []string
+		wantLines []string
+		wantText  string
+	}{
+		{pockets: []string{"jammy-security", "jammy"}, wantLines: []string{
+			"deb [trusted=yes] " + sampleMirrorURL + " jammy main restricted universe multiverse",
+			"deb [trusted=yes] " + sampleMirrorURL + " jammy-security main restricted universe multiverse",
+		}},
+		{pockets: []string{"jammy"}, wantLines: []string{"deb [trusted=yes] " + sampleMirrorURL + " jammy main restricted universe multiverse"}},
+		{pockets: []string{"jammy-updates"}, wantText: "lack the release's own, jammy"},
+		{pockets: []string{"jammy", "noble-security"}, wantText: `pocket "noble-security" is none of jammy's`},
+	}
+	for _, testCase := range testCases {
+		t.Run(strings.Join(testCase.pockets, ","), func(t *testing.T) {
+			options := frozenTestOptions(t)
+			options.ArchivePockets = testCase.pockets
+			bootstrapper := &fakeBootstrapper{}
+			_, err := buildRecipeWith(sampleArchiveRecipe(), bootstrapper, options)
+			if testCase.wantText != "" {
+				if err == nil || !strings.Contains(err.Error(), testCase.wantText) || bootstrapper.runCount != 0 {
+					t.Errorf("Build error = %v, runs %d; want a refusal saying %q", err, bootstrapper.runCount, testCase.wantText)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(bootstrapper.lastSpec.SourceLines, testCase.wantLines) {
+				t.Errorf("lines = %q, want %q", bootstrapper.lastSpec.SourceLines, testCase.wantLines)
+			}
+			lock, err := recipe.LoadLock(filepath.Join(options.RecipeDir, LockFileName))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(lock.Sources, testCase.wantLines) {
+				t.Errorf("the lock's lines = %q, want %q", lock.Sources, testCase.wantLines)
+			}
+		})
+	}
+	// Without [archive] the archive has its three pockets, whatever is said.
+	options := frozenTestOptions(t)
+	options.ArchivePockets = []string{"jammy"}
+	bootstrapper := &fakeBootstrapper{}
+	if _, err := buildWith(bootstrapper, options); err != nil {
+		t.Fatal(err)
+	}
+	if got := bootstrapper.lastSpec.SourceLines; len(got) != 3 {
+		t.Errorf("lines = %q, want the three pockets", got)
+	}
+}
+
 // TestASourceBesideTheMirrorKeepsItsKey: the option the mirror's lines carry
 // is never on a source's, which is always signed.
 func TestASourceBesideTheMirrorKeepsItsKey(t *testing.T) {

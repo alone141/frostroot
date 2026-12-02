@@ -237,7 +237,9 @@ func TestEditReadsAndWritesTheMirror(t *testing.T) {
 // TestBuildUsesTheRecipesMirror: build installs from the mirror the recipe
 // names, and --mirror replaces it for one build.
 func TestBuildUsesTheRecipesMirror(t *testing.T) {
-	const recipeMirror, flagMirror = "http://mirror.corp.example/ubuntu", "http://other.corp.example/ubuntu"
+	everyPocket := pocketsAnswering("noble", "noble-updates", "noble-security")
+	recipeServer, flagServer := serveMirror(t, everyPocket), serveMirror(t, everyPocket)
+	recipeMirror, flagMirror := recipeServer.URL+"/ubuntu", flagServer.URL+"/ubuntu"
 	testCases := []struct {
 		name, inRecipe, flag, want string
 	}{
@@ -248,9 +250,13 @@ func TestBuildUsesTheRecipesMirror(t *testing.T) {
 	}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
+			if testCase.want != "http://archive.ubuntu.com/ubuntu" {
+				skipWhereAListFileCannotNameAPort(t)
+			}
 			var stdout, stderr bytes.Buffer
 			bootstrapper := &fakeBootstrapper{}
 			app := newBuildApp(t, archiveRecipeDir(t, testCase.inRecipe), bootstrapper, &stdout, &stderr)
+			app.IndexClient, _ = newRefusingClient(t, recipeServer.URL, flagServer.URL)
 			args := []string{"build", "--plain"}
 			if testCase.flag != "" {
 				args = append(args, "--mirror", testCase.flag)

@@ -114,6 +114,12 @@ type Options struct {
 	KeepWork  bool                // keep the work directory after a successful build
 	GOOS      string              // operating system; defaults to runtime.GOOS
 	Getenv    func(string) string // environment lookup; defaults to os.Getenv
+	// ArchivePockets are the pockets of the recipe's [archive] mirror to
+	// enable, the release's own among them: the ones the mirror answered
+	// for when it was asked before the build. nil enables all three. Only
+	// a recipe with [archive] reads it; Ubuntu's archive, and --mirror's
+	// faithful copy of it, always have their three.
+	ArchivePockets []string
 	// HoldRoot is the directory whose holds directory keeps a second run
 	// out of the recipe directory; "" means DefaultWorkRoot, whatever
 	// XDG_CACHE_HOME says (see HoldRecipeDir). Tests name their own.

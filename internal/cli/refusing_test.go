@@ -24,7 +24,10 @@ type refusingTransport struct {
 	allowed map[string]bool // host:port of each of the test's servers
 	// t, when set, fails the test at the first refusal; nil only records,
 	// for a test that pins which host was asked.
-	t            *testing.T
+	t *testing.T
+	// base reaches the test's servers; nil is http.DefaultTransport. A test
+	// of a server that never answers gives one that stops waiting.
+	base         http.RoundTripper
 	mutex        sync.Mutex
 	refusedHosts []string
 }
@@ -62,6 +65,9 @@ func newRecordingTransport(t *testing.T, serverURLs ...string) *refusingTranspor
 
 func (r *refusingTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 	if r.allowed[request.URL.Host] {
+		if r.base != nil {
+			return r.base.RoundTrip(request)
+		}
 		return http.DefaultTransport.RoundTrip(request)
 	}
 	r.mutex.Lock()

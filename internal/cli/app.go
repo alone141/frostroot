@@ -125,7 +125,8 @@ type App struct {
 	// ownKeyClient is true once ensureKeyClient set KeyClient, which it may
 	// then set again; a KeyClient a test injected is never replaced.
 	ownKeyClient bool
-	// IndexClient fetches the package index the recipe form searches; nil
+	// IndexClient fetches the package index the recipe form searches, and
+	// asks the recipe's mirror which pockets it has before a build; nil
 	// means a client honoring the proxy environment. Tests answer from
 	// their own server.
 	IndexClient *http.Client
