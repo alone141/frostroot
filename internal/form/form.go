@@ -222,6 +222,11 @@ const (
 	// by hand, and the form must give it back unchanged rather than drop it
 	// the first time someone runs frostroot edit.
 	keyPythonIndexURL = "python_index_url"
+	// KeyArchiveURL is not a field either: [archive] url, the mirror of
+	// Ubuntu's archive the recipe names. No question asks it, so that answers
+	// piped into the plain interface mean what they meant: init --mirror and
+	// edit --mirror set it, and edit gives back what the recipe had.
+	KeyArchiveURL = "archive_url"
 	// KeyDistro is the family, such as "ubuntu": the full-screen form asks
 	// it first thing, and the questions after it are that family's.
 	KeyDistro = "distro"

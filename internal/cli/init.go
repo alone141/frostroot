@@ -79,6 +79,17 @@ index_url = {{tomlQuote .Python.IndexURL}}
 # PEM certificate authorities, as files next to this recipe. The image trusts
 # them and so does the build, which is what a network that inspects TLS needs.
 include = {{tomlQuoteList .Certificates.Include}}
+{{end}}{{if .Archive}}
+[archive]
+# The mirror of Ubuntu's archive this network has, which every command uses
+# in place of http://archive.ubuntu.com/ubuntu. http or https, and no
+# credentials: this file is committed.
+url = {{tomlQuote .Archive.URL}}
+{{else if and (ne .Image.Distro "fedora") (ne .Image.Target "disk")}}
+# On a network with its own mirror of Ubuntu's archive, name it once, here
+# or with frostroot edit --mirror URL, and every command uses it:
+# [archive]
+# url = "http://mirror.corp.example/ubuntu"
 {{end}}{{if .Sources}}
 # Extra apt sources (PPAs, vendor repositories). Each needs its signing key
 # as a file next to this recipe; frostroot init and edit fetch the keys of
@@ -91,7 +102,14 @@ url = {{tomlQuote .URL}}
 {{if .Suite}}suite = {{tomlQuote .Suite}}
 {{end}}{{if .Components}}components = {{tomlQuoteList .Components}}
 {{end}}key = {{tomlQuote .Key}}
-{{end}}{{end}}`))
+{{end}}{{else if ne .Image.Distro "fedora"}}
+# An apt repository of your own goes in [[sources]], with its signing key
+# saved as a file next to this recipe:
+# [[sources]]
+# name = "corp"
+# url = "https://apt.corp.example/internal"
+# key = "keys/corp.gpg"
+{{end}}`))
 
 const initUsageText = `usage: frostroot init [--distro ubuntu|fedora] [--target wsl|disk] [--force] [--plain] [--mirror URL] [--python-index URL] [--ca-bundle FILE] [--insecure] [--refresh-index]
 

@@ -175,6 +175,7 @@ func FromRecipe(imageRecipe recipe.Recipe) Values {
 		keyOriginalRelease:      imageRecipe.Image.Release,
 		keyOriginalCertificates: exoticCertificates,
 		keyPythonIndexURL:       imageRecipe.PythonIndexURL(),
+		KeyArchiveURL:           imageRecipe.ArchiveURL(),
 		keyOriginalDistro:       imageRecipe.Image.Distro,
 		KeyTarget:               imageRecipe.Target(),
 		keyOriginalTarget:       imageRecipe.Image.Target,
@@ -183,7 +184,8 @@ func FromRecipe(imageRecipe recipe.Recipe) Values {
 }
 
 // ToRecipe turns answers into a recipe of their family and target. Fedora's
-// has no apt sources, Python packages or certificate authorities, whatever
+// has no apt sources, Python packages, certificate authorities or [archive],
+// whatever
 // answers to them an edit of an Ubuntu recipe carried into the switch, and
 // keeps only the selections its own catalog offers. A WSL recipe has [wsl]
 // and no [disk], and a disk recipe the other way round, whatever the
@@ -215,7 +217,22 @@ func ToRecipe(values Values) recipe.Recipe {
 	imageRecipe.Sources = mergeAnswerSources(values)
 	imageRecipe.Python = pythonTable(values.String(KeyPythonPackages), values.String(keyPythonIndexURL))
 	imageRecipe.Certificates = certificatesTable(certificatePaths(values))
+	if Target(values) != recipe.TargetDisk {
+		imageRecipe.Archive = archiveTable(values.String(KeyArchiveURL))
+	}
 	return imageRecipe
+}
+
+// archiveTable returns the [archive] table for a mirror's URL, or nil when
+// there is none: a recipe that names no mirror keeps no table, and is
+// written without one. A disk image is not built from the recipe's mirror
+// yet, so a disk recipe has none either, and --mirror is only where its
+// form's index comes from, as it was before there was a table.
+func archiveTable(archiveURL string) *recipe.Archive {
+	if archiveURL == "" {
+		return nil
+	}
+	return &recipe.Archive{URL: archiveURL}
 }
 
 // recipeDistro is what [image] distro says: nothing for Ubuntu, so that an
@@ -336,7 +353,13 @@ func Summary(values Values) string {
 	// In the order the questions were asked, so the recap can be read
 	// against the answers just given.
 	if family != distro.Fedora {
+		if archiveURL := imageRecipe.ArchiveURL(); archiveURL != "" {
+			lines = append(lines, fmt.Sprintf("Archive   %s", archiveURL))
+		}
 		sourcesText := "Ubuntu's archive only"
+		if imageRecipe.ArchiveURL() != "" {
+			sourcesText = "the archive's mirror only"
+		}
 		if len(imageRecipe.Sources) > 0 {
 			var names []string
 			for _, source := range imageRecipe.Sources {

@@ -147,6 +147,14 @@ func Validate(imageRecipe Recipe) []string {
 		}
 		seenCertificateNames[name] = true
 	}
+	if imageRecipe.Archive != nil {
+		if err := CheckSourceURL(imageRecipe.Archive.URL); err != nil {
+			problems = append(problems, fmt.Sprintf("archive: %v", err))
+		}
+		if imageRecipe.Target() == TargetDisk {
+			problems = append(problems, "[archive] is for WSL recipes so far: a disk image cannot yet be built from the recipe's mirror. Remove [archive], and build with frostroot build --mirror URL from a faithful mirror of Ubuntu that holds 26.04")
+		}
+	}
 	problems = append(problems, sourceProblems(imageRecipe, family)...)
 	return problems
 }
@@ -157,15 +165,20 @@ func Validate(imageRecipe Recipe) []string {
 // stops mmdebstrap's first update with "Conflicting values set for option
 // Signed-By" when they name two keyrings, as two sources always do, or
 // when one names a keyring and the other none, as the archive's pockets
-// do. Components play no part in it. A --mirror is a build option this
-// check cannot see, so a source on the mirror's URL passes here.
+// do. Components play no part in it. The archive is the recipe's [archive]
+// when it names one. A --mirror is a build option this check cannot see, so
+// a source on the mirror's URL passes here.
 func sourceProblems(imageRecipe Recipe, family distro.Family) []string {
 	var problems []string
 	var archivePockets []string
 	archiveURL, releaseSuite := "", ""
 	if family == distro.Ubuntu {
 		if release, err := distro.Lookup(imageRecipe.Image.Release, imageRecipe.Image.Arch); err == nil {
-			archiveURL = strings.TrimRight(release.ArchiveURL, "/")
+			archiveURL = release.ArchiveURL
+			if mirrorURL := imageRecipe.ArchiveURL(); mirrorURL != "" {
+				archiveURL = mirrorURL
+			}
+			archiveURL = strings.TrimRight(archiveURL, "/")
 			releaseSuite = release.Suite
 			archivePockets = []string{release.Suite, release.Suite + "-updates", release.Suite + "-security"}
 		}
@@ -185,7 +198,11 @@ func sourceProblems(imageRecipe Recipe, family distro.Family) []string {
 		sourceURL := strings.TrimRight(source.URL, "/")
 		suite := source.SuiteFor(releaseSuite)
 		if archiveURL != "" && sourceURL == archiveURL && slices.Contains(archivePockets, suite) {
-			problems = append(problems, fmt.Sprintf("sources[%d]: %s %s is Ubuntu's archive, which every build already uses, and apt refuses it a second time with a key", index, sourceURL, suite))
+			archiveName := "Ubuntu's archive"
+			if imageRecipe.ArchiveURL() != "" {
+				archiveName = "the mirror [archive] names"
+			}
+			problems = append(problems, fmt.Sprintf("sources[%d]: %s %s is %s, which every build already uses, and apt refuses it a second time with a key", index, sourceURL, suite, archiveName))
 			continue
 		}
 		repository := [2]string{sourceURL, suite}
@@ -650,7 +667,8 @@ func CheckRPMName(name string) error {
 
 // fedoraUnsupported names what a Fedora recipe asks for that frostroot
 // builds for Ubuntu only so far: extra repositories, Python packages and
-// certificate authorities each need a Fedora way of their own.
+// certificate authorities each need a Fedora way of their own, and a mirror
+// of Ubuntu's archive is nothing a Fedora build reads.
 func fedoraUnsupported(imageRecipe Recipe) []string {
 	var problems []string
 	if len(imageRecipe.Sources) > 0 {
@@ -661,6 +679,9 @@ func fedoraUnsupported(imageRecipe Recipe) []string {
 	}
 	if imageRecipe.Certificates != nil {
 		problems = append(problems, "[certificates] is for Ubuntu recipes so far")
+	}
+	if imageRecipe.Archive != nil {
+		problems = append(problems, "[archive] names a mirror of Ubuntu's archive, for Ubuntu recipes; a Fedora recipe installs from Fedora's own mirrors")
 	}
 	return problems
 }
