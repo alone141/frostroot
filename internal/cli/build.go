@@ -65,6 +65,19 @@ decides what is resolved, and the lock records that it was resolved
 unverified. Nothing of the flag reaches the image; apt inside it verifies as
 before.
 
+With [archive] in the recipe, build installs from the mirror of Ubuntu's
+archive it names, which is yours to trust: no signature on it is checked, in
+the build or by apt in the image, and the host needs no ubuntu-keyring. It
+asks the mirror first which of the release's pockets it has and enables
+those, the release's own always among them; a mirror that does not answer,
+or lacks the release, is refused (exit 1) before anything is built. It says
+on stderr that the mirror is used unverified, and that it has no -security
+when it has none; neither changes the exit code. The lock records
+mirror_unverified. --mirror replaces the recipe's mirror for one build, on
+the same terms; without [archive], --mirror names a faithful copy of
+Ubuntu's archive, checked with Ubuntu's keyring, with its three pockets.
+A package no repository has is named after apt's output (exit 1).
+
 With --offline, rebuild the image from frostroot.lock and vendor/debs, or
 vendor/rpms for Fedora (see frostroot vendor), without the network: the same
 packages at the same versions, verified against the lock, frozen at the lock's
@@ -88,7 +101,7 @@ const fedoraMirrorsDisplayName = "Fedora's mirrors"
 
 func (a *App) runBuild(args []string) int {
 	flags := a.newFlagSet("build", buildUsageText)
-	mirrorURL := flags.String("mirror", "", "archive base `URL` to use for all three pockets instead of http://archive.ubuntu.com/ubuntu")
+	mirrorURL := flags.String("mirror", "", "archive base `URL` to use for this build instead of http://archive.ubuntu.com/ubuntu, or of the recipe's [archive] url")
 	offline := flags.Bool("offline", false, "rebuild from frostroot.lock and vendor/, without the network")
 	caBundlePath := flags.String("ca-bundle", "", "PEM `FILE` of certificate authorities to trust while fetching, for a network that inspects TLS")
 	insecure := flags.Bool("insecure", false, insecureFlagUsage)

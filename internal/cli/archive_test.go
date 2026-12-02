@@ -125,6 +125,33 @@ timezone = "UTC"  # kept under WSL instead of following Windows
 include = ["git", "build-essential", "cmake"]
 `
 
+// TestUsageSaysWhatTheMirrorIs: the commands that write, read and build
+// from [archive] say so in their usage, and capture, which writes none,
+// does not claim to.
+func TestUsageSaysWhatTheMirrorIs(t *testing.T) {
+	wantByCommand := map[string][]string{
+		"init":    {"as [archive] url", "no signature on it is checked", "save each at the path", "frostroot.toml as [archive] url, which every later command uses"},
+		"edit":    {"as [archive] url", "the mirror the recipe's [archive] names"},
+		"build":   {"With [archive] in the recipe", "mirror_unverified", "or of the recipe's [archive] url"},
+		"capture": {"fetch the package index from this archive"},
+	}
+	for command, wantTexts := range wantByCommand {
+		var usage bytes.Buffer
+		app := App{Stdout: io.Discard, Stderr: &usage, RecipeDir: t.TempDir(), ReadFile: noHostFile}
+		if exitCode := app.Run([]string{command, "--help"}); exitCode != exitSuccess {
+			t.Errorf("%s --help: exit %d", command, exitCode)
+		}
+		for _, wantText := range wantTexts {
+			if !strings.Contains(usage.String(), wantText) {
+				t.Errorf("%s --help lacks %q:\n%s", command, wantText, usage.String())
+			}
+		}
+		if command == "capture" && strings.Contains(usage.String(), "[archive]") {
+			t.Errorf("capture --help speaks of [archive], which it never writes:\n%s", usage.String())
+		}
+	}
+}
+
 // archiveRecipeDir returns a recipe directory holding testdata/archive.toml
 // with its [archive] url replaced by mirrorURL, or without [archive] when
 // mirrorURL is "".

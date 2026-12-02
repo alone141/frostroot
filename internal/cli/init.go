@@ -130,7 +130,20 @@ at the first boot. A disk image is built for Ubuntu only so far: the form
 offers it for the releases that build one, and --distro fedora
 --target disk is refused before any question.
 
-` + indexUsageText
+` + mirrorUsageText + indexUsageText
+
+// mirrorUsageText is what the usage of init and edit says of --mirror,
+// which they write into the recipe.
+const mirrorUsageText = `--mirror URL names a mirror of Ubuntu's archive, for a network that has its
+own, in frostroot.toml as [archive] url: build installs from it, edit reads
+it, and no later command needs the flag. The mirror is yours to trust: it is
+used as it is, with the pockets it has, and no signature on it is checked, in
+the build or by apt in the image. A disk recipe is not built from it yet,
+and takes only its form's index from --mirror. With a mirror named, the
+signing keys of the sources you pick are not fetched: save each at the path
+the recipe names.
+
+`
 
 func (a *App) runInit(args []string) int {
 	flags := a.newFlagSet("init", initUsageText)
@@ -138,7 +151,7 @@ func (a *App) runInit(args []string) int {
 	plain := flags.Bool("plain", false, "ask line by line instead of showing the full-screen form")
 	distroName := flags.String("distro", "", "write a recipe of this `distribution`, ubuntu or fedora, without asking")
 	targetName := flags.String("target", "", "write a recipe of this `target`, wsl or disk, without asking")
-	indexOptions := addIndexFlags(flags)
+	indexOptions := addIndexFlags(flags, recipeMirrorUsage)
 	if exitCode, stop := a.parseFlags(flags, args); stop {
 		return exitCode
 	}

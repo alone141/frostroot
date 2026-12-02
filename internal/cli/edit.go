@@ -13,14 +13,15 @@ Open frostroot.toml in the form with its current values and write it back.
 The file is regenerated from frostroot's template, so its explanatory
 comments come back and any comments you added do not. The full-screen form
 can move the recipe to the other distribution, or to the other target, a
-WSL tarball or a disk image; --plain keeps its own.
+WSL tarball or a disk image; --plain keeps its own. Without --mirror, the
+form's index comes from the mirror the recipe's [archive] names, if any.
 
-` + indexUsageText
+` + mirrorUsageText + indexUsageText
 
 func (a *App) runEdit(args []string) int {
 	flags := a.newFlagSet("edit", editUsageText)
 	plain := flags.Bool("plain", false, "ask line by line instead of showing the full-screen form")
-	indexOptions := addIndexFlags(flags)
+	indexOptions := addIndexFlags(flags, recipeMirrorUsage)
 	if exitCode, stop := a.parseFlags(flags, args); stop {
 		return exitCode
 	}

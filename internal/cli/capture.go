@@ -41,7 +41,7 @@ func (a *App) runCapture(args []string) int {
 	rootDir := flags.String("root", "/", "root of the system to describe, e.g. a mounted `DIR`")
 	overwrite := flags.Bool("force", false, "overwrite an existing frostroot.toml")
 	plain := flags.Bool("plain", false, "ask line by line instead of showing the full-screen form")
-	indexOptions := addIndexFlags(flags)
+	indexOptions := addIndexFlags(flags, indexMirrorUsage)
 	if exitCode, stop := a.parseFlags(flags, args); stop {
 		return exitCode
 	}

@@ -31,10 +31,19 @@ type indexFlags struct {
 	certificates []string
 }
 
-// addIndexFlags registers the index flags on a command's flag set.
-func addIndexFlags(flags *flag.FlagSet) *indexFlags {
+// indexMirrorUsage is what --mirror does for a command that only searches
+// an index, and recipeMirrorUsage what it does for init and edit, which
+// also write it into the recipe.
+const (
+	indexMirrorUsage  = "fetch the package index from this archive `URL` instead of Ubuntu's"
+	recipeMirrorUsage = "name this mirror of Ubuntu's archive `URL` in frostroot.toml as [archive] url, which every later command uses, and fetch the package index from it"
+)
+
+// addIndexFlags registers the index flags on a command's flag set, with
+// mirrorUsage saying what --mirror does for it.
+func addIndexFlags(flags *flag.FlagSet, mirrorUsage string) *indexFlags {
 	parsed := &indexFlags{}
-	flags.StringVar(&parsed.mirror, "mirror", "", "fetch the package index from this archive `URL` instead of Ubuntu's")
+	flags.StringVar(&parsed.mirror, "mirror", "", mirrorUsage)
 	flags.StringVar(&parsed.caBundle, "ca-bundle", "", "trust the certificate authorities in this PEM `FILE` when fetching an https mirror, source or key, as a network that inspects TLS needs")
 	flags.BoolVar(&parsed.insecure, "insecure", false, insecureFlagUsage)
 	flags.StringVar(&parsed.pythonIndex, "python-index", "", "search this PEP 691 simple index `URL` instead of PyPI's")
