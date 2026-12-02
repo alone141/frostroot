@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -145,7 +147,7 @@ func TestPrepareWritesTheCredentials(t *testing.T) {
 	qemu := installedQEMU(t, "the firmware's variables")
 	image := filepath.Join(t.TempDir(), "guest, 24.04.img")
 	recorder := &commandRecorder{}
-	workspace, err := Preparer{Random: &countingReader{}, RunCommand: recorder.run}.Prepare(context.Background(), qemu, image, parent)
+	workspace, err := Preparer{Random: &countingReader{}, RunCommand: recorder.run}.Prepare(context.Background(), qemu, Guest{Image: image, UserName: "builder"}, parent)
 	if err != nil {
 		t.Fatalf("Prepare() error = %v", err)
 	}
@@ -162,8 +164,8 @@ func TestPrepareWritesTheCredentials(t *testing.T) {
 		t.Error("Prepare().HostKey is not the public half of the key of the seed 32…63")
 	}
 
-	if len(workspace.Credentials) != 2 {
-		t.Fatalf("Prepare().Credentials = %q, want two files", workspace.Credentials)
+	if len(workspace.Credentials) != 3 {
+		t.Fatalf("Prepare().Credentials = %q, want three files", workspace.Credentials)
 	}
 	values := map[string][]byte{}
 	for _, path := range workspace.Credentials {
@@ -207,6 +209,12 @@ func TestPrepareWritesTheCredentials(t *testing.T) {
 		if !bytes.Equal(content, want.content) {
 			t.Errorf("tmpfiles.extra line %d writes\n%s\nwant\n%s", i+1, content, want.content)
 		}
+	}
+
+	// The reader's bytes 68…169, each kept to its low 6 bits, and the
+	// last to its low 2.
+	if got, want := string(values["passwd.hashed-password.builder"]), knownPasswordField; got != want {
+		t.Errorf("passwd.hashed-password.builder = %q, want %q", got, want)
 	}
 
 	variables, err := os.ReadFile(workspace.FirmwareVariables)
@@ -256,13 +264,20 @@ func TestPrepareRemovesItsDirectoryOnFailure(t *testing.T) {
 			wantIn: "host key",
 		},
 		{
+			name: "the user's password field",
+			arrange: func(*testing.T, string, *QEMU) (io.Reader, *commandRecorder) {
+				return &countingReader{failAt: 120}, &commandRecorder{}
+			},
+			wantIn: "password field",
+		},
+		{
 			name: "a credential file",
 			arrange: func(t *testing.T, parent string, _ *QEMU) (io.Reader, *commandRecorder) {
 				t.Helper()
 				// Once the keys are made, a directory takes the first
 				// credential file's name.
 				return &countingReader{afterRead: func(read int) {
-					if read < 68 {
+					if read != 68 {
 						return
 					}
 					entries, err := os.ReadDir(parent)
@@ -297,7 +312,7 @@ func TestPrepareRemovesItsDirectoryOnFailure(t *testing.T) {
 			parent := t.TempDir()
 			qemu := installedQEMU(t, "variables")
 			random, recorder := test.arrange(t, parent, &qemu)
-			workspace, err := Preparer{Random: random, RunCommand: recorder.run}.Prepare(context.Background(), qemu, filepath.Join(parent, "..", "guest.img"), parent)
+			workspace, err := Preparer{Random: random, RunCommand: recorder.run}.Prepare(context.Background(), qemu, Guest{Image: filepath.Join(parent, "..", "guest.img"), UserName: "builder"}, parent)
 			if err == nil || !strings.Contains(err.Error(), test.wantIn) {
 				t.Errorf("Prepare() error = %v, want one about %q", err, test.wantIn)
 			}
@@ -311,21 +326,89 @@ func TestPrepareRemovesItsDirectoryOnFailure(t *testing.T) {
 	}
 }
 
-func TestPrepareRefusesARelativeImage(t *testing.T) {
-	parent := t.TempDir()
-	recorder := &commandRecorder{}
-	_, err := Preparer{Random: &countingReader{}, RunCommand: recorder.run}.Prepare(context.Background(), installedQEMU(t, "variables"), "guest.img", parent)
-	if err == nil || !strings.Contains(err.Error(), "not an absolute path") {
-		t.Errorf("Prepare() error = %v, want one saying the image is not an absolute path", err)
+func TestPrepareRefusesABadGuest(t *testing.T) {
+	image := filepath.Join(t.TempDir(), "guest.img")
+	tests := []struct {
+		name   string
+		guest  Guest
+		wantIn string
+	}{
+		{"a relative image", Guest{Image: "guest.img", UserName: "builder"}, "not an absolute path"},
+		{"no user", Guest{Image: image}, "user name"},
+		{"a user name that leaves the credential's name", Guest{Image: image, UserName: "builder/../root"}, "user name"},
+		{"a user name with a space", Guest{Image: image, UserName: "the builder"}, "user name"},
+		{"a capital letter", Guest{Image: image, UserName: "Builder"}, "user name"},
+		{"a user name too long", Guest{Image: image, UserName: strings.Repeat("b", 33)}, "user name"},
 	}
-	if entries, _ := os.ReadDir(parent); len(entries) != 0 || len(recorder.ran) != 0 {
-		t.Errorf("Prepare() made %d entries and ran %q, want nothing", len(entries), recorder.ran)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			parent := t.TempDir()
+			recorder := &commandRecorder{}
+			_, err := Preparer{Random: &countingReader{}, RunCommand: recorder.run}.Prepare(context.Background(), installedQEMU(t, "variables"), test.guest, parent)
+			if err == nil || !strings.Contains(err.Error(), test.wantIn) {
+				t.Errorf("Prepare() error = %v, want one about %q", err, test.wantIn)
+			}
+			if entries, _ := os.ReadDir(parent); len(entries) != 0 || len(recorder.ran) != 0 {
+				t.Errorf("Prepare() made %d entries and ran %q, want nothing", len(entries), recorder.ran)
+			}
+		})
+	}
+}
+
+// knownPasswordField is what unknownPasswordField makes of the bytes 68,
+// 69, …, 169, which countingReader yields after the keys.
+const knownPasswordField = "$6$23456789ABCDEFGH$IJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabc/"
+
+// cryptField matches SHA-512 crypt's password field with the default
+// rounds: "$6$", a salt of 16, "$", and a digest of 86 whose last
+// character stands for 2 bits.
+var cryptField = regexp.MustCompile(`^\$6\$[./0-9A-Za-z]{16}\$[./0-9A-Za-z]{85}[./01]$`)
+
+func TestUnknownPasswordFieldHasTheShapeOfSHA512Crypt(t *testing.T) {
+	got, err := unknownPasswordField(&countingReader{read: 68})
+	if err != nil {
+		t.Fatalf("unknownPasswordField() error = %v", err)
+	}
+	if string(got) != knownPasswordField {
+		t.Errorf("unknownPasswordField() = %q, want %q", got, knownPasswordField)
+	}
+	// Over many draws from the system's randomness, every field has the
+	// shape, every character of the alphabet turns up, and the last
+	// character is each of its four values.
+	seen := map[byte]bool{}
+	last := map[byte]bool{}
+	for range 2000 {
+		field, err := unknownPasswordField(rand.Reader)
+		if err != nil {
+			t.Fatalf("unknownPasswordField() error = %v", err)
+		}
+		if !cryptField.Match(field) {
+			t.Fatalf("unknownPasswordField() = %q, not the shape of a SHA-512 crypt field", field)
+		}
+		for _, character := range field[3:] {
+			seen[character] = true
+		}
+		last[field[len(field)-1]] = true
+	}
+	for _, character := range []byte(cryptAlphabet) {
+		if !seen[character] {
+			t.Errorf("in 2000 fields the character %q never turned up", character)
+		}
+	}
+	if len(last) != 4 {
+		t.Errorf("in 2000 fields the last character was %d different ones, want the four of . / 0 1", len(last))
+	}
+}
+
+func TestUnknownPasswordFieldRefusesAShortSource(t *testing.T) {
+	if field, err := unknownPasswordField(&countingReader{failAt: 101}); err == nil {
+		t.Errorf("unknownPasswordField() of 101 bytes = %q, want an error", field)
 	}
 }
 
 func TestArgumentsOfAWorkspaceCarryNoCredential(t *testing.T) {
 	qemu := installedQEMU(t, "variables")
-	workspace, err := Preparer{Random: &countingReader{}, RunCommand: (&commandRecorder{}).run}.Prepare(context.Background(), qemu, filepath.Join(t.TempDir(), "guest.img"), t.TempDir())
+	workspace, err := Preparer{Random: &countingReader{}, RunCommand: (&commandRecorder{}).run}.Prepare(context.Background(), qemu, Guest{Image: filepath.Join(t.TempDir(), "guest.img"), UserName: "builder"}, t.TempDir())
 	if err != nil {
 		t.Fatalf("Prepare() error = %v", err)
 	}
@@ -341,6 +424,9 @@ func TestArgumentsOfAWorkspaceCarryNoCredential(t *testing.T) {
 		base64.StdEncoding.EncodeToString(publicKeyBlob(workspace.HostKey)),
 		base64.StdEncoding.EncodeToString(workspace.ClientKey.Seed())[:16],
 		"io.systemd.credential",
+		knownPasswordField[3:19],
+		knownPasswordField[20:52],
+		"$6$",
 	}
 	for _, path := range workspace.Credentials {
 		content, err := os.ReadFile(path)
