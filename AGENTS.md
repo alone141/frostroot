@@ -251,6 +251,8 @@ Hand-typed alternatives break in ways that are easy to miss:
 - zstd and xz are imported in `deb` and in `index`: the index reads
   `Packages.xz`, and Fedora's `primary.xml.zst`.
 - go-toml is imported only in `recipe`.
+- `golang.org/x/crypto/ssh` is imported only in `remote`, the session
+  with the Windows build guest.
 - `builder` doesn't import `index`, and `pool` doesn't import `builder`.
 - `deb`, `pgp`, `pki`, `distro`, `export`, `textdiff`, `paxstrip` and
   `wslapi` import no other frostroot package. `deb`, `pgp`, `pki`,
