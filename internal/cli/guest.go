@@ -18,9 +18,10 @@ import (
 	"frostroot/internal/transfer"
 )
 
-// guestUsageText is printed for guest's help and its misuse only: guest is
-// what the Windows launcher runs inside the build guest, not a command for a
-// person, so the usage text of frostroot does not name it.
+// guestUsageText is printed for receive's and send's help and misuse only:
+// they are what the Windows launcher runs inside the build guest, not
+// commands for a person, so neither the usage text of frostroot nor guest's
+// own names them. guest fetch, which is a person's, has guestFetchUsageText.
 const guestUsageText = `usage: frostroot guest receive [--max-file-size BYTES] [--max-total-size BYTES] DIR
        frostroot guest send DIR
        frostroot guest send --logs
@@ -68,20 +69,22 @@ var errGuestNames = errors.New("malformed list of names")
 
 func (a *App) runGuest(args []string) int {
 	if len(args) == 0 {
-		a.stderrf("frostroot guest: want receive or send\n\n%s", guestUsageText)
+		a.stderrf("frostroot guest: want fetch\n\n%s", guestFetchUsageText)
 		return exitUserError
 	}
 	subcommand, subcommandArgs := args[0], args[1:]
 	switch subcommand {
+	case "fetch":
+		return a.runGuestFetch(subcommandArgs)
 	case "receive":
 		return a.runGuestReceive(subcommandArgs)
 	case "send":
 		return a.runGuestSend(subcommandArgs)
 	case "help", "-h", "--help":
-		a.stdoutf("%s", guestUsageText)
+		a.stdoutf("%s", guestFetchUsageText)
 		return exitSuccess
 	default:
-		a.stderrf("frostroot guest: unknown command %q\n\n%s", subcommand, guestUsageText)
+		a.stderrf("frostroot guest: unknown command %q\n\n%s", subcommand, guestFetchUsageText)
 		return exitUserError
 	}
 }

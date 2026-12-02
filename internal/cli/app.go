@@ -1,5 +1,5 @@
 // Package cli implements the frostroot command line: init, edit, capture,
-// validate, build, vendor, import and version.
+// validate, build, vendor, import, guest and version.
 package cli
 
 import (
@@ -14,12 +14,14 @@ import (
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
+	"time"
 
 	"frostroot/internal/builder"
 	"frostroot/internal/form"
 	"frostroot/internal/pki"
 	"frostroot/internal/pool"
 	"frostroot/internal/recipe"
+	"frostroot/internal/remote"
 	"frostroot/internal/sources"
 	"frostroot/internal/tui"
 )
@@ -148,6 +150,15 @@ type App struct {
 	// returns its exit code; nil means starting it as a process. Tests run
 	// the stage in this one.
 	runInstalledCopy func(ctx context.Context, executablePath string, args []string) (int, error)
+	// guestImage is the pin guest fetch fetches; nil means remote.Guest.
+	// Tests pin a small image of their own.
+	guestImage *remote.GuestImage
+	// guestClient downloads the guest image; nil means a client from
+	// pki.Transport. Tests answer from their own server.
+	guestClient *http.Client
+	// guestStallTimeout is how long guest fetch waits for a byte; 0 means
+	// remote's default. Tests shorten it.
+	guestStallTimeout time.Duration
 }
 
 // New returns an App wired to the real process.
@@ -220,6 +231,8 @@ Commands:
              vendor/wheels, for build --offline
   import     register a tarball as a WSL distribution, on a Windows without
              wsl --import (the Windows binary)
+  guest      guest fetch downloads the pinned Linux guest image that build
+             on Windows is to run in
   version    print the version
 
 init, edit, capture, build and vendor show a full-screen interface in a terminal
@@ -252,7 +265,6 @@ func (a *App) Run(args []string) int {
 	case "import":
 		return a.runImport(commandArgs)
 	case "guest":
-		// Not in usageText: the Windows launcher runs it in its guest.
 		return a.runGuest(commandArgs)
 	case "version", "--version", "-v":
 		return a.runVersion(commandArgs)

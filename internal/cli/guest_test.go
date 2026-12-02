@@ -400,7 +400,7 @@ func TestGuestRefusesOffLinux(t *testing.T) {
 func TestGuestMisuseExits1(t *testing.T) {
 	for _, args := range [][]string{
 		{"guest"},
-		{"guest", "fetch"},
+		{"guest", "frobnicate"},
 		{"guest", "receive"},
 		{"guest", "receive", "a", "b"},
 		{"guest", "receive", "--max-file-size", "-1", "a"},
@@ -418,15 +418,20 @@ func TestGuestMisuseExits1(t *testing.T) {
 	}
 }
 
-// TestUsageTextHidesGuest: guest is the launcher's, so neither the usage
-// text nor a misused command names it.
-func TestUsageTextHidesGuest(t *testing.T) {
-	for _, args := range [][]string{{}, {"help"}, {"frobnicate"}} {
+// TestUsageTextHidesGuestReceiveAndSend: receive and send are the
+// launcher's, so neither the usage text, guest's own nor a misused
+// command's, names them; guest fetch, which is a person's, is named.
+func TestUsageTextHidesGuestReceiveAndSend(t *testing.T) {
+	for _, args := range [][]string{{}, {"help"}, {"frobnicate"}, {"guest"}, {"guest", "help"}, {"guest", "frobnicate"}, {"guest", "fetch", "-h"}} {
 		var stdout, stderr bytes.Buffer
 		app := App{Stdout: &stdout, Stderr: &stderr, RecipeDir: t.TempDir()}
 		app.Run(args)
-		if output := stdout.String() + stderr.String(); strings.Contains(output, "guest") {
-			t.Errorf("Run(%q) names guest:\n%s", args, output)
+		output := stdout.String() + stderr.String()
+		if strings.Contains(output, "receive") || strings.Contains(output, "send") {
+			t.Errorf("Run(%q) names receive or send:\n%s", args, output)
+		}
+		if !strings.Contains(output, "guest fetch") {
+			t.Errorf("Run(%q) does not name guest fetch:\n%s", args, output)
 		}
 	}
 }

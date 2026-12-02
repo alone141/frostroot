@@ -25,6 +25,7 @@ const (
 	insecureFedoraBuildDetail = "Every package is still checked against the Fedora release's own signing key, which frostroot carries.\n"
 	insecurePythonDetail      = "The Python packages are not: the resolve trusts whatever the network answers, and frostroot.lock will record it as unverified.\n"
 	insecureVendorDetail      = "Every file is still checked against the lock's SHA-256, so what lands in vendor/ is the lock's or nothing.\n"
+	insecureGuestDetail       = "The guest image is still checked against the SHA-256s this frostroot pins, so what lands is the pinned image or nothing.\n"
 	insecureFormDetail        = "Package names are only suggestions and build checks every one; a PPA's signing key, though, is fetched from wherever the network says, and every later build trusts it.\n"
 
 	// unverifiedLockWarning is printed by every command that reads a lock
