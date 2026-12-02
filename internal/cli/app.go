@@ -71,7 +71,7 @@ func (a *App) ensureKeyClient(rootCAs *x509.CertPool, insecure bool) {
 }
 
 // recipeFileName is the recipe every command works on, in App.RecipeDir.
-const recipeFileName = "frostroot.toml"
+const recipeFileName = builder.RecipeFileName
 
 // Exit codes returned by App.Run.
 const (

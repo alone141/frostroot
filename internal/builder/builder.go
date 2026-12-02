@@ -203,10 +203,10 @@ func (b *Builder) Build(ctx context.Context, imageRecipe recipe.Recipe, options 
 	if err != nil {
 		return Result{}, err
 	}
-	disk := imageRecipe.Target() == recipe.TargetDisk
-	if disk && family == distro.Fedora {
-		return Result{}, fmt.Errorf("%w: a Fedora disk image comes in a later version", ErrFedoraOption)
+	if err := checkFamilyTarget(family, imageRecipe); err != nil {
+		return Result{}, err
 	}
+	disk := imageRecipe.Target() == recipe.TargetDisk
 	image, offline, err := b.newFamilyBuild(family, imageRecipe, options, progress)
 	if err != nil {
 		return Result{}, err
@@ -468,6 +468,15 @@ func (b *Builder) Build(ctx context.Context, imageRecipe recipe.Recipe, options 
 	}
 	result.WorkDir = ""
 	return result, nil
+}
+
+// checkFamilyTarget refuses a target imageRecipe's family cannot be built
+// for yet: a Fedora disk image.
+func checkFamilyTarget(family distro.Family, imageRecipe recipe.Recipe) error {
+	if imageRecipe.Target() == recipe.TargetDisk && family == distro.Fedora {
+		return fmt.Errorf("%w: a Fedora disk image comes in a later version", ErrFedoraOption)
+	}
+	return nil
 }
 
 // chooseDiskLayout returns a disk build's layout: the lock's offline, a
