@@ -1,0 +1,5651 @@
+version = 1
+distro = 'ubuntu'
+release = '24.04'
+suite = 'noble'
+arch = 'amd64'
+target = 'disk'
+mirror = 'http://archive.ubuntu.com/ubuntu'
+sources = [
+  'deb http://archive.ubuntu.com/ubuntu noble main restricted universe multiverse',
+  'deb http://archive.ubuntu.com/ubuntu noble-updates main restricted universe multiverse',
+  'deb http://archive.ubuntu.com/ubuntu noble-security main restricted universe multiverse'
+]
+frostroot_version = '0.15.1'
+requested = [
+  'mmdebstrap',
+  'uidmap',
+  'ubuntu-keyring',
+  'mkosi',
+  'dnf',
+  'rpm',
+  'createrepo-c',
+  'bubblewrap',
+  'openssh-server'
+]
+source_date_epoch = 1794913981
+
+[[packages]]
+name = 'adduser'
+version = '3.137ubuntu1'
+arch = 'all'
+sha256 = '542aff2395eb912a56833e11a78076342779689d8fede7adcf08d1d6b0d0cd8b'
+size = 100872
+filename = 'pool/main/a/adduser/adduser_3.137ubuntu1_all.deb'
+
+[[packages]]
+name = 'amd64-microcode'
+version = '3.20251202.1ubuntu0.24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = '75f6860067115841864a4aaa2468665f9f398d3142a8a8b12ad07ebe9e00e4db'
+size = 458436
+filename = 'pool/main/a/amd64-microcode/amd64-microcode_3.20251202.1ubuntu0.24.04.1_amd64.deb'
+
+[[packages]]
+name = 'apt'
+version = '2.8.4ubuntu0.1'
+arch = 'amd64'
+sha256 = 'ad2ea7f107f250ba88b0bfdba31812a341e3247589647aa2b03b9dc4e8abf8ed'
+size = 1396574
+filename = 'pool/main/a/apt/apt_2.8.4ubuntu0.1_amd64.deb'
+
+[[packages]]
+name = 'apt-utils'
+version = '2.8.4ubuntu0.1'
+arch = 'amd64'
+sha256 = '244d4203093e4e47c40e7810bdecaace97501998487fc5fcd6c0a5fab6d223a3'
+size = 315370
+filename = 'pool/main/a/apt/apt-utils_2.8.4ubuntu0.1_amd64.deb'
+
+[[packages]]
+name = 'arch-test'
+version = '0.21-1'
+arch = 'all'
+auto = true
+sha256 = 'c4f9187cf7fd0e9174368f588d56d208368a566aa030610069e2ea1c92d16d8b'
+size = 12694
+filename = 'pool/universe/a/arch-test/arch-test_0.21-1_all.deb'
+
+[[packages]]
+name = 'archlinux-keyring'
+version = '0~20240313-1'
+arch = 'all'
+auto = true
+sha256 = '4126e876e140f876315d9af4d4bb3a44e3d5becdcb653002b3646f23b460948d'
+size = 1215002
+filename = 'pool/universe/a/archlinux-keyring/archlinux-keyring_0~20240313-1_all.deb'
+
+[[packages]]
+name = 'augeas-lenses'
+version = '1.14.1-1build2'
+arch = 'all'
+auto = true
+sha256 = 'bddd7e148a7269bee843b34609996ec21bad18a9970183a150574be0399f1215'
+size = 322682
+filename = 'pool/universe/a/augeas/augeas-lenses_1.14.1-1build2_all.deb'
+
+[[packages]]
+name = 'base-files'
+version = '13ubuntu10.5'
+arch = 'amd64'
+sha256 = '87e8c41e62f61625fb78a982d0bc0a70f40ef8375bc313b154914d1b3759c823'
+size = 73220
+filename = 'pool/main/b/base-files/base-files_13ubuntu10.5_amd64.deb'
+
+[[packages]]
+name = 'base-passwd'
+version = '3.6.3build1'
+arch = 'amd64'
+sha256 = '8514590aa2d82aa32d6beb32525f1e4577949f625eee1990b4b7b71b5ef26679'
+size = 51060
+filename = 'pool/main/b/base-passwd/base-passwd_3.6.3build1_amd64.deb'
+
+[[packages]]
+name = 'bash'
+version = '5.2.21-2ubuntu4'
+arch = 'amd64'
+sha256 = '73de311a21e094e29ac01527d2b52226cc87fde0a5b57032902251b426d92c66'
+size = 794086
+filename = 'pool/main/b/bash/bash_5.2.21-2ubuntu4_amd64.deb'
+
+[[packages]]
+name = 'bash-completion'
+version = '1:2.11-8'
+arch = 'all'
+sha256 = 'dc0942fee04727503abebee14a5c33e95f88338c35274e5e92df0fd0eb3cd037'
+size = 179856
+filename = 'pool/main/b/bash-completion/bash-completion_2.11-8_all.deb'
+
+[[packages]]
+name = 'binutils'
+version = '2.42-4ubuntu2.10'
+arch = 'amd64'
+auto = true
+sha256 = 'b3b5a84181a38fd191820b2cdcc1a3eeb1cd6333ad472f2092f96e81047e9c74'
+size = 18154
+filename = 'pool/main/b/binutils/binutils_2.42-4ubuntu2.10_amd64.deb'
+
+[[packages]]
+name = 'binutils-common'
+version = '2.42-4ubuntu2.10'
+arch = 'amd64'
+auto = true
+sha256 = 'd136073f5e2153f3df11c1d08d66727b9466b28ff483f50085f14bbe3464b5ee'
+size = 240286
+filename = 'pool/main/b/binutils/binutils-common_2.42-4ubuntu2.10_amd64.deb'
+
+[[packages]]
+name = 'binutils-x86-64-linux-gnu'
+version = '2.42-4ubuntu2.10'
+arch = 'amd64'
+auto = true
+sha256 = '1e510a15f30208d39edcd840e48f26a77bbca7c417805eeccb1e3f7de198ef29'
+size = 2462744
+filename = 'pool/main/b/binutils/binutils-x86-64-linux-gnu_2.42-4ubuntu2.10_amd64.deb'
+
+[[packages]]
+name = 'bsdextrautils'
+version = '2.39.3-9ubuntu6.6'
+arch = 'amd64'
+sha256 = 'aa1d336f8e54351528195a7e1bedb8176b04a81c60f3d9c97ecd044a044ac6fb'
+size = 73682
+filename = 'pool/main/u/util-linux/bsdextrautils_2.39.3-9ubuntu6.6_amd64.deb'
+
+[[packages]]
+name = 'bsdutils'
+version = '1:2.39.3-9ubuntu6.6'
+arch = 'amd64'
+sha256 = '761e5ad2ff5c30d1bfa9f41dcfe042b3475495c78c11949a9792585bd1f6765b'
+size = 96370
+filename = 'pool/main/u/util-linux/bsdutils_2.39.3-9ubuntu6.6_amd64.deb'
+
+[[packages]]
+name = 'btrfs-progs'
+version = '6.6.3-1.1build2'
+arch = 'amd64'
+auto = true
+sha256 = 'b4aeb482adcce07b276827d8f4b0c502427a2a43574fa8349081f23dcd8c96aa'
+size = 983726
+filename = 'pool/main/b/btrfs-progs/btrfs-progs_6.6.3-1.1build2_amd64.deb'
+
+[[packages]]
+name = 'bubblewrap'
+version = '0.9.0-1ubuntu0.3'
+arch = 'amd64'
+sha256 = '2461f1beee9cb04c8942739fe1a2b37e7b7c2a3d518f0779dc75f9245baa3094'
+size = 50436
+filename = 'pool/main/b/bubblewrap/bubblewrap_0.9.0-1ubuntu0.3_amd64.deb'
+
+[[packages]]
+name = 'build-essential'
+version = '12.10ubuntu1'
+arch = 'amd64'
+auto = true
+sha256 = '9b2159b95a4c01937309783c7c8a6ec8dfbcb7ffd604951c9713ac52ee9c7268'
+size = 4928
+filename = 'pool/main/b/build-essential/build-essential_12.10ubuntu1_amd64.deb'
+
+[[packages]]
+name = 'busybox-initramfs'
+version = '1:1.36.1-6ubuntu3.1'
+arch = 'amd64'
+auto = true
+sha256 = 'ca306983a443c8a32d99994f3490e8c6366c0f643c85ab12d835f15a043ec52b'
+size = 188504
+filename = 'pool/main/b/busybox/busybox-initramfs_1.36.1-6ubuntu3.1_amd64.deb'
+
+[[packages]]
+name = 'bzip2'
+version = '1.0.8-5.1ubuntu0.1'
+arch = 'amd64'
+auto = true
+sha256 = '60fb79214dd8366fa39d7e69911294e72b9f1a4425a3d22f211359c8626e4b9e'
+size = 34560
+filename = 'pool/main/b/bzip2/bzip2_1.0.8-5.1ubuntu0.1_amd64.deb'
+
+[[packages]]
+name = 'ca-certificates'
+version = '20260816ubuntu0.24.04.2'
+arch = 'all'
+sha256 = 'f9fbacd417b515450b831032cc39d18059e9874e67525679a43c16071dabf9a0'
+size = 140064
+filename = 'pool/main/c/ca-certificates/ca-certificates_20260816ubuntu0.24.04.2_all.deb'
+
+[[packages]]
+name = 'console-setup'
+version = '1.226ubuntu1.1'
+arch = 'all'
+sha256 = 'd364ab6a2c1e88a3829702b3bd66769533fd68f9c17f02ef251e9d6764875518'
+size = 111120
+filename = 'pool/main/c/console-setup/console-setup_1.226ubuntu1.1_all.deb'
+
+[[packages]]
+name = 'console-setup-linux'
+version = '1.226ubuntu1.1'
+arch = 'all'
+sha256 = '0eb39899bd329dea2286e4223c6a4ec8baa54d26cd292ddce43831805430a415'
+size = 1880236
+filename = 'pool/main/c/console-setup/console-setup-linux_1.226ubuntu1.1_all.deb'
+
+[[packages]]
+name = 'coreutils'
+version = '9.4-3ubuntu6.3'
+arch = 'amd64'
+sha256 = 'e1e9a17892be0cc83b7cea747edf331ffeb6d6c010b4db296e60d888e8e9274c'
+size = 1413428
+filename = 'pool/main/c/coreutils/coreutils_9.4-3ubuntu6.3_amd64.deb'
+
+[[packages]]
+name = 'cpio'
+version = '2.15+dfsg-1ubuntu2.1'
+arch = 'amd64'
+auto = true
+sha256 = 'fbac731755302d218d785b4c391530e7773527f553e24946f9580636a47641b2'
+size = 83108
+filename = 'pool/main/c/cpio/cpio_2.15+dfsg-1ubuntu2.1_amd64.deb'
+
+[[packages]]
+name = 'cpp'
+version = '4:13.2.0-7ubuntu1'
+arch = 'amd64'
+auto = true
+sha256 = 'b51f8094760f7b41afdcb1fe1b5a57fc64b75a090859918af17450a10f8c7d31'
+size = 22442
+filename = 'pool/main/g/gcc-defaults/cpp_13.2.0-7ubuntu1_amd64.deb'
+
+[[packages]]
+name = 'cpp-13'
+version = '13.3.0-6ubuntu2~24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = 'c7535331fbb183c802c3bf4b6b210872dcc12d0421b3212b3c4b940f2c59ed3a'
+size = 1042
+filename = 'pool/main/g/gcc-13/cpp-13_13.3.0-6ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'cpp-13-x86-64-linux-gnu'
+version = '13.3.0-6ubuntu2~24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = '2ca48bf0c2d6465bc39322899715a85d934b4d7442dd5586a7bebbe3ce0f806b'
+size = 10714542
+filename = 'pool/main/g/gcc-13/cpp-13-x86-64-linux-gnu_13.3.0-6ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'cpp-x86-64-linux-gnu'
+version = '4:13.2.0-7ubuntu1'
+arch = 'amd64'
+auto = true
+sha256 = '85059b30960de3582e8612740614da3dfe47241d0368a28dea686188cf7648dd'
+size = 5326
+filename = 'pool/main/g/gcc-defaults/cpp-x86-64-linux-gnu_13.2.0-7ubuntu1_amd64.deb'
+
+[[packages]]
+name = 'createrepo-c'
+version = '0.17.3-2ubuntu3'
+arch = 'amd64'
+sha256 = '751fe96c770fdde1e854e9fad0ec14c59b5b91cb57f49d4d13d36cc515a527bb'
+size = 52616
+filename = 'pool/universe/c/createrepo-c/createrepo-c_0.17.3-2ubuntu3_amd64.deb'
+
+[[packages]]
+name = 'cryptsetup-bin'
+version = '2:2.7.0-1ubuntu4.2'
+arch = 'amd64'
+auto = true
+sha256 = '63fc1b21893ddcbc85968cf06d6c321d77ad062fa6210c029b0554aaade04eab'
+size = 210524
+filename = 'pool/main/c/cryptsetup/cryptsetup-bin_2.7.0-1ubuntu4.2_amd64.deb'
+
+[[packages]]
+name = 'dash'
+version = '0.5.12-6ubuntu5'
+arch = 'amd64'
+sha256 = 'e97728d8deaa51300255f0572bbd68b9549e0894a184c056dc420fc4e0ba0781'
+size = 89836
+filename = 'pool/main/d/dash/dash_0.5.12-6ubuntu5_amd64.deb'
+
+[[packages]]
+name = 'dbus'
+version = '1.14.10-4ubuntu4.1'
+arch = 'amd64'
+sha256 = '0d59be1393d5b01552edbf16c7b9357c473bf625aa47365ce2e8eef6da1dd2e1'
+size = 24300
+filename = 'pool/main/d/dbus/dbus_1.14.10-4ubuntu4.1_amd64.deb'
+
+[[packages]]
+name = 'dbus-bin'
+version = '1.14.10-4ubuntu4.1'
+arch = 'amd64'
+sha256 = '0d2c7e425967039594ea099f6128231769e1ed2cc2f6fd7d895fea135c9e1964'
+size = 39310
+filename = 'pool/main/d/dbus/dbus-bin_1.14.10-4ubuntu4.1_amd64.deb'
+
+[[packages]]
+name = 'dbus-daemon'
+version = '1.14.10-4ubuntu4.1'
+arch = 'amd64'
+sha256 = '785ad36aafc8912300e44a1cea438e28ea36fb94c631f5849408aea85d2ab2bf'
+size = 118148
+filename = 'pool/main/d/dbus/dbus-daemon_1.14.10-4ubuntu4.1_amd64.deb'
+
+[[packages]]
+name = 'dbus-session-bus-common'
+version = '1.14.10-4ubuntu4.1'
+arch = 'all'
+sha256 = 'aa88bf2f2107e7d948d0e01001b447fc6cae81b285a6e7daf33dcb62737de62f'
+size = 80550
+filename = 'pool/main/d/dbus/dbus-session-bus-common_1.14.10-4ubuntu4.1_all.deb'
+
+[[packages]]
+name = 'dbus-system-bus-common'
+version = '1.14.10-4ubuntu4.1'
+arch = 'all'
+sha256 = '4db2e3e18c6abee1a1d1e2f91289e229dd862e6e1ef00463c5533c612c4f1809'
+size = 81648
+filename = 'pool/main/d/dbus/dbus-system-bus-common_1.14.10-4ubuntu4.1_all.deb'
+
+[[packages]]
+name = 'dbus-user-session'
+version = '1.14.10-4ubuntu4.1'
+arch = 'amd64'
+sha256 = 'e585b1694b854c3b75bfb39cc4022cafe7b14e44fd435433b613b8fb9919cb41'
+size = 9968
+filename = 'pool/main/d/dbus/dbus-user-session_1.14.10-4ubuntu4.1_amd64.deb'
+
+[[packages]]
+name = 'debconf'
+version = '1.5.86ubuntu1'
+arch = 'all'
+sha256 = 'bb390da466a7461bfc87aa3e6b7cd145dae84af3e26bf437f2c0c218ba226294'
+size = 124096
+filename = 'pool/main/d/debconf/debconf_1.5.86ubuntu1_all.deb'
+
+[[packages]]
+name = 'debconf-i18n'
+version = '1.5.86ubuntu1'
+arch = 'all'
+sha256 = '1d139fdc52af51c89a044d973937d411750c254f636b7b3228c8570085d59586'
+size = 204734
+filename = 'pool/main/d/debconf/debconf-i18n_1.5.86ubuntu1_all.deb'
+
+[[packages]]
+name = 'debian-archive-keyring'
+version = '2023.4ubuntu1'
+arch = 'all'
+auto = true
+sha256 = '569ff79d0f53744f46ef22cc5f88b88180f95a21fd03c065d416b8de4d58efa0'
+size = 168308
+filename = 'pool/universe/d/debian-archive-keyring/debian-archive-keyring_2023.4ubuntu1_all.deb'
+
+[[packages]]
+name = 'debianutils'
+version = '5.17build1'
+arch = 'amd64'
+sha256 = '1047a9a57018e18531f76e5b00e226a68554b6f1d147f2a5c1b32518c7b20636'
+size = 89890
+filename = 'pool/main/d/debianutils/debianutils_5.17build1_amd64.deb'
+
+[[packages]]
+name = 'debugedit'
+version = '1:5.0-5build2'
+arch = 'amd64'
+auto = true
+sha256 = '52b91b0b6f9454b57ded8a2c70687358e8593ae410798c879679d08c447ee1c4'
+size = 46108
+filename = 'pool/main/d/debugedit/debugedit_5.0-5build2_amd64.deb'
+
+[[packages]]
+name = 'deltarpm'
+version = '3.6.3+dfsg-2build5'
+arch = 'amd64'
+auto = true
+sha256 = 'ee5e7e395ca707311cda467d645b3dd372c56915cbb22e65aebf7de62d6f7cbb'
+size = 136680
+filename = 'pool/universe/d/deltarpm/deltarpm_3.6.3+dfsg-2build5_amd64.deb'
+
+[[packages]]
+name = 'dhcpcd-base'
+version = '1:10.0.6-1ubuntu3.2'
+arch = 'amd64'
+sha256 = '606672ce6eec804b6490e261c0afd77bfeedf73ff29aab165a464e1e8df43a43'
+size = 215178
+filename = 'pool/main/d/dhcpcd/dhcpcd-base_10.0.6-1ubuntu3.2_amd64.deb'
+
+[[packages]]
+name = 'diffutils'
+version = '1:3.10-1ubuntu0.1'
+arch = 'amd64'
+sha256 = 'c2acc7889f1d75986c40bee57c0875c02146a9c8833980abfb0a6c62c52301d3'
+size = 177224
+filename = 'pool/main/d/diffutils/diffutils_3.10-1ubuntu0.1_amd64.deb'
+
+[[packages]]
+name = 'dirmngr'
+version = '2.4.4-2ubuntu17.6'
+arch = 'amd64'
+auto = true
+sha256 = '3c80161cf0918a3b94b78274bf4c63fafe76f15cc8060898527e0757b1df98fd'
+size = 323226
+filename = 'pool/main/g/gnupg2/dirmngr_2.4.4-2ubuntu17.6_amd64.deb'
+
+[[packages]]
+name = 'distro-info'
+version = '1.7ubuntu0.1'
+arch = 'amd64'
+sha256 = '43697ad9a5c6145154ddab96df7fb43f273cfc4261b7e8f6e635758e4dfddcb5'
+size = 20224
+filename = 'pool/main/d/distro-info/distro-info_1.7ubuntu0.1_amd64.deb'
+
+[[packages]]
+name = 'distro-info-data'
+version = '2026.10.12-0ubuntu0.24.04.1'
+arch = 'all'
+sha256 = '67404a569b4c1faa333f30424fe6bcc01fcf39297014efd720b47ab7a8b03154'
+size = 7836
+filename = 'pool/main/d/distro-info-data/distro-info-data_2026.10.12-0ubuntu0.24.04.1_all.deb'
+
+[[packages]]
+name = 'dmsetup'
+version = '2:1.02.185-3ubuntu3.2'
+arch = 'amd64'
+sha256 = '25619bad426e6ea795bf441c929f3c444ddf15c08740841ccc214951ce7ab6f8'
+size = 79182
+filename = 'pool/main/l/lvm2/dmsetup_1.02.185-3ubuntu3.2_amd64.deb'
+
+[[packages]]
+name = 'dnf'
+version = '4.14.0-4.1ubuntu1'
+arch = 'all'
+sha256 = '71794a344bb091436aebfba82ea627081fbdb8d1abd341c1533966f744a0c2c2'
+size = 37658
+filename = 'pool/universe/d/dnf/dnf_4.14.0-4.1ubuntu1_all.deb'
+
+[[packages]]
+name = 'dnf-data'
+version = '4.14.0-4.1ubuntu1'
+arch = 'all'
+auto = true
+sha256 = '5ad1a3a48ce6970e11b66dd1a912dbcc64535baa35a7fb13c26efc7b940ae843'
+size = 436214
+filename = 'pool/universe/d/dnf/dnf-data_4.14.0-4.1ubuntu1_all.deb'
+
+[[packages]]
+name = 'dosfstools'
+version = '4.2-1.1build1'
+arch = 'amd64'
+sha256 = 'ace1ecc42b4d842f8e7a931933824a626dcdb7d4916470833f330ccad82afd63'
+size = 86256
+filename = 'pool/main/d/dosfstools/dosfstools_4.2-1.1build1_amd64.deb'
+
+[[packages]]
+name = 'dpkg'
+version = '1.22.6ubuntu6.6'
+arch = 'amd64'
+sha256 = 'ceb6aa4da59fbcb8a3b0549b4280c60b7d849b519859797c8668bdfbe378fb3b'
+size = 1282284
+filename = 'pool/main/d/dpkg/dpkg_1.22.6ubuntu6.6_amd64.deb'
+
+[[packages]]
+name = 'dpkg-dev'
+version = '1.22.6ubuntu6.6'
+arch = 'all'
+auto = true
+sha256 = '70da073557dbed76dc14eb1e682e7ec30fcb736f3d98812490a4c785b4c481cb'
+size = 1074218
+filename = 'pool/main/d/dpkg/dpkg-dev_1.22.6ubuntu6.6_all.deb'
+
+[[packages]]
+name = 'dracut-install'
+version = '060+5-1ubuntu3.4'
+arch = 'amd64'
+auto = true
+sha256 = '89c56859f10c44da8fa6e1fd923511087caaefc733bd8836e6ef6d0f35d73409'
+size = 32516
+filename = 'pool/main/d/dracut/dracut-install_060+5-1ubuntu3.4_amd64.deb'
+
+[[packages]]
+name = 'e2fsprogs'
+version = '1.47.0-2.4~exp1ubuntu4.1'
+arch = 'amd64'
+sha256 = '1d0fb19dcf14316d04602260871dba3c1441c0ecf3c3bde54eacba35dcc5a40b'
+size = 600736
+filename = 'pool/main/e/e2fsprogs/e2fsprogs_1.47.0-2.4~exp1ubuntu4.1_amd64.deb'
+
+[[packages]]
+name = 'e2fsprogs-l10n'
+version = '1.47.0-2.4~exp1ubuntu4.1'
+arch = 'all'
+auto = true
+sha256 = '698ca71e35dfa785db4d3c559c712b45be3f3891cbc16a33f901620d338a5f92'
+size = 6004
+filename = 'pool/main/e/e2fsprogs/e2fsprogs-l10n_1.47.0-2.4~exp1ubuntu4.1_all.deb'
+
+[[packages]]
+name = 'efibootmgr'
+version = '18-1build2'
+arch = 'amd64'
+auto = true
+sha256 = 'a1b21a2a244b7f9080bbf895a80ec9971f591ace16962cff5f53dd80292511d6'
+size = 31674
+filename = 'pool/main/e/efibootmgr/efibootmgr_18-1build2_amd64.deb'
+
+[[packages]]
+name = 'eject'
+version = '2.39.3-9ubuntu6.6'
+arch = 'amd64'
+sha256 = 'e49024f6e5c1becc7bdff11589ea7973b8f522ad77f515a94cfb8176dbb699e3'
+size = 26278
+filename = 'pool/main/u/util-linux/eject_2.39.3-9ubuntu6.6_amd64.deb'
+
+[[packages]]
+name = 'erofs-utils'
+version = '1.7.1-1build2'
+arch = 'amd64'
+auto = true
+sha256 = 'ce1a7283a3ffc47bc832dfd77c4fba6a327f3928f1c90c64fe14e251251cfc3a'
+size = 110570
+filename = 'pool/universe/e/erofs-utils/erofs-utils_1.7.1-1build2_amd64.deb'
+
+[[packages]]
+name = 'ethtool'
+version = '1:6.7-1build1'
+arch = 'amd64'
+auto = true
+sha256 = 'b0f36f1da7a0438aac6e537453dc1a3c817b1b88e49230ed25943a94b73aa226'
+size = 228510
+filename = 'pool/main/e/ethtool/ethtool_6.7-1build1_amd64.deb'
+
+[[packages]]
+name = 'fakechroot'
+version = '2.20.1+ds-15'
+arch = 'all'
+auto = true
+sha256 = 'f311e5c449314e8e66427277e901a415d3d77d4e3e8c91817a4a831e47467675'
+size = 25368
+filename = 'pool/universe/f/fakechroot/fakechroot_2.20.1+ds-15_all.deb'
+
+[[packages]]
+name = 'fakeroot'
+version = '1.33-1'
+arch = 'amd64'
+auto = true
+sha256 = 'd58b7fc73f0b7ae8b9441b0aa41e44ead0d7e4deedf5aaf5696db182eac71031'
+size = 67216
+filename = 'pool/main/f/fakeroot/fakeroot_1.33-1_amd64.deb'
+
+[[packages]]
+name = 'fdisk'
+version = '2.39.3-9ubuntu6.6'
+arch = 'amd64'
+auto = true
+sha256 = '4a27cce5a9ad937298ce82722912e8ceefd123773de5c39fa8cf2a2f61cf4657'
+size = 121538
+filename = 'pool/main/u/util-linux/fdisk_2.39.3-9ubuntu6.6_amd64.deb'
+
+[[packages]]
+name = 'findutils'
+version = '4.9.0-5build1'
+arch = 'amd64'
+sha256 = '96490acdee09245bb47ff4684dc59a7ac3b29619da868ef3e9d8323c61a02ac4'
+size = 298296
+filename = 'pool/main/f/findutils/findutils_4.9.0-5build1_amd64.deb'
+
+[[packages]]
+name = 'firmware-sof-signed'
+version = '2023.12.1-1ubuntu1.11'
+arch = 'all'
+auto = true
+sha256 = '9cc84a9e92631b1d6b5ac4e3075dc6dfff4d13141fdbad0057f3a5c93ec0a4f6'
+size = 9017272
+filename = 'pool/main/f/firmware-sof/firmware-sof-signed_2023.12.1-1ubuntu1.11_all.deb'
+
+[[packages]]
+name = 'fontconfig-config'
+version = '2.15.0-1.1ubuntu2'
+arch = 'amd64'
+auto = true
+sha256 = '9df0579cd298a1f2b7a40efd519c849745aecd193a09733cf4d1032284a62bbf'
+size = 37298
+filename = 'pool/main/f/fontconfig/fontconfig-config_2.15.0-1.1ubuntu2_amd64.deb'
+
+[[packages]]
+name = 'fonts-dejavu-core'
+version = '2.37-8'
+arch = 'all'
+auto = true
+sha256 = '40049660c194f3b8a2541fc7369efebb10e9f94bdac836a2f38fafedd10fa73a'
+size = 835172
+filename = 'pool/main/f/fonts-dejavu/fonts-dejavu-core_2.37-8_all.deb'
+
+[[packages]]
+name = 'fonts-dejavu-mono'
+version = '2.37-8'
+arch = 'all'
+auto = true
+sha256 = '8a599d6553307db7ecb795d2f0e5a301e03234afc75c7358b0ba43466454c89a'
+size = 502232
+filename = 'pool/main/f/fonts-dejavu/fonts-dejavu-mono_2.37-8_all.deb'
+
+[[packages]]
+name = 'g++'
+version = '4:13.2.0-7ubuntu1'
+arch = 'amd64'
+auto = true
+sha256 = '800a84b369c64b18d65f0fb5c1533de0446c880ee4f1cadad64e3363327f63f0'
+size = 1100
+filename = 'pool/main/g/gcc-defaults/g++_13.2.0-7ubuntu1_amd64.deb'
+
+[[packages]]
+name = 'g++-13'
+version = '13.3.0-6ubuntu2~24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = '0f3ef964b8a91a9cd7bebfd126839a21941c55547cadcf4aa00204bc8cc43985'
+size = 16048
+filename = 'pool/main/g/gcc-13/g++-13_13.3.0-6ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'g++-13-x86-64-linux-gnu'
+version = '13.3.0-6ubuntu2~24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = '0bd6af6164252d4ea9170d201ee4c10a3120fe0fc04985a00be3bc9076353844'
+size = 12161938
+filename = 'pool/main/g/gcc-13/g++-13-x86-64-linux-gnu_13.3.0-6ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'g++-x86-64-linux-gnu'
+version = '4:13.2.0-7ubuntu1'
+arch = 'amd64'
+auto = true
+sha256 = '145b027a542db5b21f85d4f9e242f51c62c69914fc484adb3a4881ca8e2f3913'
+size = 964
+filename = 'pool/main/g/gcc-defaults/g++-x86-64-linux-gnu_13.2.0-7ubuntu1_amd64.deb'
+
+[[packages]]
+name = 'gcc'
+version = '4:13.2.0-7ubuntu1'
+arch = 'amd64'
+auto = true
+sha256 = '0e0bb8b25153ed1c44ab92bc219eed469fcb5820c5c0bc6454b2fd366a33d3ee'
+size = 5018
+filename = 'pool/main/g/gcc-defaults/gcc_13.2.0-7ubuntu1_amd64.deb'
+
+[[packages]]
+name = 'gcc-13'
+version = '13.3.0-6ubuntu2~24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = '7438ff160b020a74970672189ecae25d0ca650de6d7f543f12a3134192cffbd9'
+size = 494262
+filename = 'pool/main/g/gcc-13/gcc-13_13.3.0-6ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'gcc-13-base'
+version = '13.3.0-6ubuntu2~24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = 'e859aca26585bb91113a451f1e66bc0e5283cb08797d679aacc1d936ae6dff8e'
+size = 51616
+filename = 'pool/main/g/gcc-13/gcc-13-base_13.3.0-6ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'gcc-13-x86-64-linux-gnu'
+version = '13.3.0-6ubuntu2~24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = 'a134b0319a82d14581b3a14820d2832af4ec9778ed8b9b4ddaeecfb0555ec325'
+size = 21084546
+filename = 'pool/main/g/gcc-13/gcc-13-x86-64-linux-gnu_13.3.0-6ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'gcc-14-base'
+version = '14.2.0-4ubuntu2~24.04.1'
+arch = 'amd64'
+sha256 = 'b95c172411a7fdae70307cf33a9f5320ba5e056b556454543dd5b679d5ce1c4f'
+size = 51014
+filename = 'pool/main/g/gcc-14/gcc-14-base_14.2.0-4ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'gcc-x86-64-linux-gnu'
+version = '4:13.2.0-7ubuntu1'
+arch = 'amd64'
+auto = true
+sha256 = '72e79089a10e381360bfc6f03c5e5d8c2ff177d6dbac2cd7ffb3cc1383f57591'
+size = 1212
+filename = 'pool/main/g/gcc-defaults/gcc-x86-64-linux-gnu_13.2.0-7ubuntu1_amd64.deb'
+
+[[packages]]
+name = 'gettext-base'
+version = '0.21-14ubuntu2'
+arch = 'amd64'
+auto = true
+sha256 = '3e2806e94aba780cac11961ede06bffd14d4b840c4085be33d597ec93773fba5'
+size = 38400
+filename = 'pool/main/g/gettext/gettext-base_0.21-14ubuntu2_amd64.deb'
+
+[[packages]]
+name = 'gir1.2-girepository-2.0'
+version = '1.80.1-1'
+arch = 'amd64'
+sha256 = 'fde3d3a4ef2b997bda1904ccd340f0c82abd7cae5c3e96a1519326b91caac19a'
+size = 24530
+filename = 'pool/main/g/gobject-introspection/gir1.2-girepository-2.0_1.80.1-1_amd64.deb'
+
+[[packages]]
+name = 'gir1.2-glib-2.0'
+version = '2.80.0-6ubuntu3.10'
+arch = 'amd64'
+sha256 = '8fea23cc31ce22d9623049b966a1c6cda2c08da7ef7fedc9b51ffcb9602fdd3d'
+size = 183412
+filename = 'pool/main/g/glib2.0/gir1.2-glib-2.0_2.80.0-6ubuntu3.10_amd64.deb'
+
+[[packages]]
+name = 'gnupg'
+version = '2.4.4-2ubuntu17.6'
+arch = 'all'
+auto = true
+sha256 = 'd278c81e407d51dae2b7df30adc08ecd6a0acde5884fc5ba2d1ef107f0e8ab0b'
+size = 358890
+filename = 'pool/main/g/gnupg2/gnupg_2.4.4-2ubuntu17.6_all.deb'
+
+[[packages]]
+name = 'gnupg-l10n'
+version = '2.4.4-2ubuntu17.6'
+arch = 'all'
+auto = true
+sha256 = '042af06f1fa4b88a8ac6c212b535587b9f432150843adb75da1d676648d7a046'
+size = 66534
+filename = 'pool/main/g/gnupg2/gnupg-l10n_2.4.4-2ubuntu17.6_all.deb'
+
+[[packages]]
+name = 'gnupg-utils'
+version = '2.4.4-2ubuntu17.6'
+arch = 'amd64'
+auto = true
+sha256 = 'd27240259f74be5ec4c07ec505d087a3d6a4a66eedef479eb067d8f364263a12'
+size = 109198
+filename = 'pool/main/g/gnupg2/gnupg-utils_2.4.4-2ubuntu17.6_amd64.deb'
+
+[[packages]]
+name = 'gpg'
+version = '2.4.4-2ubuntu17.6'
+arch = 'amd64'
+auto = true
+sha256 = '34a775d73a2fe9b6e9205668e39954fe0c1e5c046b1a30c307c7d1e6e22cd1a7'
+size = 565004
+filename = 'pool/main/g/gnupg2/gpg_2.4.4-2ubuntu17.6_amd64.deb'
+
+[[packages]]
+name = 'gpg-agent'
+version = '2.4.4-2ubuntu17.6'
+arch = 'amd64'
+auto = true
+sha256 = '7b6778c1d297a4d4e889005917a0b9996a24d704e2e79d52be65b5d1f6b651ce'
+size = 227154
+filename = 'pool/main/g/gnupg2/gpg-agent_2.4.4-2ubuntu17.6_amd64.deb'
+
+[[packages]]
+name = 'gpg-wks-client'
+version = '2.4.4-2ubuntu17.6'
+arch = 'amd64'
+auto = true
+sha256 = 'a90e6dd579dd18ab57bd429d57846f89d1a71fba928bc5dbc7234a2cbdfc4865'
+size = 70866
+filename = 'pool/main/g/gnupg2/gpg-wks-client_2.4.4-2ubuntu17.6_amd64.deb'
+
+[[packages]]
+name = 'gpgconf'
+version = '2.4.4-2ubuntu17.6'
+arch = 'amd64'
+auto = true
+sha256 = '59d35df3b5d7e6dd8235c39c56f8008d1380275765d1a10343e5b9be185e2b7a'
+size = 103894
+filename = 'pool/main/g/gnupg2/gpgconf_2.4.4-2ubuntu17.6_amd64.deb'
+
+[[packages]]
+name = 'gpgsm'
+version = '2.4.4-2ubuntu17.6'
+arch = 'amd64'
+auto = true
+sha256 = 'c19746c589c9cb7fa15de8a21790fef0a0b061c3e2758823536d3ac0973ca51a'
+size = 231628
+filename = 'pool/main/g/gnupg2/gpgsm_2.4.4-2ubuntu17.6_amd64.deb'
+
+[[packages]]
+name = 'gpgv'
+version = '2.4.4-2ubuntu17.6'
+arch = 'amd64'
+sha256 = 'c8810069e98cd343c4c5c64b3ef5a0bb1f526419cff3266cd99ed4c87ad99868'
+size = 158120
+filename = 'pool/main/g/gnupg2/gpgv_2.4.4-2ubuntu17.6_amd64.deb'
+
+[[packages]]
+name = 'grep'
+version = '3.11-4build1'
+arch = 'amd64'
+sha256 = 'fc0fdc5983ea3d3579ccf335e51dec69684a0dd9bb915734999c5733add9507a'
+size = 162040
+filename = 'pool/main/g/grep/grep_3.11-4build1_amd64.deb'
+
+[[packages]]
+name = 'grub-common'
+version = '2.12-1ubuntu7.3'
+arch = 'amd64'
+auto = true
+sha256 = '464e7c3a9f261b2120a6755fbf753384669c666a5cc7cd571cf836d6da88373f'
+size = 2120094
+filename = 'pool/main/g/grub2/grub-common_2.12-1ubuntu7.3_amd64.deb'
+
+[[packages]]
+name = 'grub-efi-amd64'
+version = '2.12-1ubuntu7.3'
+arch = 'amd64'
+sha256 = '7d631bbc6bd68c8259e3e22b175a9ee48c05f391194f6e0fa6d0cf5d8336ea90'
+size = 52804
+filename = 'pool/main/g/grub2-unsigned/grub-efi-amd64_2.12-1ubuntu7.3_amd64.deb'
+
+[[packages]]
+name = 'grub-efi-amd64-bin'
+version = '2.12-1ubuntu7.3'
+arch = 'amd64'
+auto = true
+sha256 = '92ae3a846e799aea52e980e9761ac638ab79fc800e789928e9a6d713067e108e'
+size = 1637692
+filename = 'pool/main/g/grub2-unsigned/grub-efi-amd64-bin_2.12-1ubuntu7.3_amd64.deb'
+
+[[packages]]
+name = 'grub-efi-amd64-signed'
+version = '1.202.5+2.12-1ubuntu7.3'
+arch = 'amd64'
+sha256 = '8bd5cd99c3af82aab23af0f15f54c91799f343416412e122df661ef36a44a511'
+size = 1393400
+filename = 'pool/main/g/grub2-signed/grub-efi-amd64-signed_1.202.5+2.12-1ubuntu7.3_amd64.deb'
+
+[[packages]]
+name = 'grub2-common'
+version = '2.12-1ubuntu7.3'
+arch = 'amd64'
+auto = true
+sha256 = '0aeaa52ff0cfd55c8b123692b666ba6c5214e19b185013a4ee2e2231f4ccda48'
+size = 669664
+filename = 'pool/main/g/grub2/grub2-common_2.12-1ubuntu7.3_amd64.deb'
+
+[[packages]]
+name = 'gzip'
+version = '1.12-1ubuntu3.2'
+arch = 'amd64'
+sha256 = '4067522fbffe22672e4cf683bfc32e4a304bc872cf76f10049ab36d1a9eedb91'
+size = 99204
+filename = 'pool/main/g/gzip/gzip_1.12-1ubuntu3.2_amd64.deb'
+
+[[packages]]
+name = 'hostname'
+version = '3.23+nmu2ubuntu2'
+arch = 'amd64'
+sha256 = 'c9b3109d868c1e5a26f0bd10e005171420d83f6da84a527aa6293bc350892504'
+size = 11058
+filename = 'pool/main/h/hostname/hostname_3.23+nmu2ubuntu2_amd64.deb'
+
+[[packages]]
+name = 'init'
+version = '1.66ubuntu1'
+arch = 'amd64'
+sha256 = 'fd0c5e9692e4fec0e43769d5792ef3ae83f07c7ba7a11a2a4f4dd70fdf335591'
+size = 6186
+filename = 'pool/main/i/init-system-helpers/init_1.66ubuntu1_amd64.deb'
+
+[[packages]]
+name = 'init-system-helpers'
+version = '1.66ubuntu1'
+arch = 'all'
+sha256 = '8eb801f9ce084dab9bf4cbc3ec0ee5ac75516a4cc1f25e3f92298c632e75b700'
+size = 39402
+filename = 'pool/main/i/init-system-helpers/init-system-helpers_1.66ubuntu1_all.deb'
+
+[[packages]]
+name = 'initramfs-tools'
+version = '0.142ubuntu25.8'
+arch = 'all'
+sha256 = '3a75c03e5d409f4e266b3d908e3278a439a221d0576db55eab588cac9388cefe'
+size = 9076
+filename = 'pool/main/i/initramfs-tools/initramfs-tools_0.142ubuntu25.8_all.deb'
+
+[[packages]]
+name = 'initramfs-tools-bin'
+version = '0.142ubuntu25.8'
+arch = 'amd64'
+auto = true
+sha256 = '556a5afcb16ec4ec36b0bb0f0df6af6eef9a95141b7cca6740d4344cd24a4f0e'
+size = 21560
+filename = 'pool/main/i/initramfs-tools/initramfs-tools-bin_0.142ubuntu25.8_amd64.deb'
+
+[[packages]]
+name = 'initramfs-tools-core'
+version = '0.142ubuntu25.8'
+arch = 'all'
+auto = true
+sha256 = '1a26fed5136ae049e5abc33995ac362f7af26bd7470e6a49c596474da0c3e1b8'
+size = 50458
+filename = 'pool/main/i/initramfs-tools/initramfs-tools-core_0.142ubuntu25.8_all.deb'
+
+[[packages]]
+name = 'intel-microcode'
+version = '3.20260210.0ubuntu0.24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = 'bc68035481205a190f937f50e69eb1a1ca7fc209de7dfebe88c921387e328eb5'
+size = 13542214
+filename = 'pool/main/i/intel-microcode/intel-microcode_3.20260210.0ubuntu0.24.04.1_amd64.deb'
+
+[[packages]]
+name = 'iproute2'
+version = '6.1.0-1ubuntu6.4'
+arch = 'amd64'
+sha256 = 'f6c91ec6dba02f8965c88f901205c7db72bc8bf38ef1fdfaaee51030dfa145ea'
+size = 1119922
+filename = 'pool/main/i/iproute2/iproute2_6.1.0-1ubuntu6.4_amd64.deb'
+
+[[packages]]
+name = 'iputils-ping'
+version = '3:20240117-1ubuntu0.1'
+arch = 'amd64'
+sha256 = '6d9674cc32e110bb6bb26555f5be13381ee839466f2544b284b2b13572482de7'
+size = 44584
+filename = 'pool/main/i/iputils/iputils-ping_20240117-1ubuntu0.1_amd64.deb'
+
+[[packages]]
+name = 'iso-codes'
+version = '4.16.0-1'
+arch = 'all'
+sha256 = 'cafca0a3a1f07b44fbba53ab7a1f1d9755e6b80cc041173afe2b52e53bed97a7'
+size = 3491500
+filename = 'pool/main/i/iso-codes/iso-codes_4.16.0-1_all.deb'
+
+[[packages]]
+name = 'iucode-tool'
+version = '2.3.1-3build1'
+arch = 'amd64'
+auto = true
+sha256 = 'd98748475409b4eaaab8477286a5cfe3da95f334b14b3c2a2e06f802560e211a'
+size = 43850
+filename = 'pool/main/i/iucode-tool/iucode-tool_2.3.1-3build1_amd64.deb'
+
+[[packages]]
+name = 'kbd'
+version = '2.6.4-2ubuntu2'
+arch = 'amd64'
+sha256 = 'ed05cafcbedae499a4a12ed492cc935611b8e76e0c291df3a2228b92a55a124c'
+size = 241220
+filename = 'pool/main/k/kbd/kbd_2.6.4-2ubuntu2_amd64.deb'
+
+[[packages]]
+name = 'keyboard-configuration'
+version = '1.226ubuntu1.1'
+arch = 'all'
+sha256 = 'efd41eab2266789a7b43b2f36516860c28f19920d0c656b3cdc2647547f61330'
+size = 212004
+filename = 'pool/main/c/console-setup/keyboard-configuration_1.226ubuntu1.1_all.deb'
+
+[[packages]]
+name = 'keyboxd'
+version = '2.4.4-2ubuntu17.6'
+arch = 'amd64'
+auto = true
+sha256 = '1bb5f40735b55a17abfb587607816724771fb38fd123b083b7d24bc606c2ecda'
+size = 78268
+filename = 'pool/main/g/gnupg2/keyboxd_2.4.4-2ubuntu17.6_amd64.deb'
+
+[[packages]]
+name = 'klibc-utils'
+version = '2.0.13-4ubuntu0.2'
+arch = 'amd64'
+auto = true
+sha256 = 'b0eae4b03e8c7f2b8c5dfca637183ed62d8e344fdad0aabf623b696eccfa4a36'
+size = 100170
+filename = 'pool/main/k/klibc/klibc-utils_2.0.13-4ubuntu0.2_amd64.deb'
+
+[[packages]]
+name = 'kmod'
+version = '31+20240202-2ubuntu7.2'
+arch = 'amd64'
+sha256 = '687693dfad23c96570d96a1c7cc1b8709d31a93f82ac765a11b2bd9130f1dfae'
+size = 101742
+filename = 'pool/main/k/kmod/kmod_31+20240202-2ubuntu7.2_amd64.deb'
+
+[[packages]]
+name = 'krb5-locales'
+version = '1.20.1-6ubuntu2.10'
+arch = 'all'
+sha256 = 'ed5e7e254c244ff686c4c9722ff613c6748ce6317c30ff2ce3c3e3066023f6c8'
+size = 15332
+filename = 'pool/main/k/krb5/krb5-locales_1.20.1-6ubuntu2.10_all.deb'
+
+[[packages]]
+name = 'less'
+version = '590-2ubuntu2.1'
+arch = 'amd64'
+sha256 = 'f26481c7f5e492e7536f9e75a9aa237f4772b637cdc933f356bc567e180b8a39'
+size = 141544
+filename = 'pool/main/l/less/less_590-2ubuntu2.1_amd64.deb'
+
+[[packages]]
+name = 'libacl1'
+version = '2.3.2-1build1.1'
+arch = 'amd64'
+sha256 = 'f2bfd3f8f00413d5f1f04fc723063803c56ac0f1e0efae3bc41f2d7276972ec3'
+size = 16792
+filename = 'pool/main/a/acl/libacl1_2.3.2-1build1.1_amd64.deb'
+
+[[packages]]
+name = 'libalgorithm-diff-perl'
+version = '1.201-1'
+arch = 'all'
+auto = true
+sha256 = '2920d81cf0ac368b2fc52b892bb731ce7ce624a2cf51badbd55f801ba75d076f'
+size = 41804
+filename = 'pool/main/liba/libalgorithm-diff-perl/libalgorithm-diff-perl_1.201-1_all.deb'
+
+[[packages]]
+name = 'libalgorithm-diff-xs-perl'
+version = '0.04-8build3'
+arch = 'amd64'
+auto = true
+sha256 = 'be7d854fbc6bbe48bc1f0bd0bb66cfe27c9dca8b3037aa253394e88300f1d1a6'
+size = 11176
+filename = 'pool/main/liba/libalgorithm-diff-xs-perl/libalgorithm-diff-xs-perl_0.04-8build3_amd64.deb'
+
+[[packages]]
+name = 'libalgorithm-merge-perl'
+version = '0.08-5'
+arch = 'all'
+auto = true
+sha256 = '0ede1dbc3f899353bea903e071dbc86eb94bf90bc0d4fd626dbe6adb12b5db33'
+size = 11382
+filename = 'pool/main/liba/libalgorithm-merge-perl/libalgorithm-merge-perl_0.08-5_all.deb'
+
+[[packages]]
+name = 'libalpm13t64'
+version = '13.0.2-6ubuntu2'
+arch = 'amd64'
+auto = true
+sha256 = '5d88e2ca71535ccbaf4d2b2e6659c65fac101105def6dd73531c87772877f5dd'
+size = 241438
+filename = 'pool/universe/p/pacman-package-manager/libalpm13t64_13.0.2-6ubuntu2_amd64.deb'
+
+[[packages]]
+name = 'libaom3'
+version = '3.8.2-2ubuntu0.2'
+arch = 'amd64'
+auto = true
+sha256 = 'd1ada7141fc5eb4e3ffdcdd027da2afc1177b41c3acac40eb3a132959241cb1f'
+size = 1942126
+filename = 'pool/main/a/aom/libaom3_3.8.2-2ubuntu0.2_amd64.deb'
+
+[[packages]]
+name = 'libapparmor1'
+version = '4.0.1really4.0.1-0ubuntu0.24.04.9'
+arch = 'amd64'
+sha256 = '75b570d7517e24c3693c4503b4691ac1fd82934d93faa91460309f22104c5617'
+size = 51476
+filename = 'pool/main/a/apparmor/libapparmor1_4.0.1really4.0.1-0ubuntu0.24.04.9_amd64.deb'
+
+[[packages]]
+name = 'libapt-pkg6.0t64'
+version = '2.8.4ubuntu0.1'
+arch = 'amd64'
+sha256 = 'a50f3e68a793f90b05f44a4b5f2f59f3ec7687e39b5d8bbd1da44c84671fa3d6'
+size = 985236
+filename = 'pool/main/a/apt/libapt-pkg6.0t64_2.8.4ubuntu0.1_amd64.deb'
+
+[[packages]]
+name = 'libarchive13t64'
+version = '3.7.2-2ubuntu0.9'
+arch = 'amd64'
+auto = true
+sha256 = 'b4e618d2237da9b00b88947113ebad8f93134f07f670a2df59cc5201c6c4307f'
+size = 383406
+filename = 'pool/main/liba/libarchive/libarchive13t64_3.7.2-2ubuntu0.9_amd64.deb'
+
+[[packages]]
+name = 'libargon2-1'
+version = '0~20190702+dfsg-4build1'
+arch = 'amd64'
+sha256 = 'e2c50cb5c50ca598585397f4d4ce43e6f0b5e3ddc212c23b30bdb34ca4a61f66'
+size = 20824
+filename = 'pool/main/a/argon2/libargon2-1_0~20190702+dfsg-4build1_amd64.deb'
+
+[[packages]]
+name = 'libasan8'
+version = '14.2.0-4ubuntu2~24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = '8321aac6230fa1da320e76eb6288b7436164624aec449ed3933ea6c4cc86daac'
+size = 3026656
+filename = 'pool/main/g/gcc-14/libasan8_14.2.0-4ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'libassuan0'
+version = '2.5.6-1build1'
+arch = 'amd64'
+sha256 = '59c6ee6aa6fffb5d181f37373baec18c26791f5d1c907ceeb62163460b11daf2'
+size = 37256
+filename = 'pool/main/liba/libassuan/libassuan0_2.5.6-1build1_amd64.deb'
+
+[[packages]]
+name = 'libatm1t64'
+version = '1:2.5.1-5.1build1'
+arch = 'amd64'
+sha256 = 'cb9efeb5bdc514b217f436aa86978908f1b3895a72fa50213f6b94f0d52e4811'
+size = 22860
+filename = 'pool/main/l/linux-atm/libatm1t64_2.5.1-5.1build1_amd64.deb'
+
+[[packages]]
+name = 'libatomic1'
+version = '14.2.0-4ubuntu2~24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = 'fe49cbbc7be753528380c724a8eef5f1e31dffa9221f692c5069048d81c7449d'
+size = 10466
+filename = 'pool/main/g/gcc-14/libatomic1_14.2.0-4ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'libattr1'
+version = '1:2.5.2-1ubuntu0.1'
+arch = 'amd64'
+sha256 = 'a99e2e2dfcefbc0e9c99fdc0b284c8b35eaa58744163aaed476de1c93d3c4ef4'
+size = 11748
+filename = 'pool/main/a/attr/libattr1_2.5.2-1ubuntu0.1_amd64.deb'
+
+[[packages]]
+name = 'libaudit-common'
+version = '1:3.1.2-2.1ubuntu0.1'
+arch = 'all'
+sha256 = 'b1b6fca3f7ed86db971c073352a6741f1f60f4a94eeb2c1eb0aca8a7e4b11660'
+size = 5948
+filename = 'pool/main/a/audit/libaudit-common_3.1.2-2.1ubuntu0.1_all.deb'
+
+[[packages]]
+name = 'libaudit1'
+version = '1:3.1.2-2.1ubuntu0.1'
+arch = 'amd64'
+sha256 = '326a55fce45a620f12b98baf581fb037eb0fcea1ab3969c54cf177f51be8abfe'
+size = 47082
+filename = 'pool/main/a/audit/libaudit1_3.1.2-2.1ubuntu0.1_amd64.deb'
+
+[[packages]]
+name = 'libaugeas0'
+version = '1.14.1-1build2'
+arch = 'amd64'
+auto = true
+sha256 = '8ade699eab95ed8696c509d4958a189238ba86abebb2734d4b040b3b56dbf2f4'
+size = 166054
+filename = 'pool/universe/a/augeas/libaugeas0_1.14.1-1build2_amd64.deb'
+
+[[packages]]
+name = 'libauthen-sasl-perl'
+version = '2.1700-1ubuntu0.1'
+arch = 'all'
+auto = true
+sha256 = '7480bbb332b38753f02625251f2b9595acdaa32795cb059e1aff7f311a9117ec'
+size = 40780
+filename = 'pool/main/liba/libauthen-sasl-perl/libauthen-sasl-perl_2.1700-1ubuntu0.1_all.deb'
+
+[[packages]]
+name = 'libbinutils'
+version = '2.42-4ubuntu2.10'
+arch = 'amd64'
+auto = true
+sha256 = '064dce00ce94e1fc2d33779cb0071088f4c8aac79e85345f2e78a020f7d14699'
+size = 576834
+filename = 'pool/main/b/binutils/libbinutils_2.42-4ubuntu2.10_amd64.deb'
+
+[[packages]]
+name = 'libblkid1'
+version = '2.39.3-9ubuntu6.6'
+arch = 'amd64'
+sha256 = '3bcf169cd65e2539059b2287924090fc629f9bf90f595fc25465a7efe950ee82'
+size = 124124
+filename = 'pool/main/u/util-linux/libblkid1_2.39.3-9ubuntu6.6_amd64.deb'
+
+[[packages]]
+name = 'libboost-thread1.83.0'
+version = '1.83.0-2.1ubuntu3.2'
+arch = 'amd64'
+auto = true
+sha256 = 'd6b7411fd5368a49ffe88ad66d471bc57a43c2bb4eb105ee3f5fb921bfdf8924'
+size = 275806
+filename = 'pool/main/b/boost1.83/libboost-thread1.83.0_1.83.0-2.1ubuntu3.2_amd64.deb'
+
+[[packages]]
+name = 'libbpf1'
+version = '1:1.3.0-2build2'
+arch = 'amd64'
+sha256 = '5654cbb145c2b299472cd208dd06c7dc09bf06cad4c4663fc42a865a51a0d96f'
+size = 165734
+filename = 'pool/main/libb/libbpf/libbpf1_1.3.0-2build2_amd64.deb'
+
+[[packages]]
+name = 'libbrotli1'
+version = '1.1.0-2ubuntu0.1'
+arch = 'amd64'
+auto = true
+sha256 = '70b188a86d81f30d7510aab30e25d638ed5037dded6691af1533952b71ac61de'
+size = 330968
+filename = 'pool/main/b/brotli/libbrotli1_1.1.0-2ubuntu0.1_amd64.deb'
+
+[[packages]]
+name = 'libbsd0'
+version = '0.12.1-1build1.1'
+arch = 'amd64'
+sha256 = 'f3857b0863ac5cfd4263e9bf6cfb1d4be88d5321e4070d5bc2b62b0949e6c86f'
+size = 41238
+filename = 'pool/main/libb/libbsd/libbsd0_0.12.1-1build1.1_amd64.deb'
+
+[[packages]]
+name = 'libbz2-1.0'
+version = '1.0.8-5.1ubuntu0.1'
+arch = 'amd64'
+sha256 = '36ee08b00b1ee5018b2fce02881b7d2d73c9b4e32990bde3388400d86c48126a'
+size = 34562
+filename = 'pool/main/b/bzip2/libbz2-1.0_1.0.8-5.1ubuntu0.1_amd64.deb'
+
+[[packages]]
+name = 'libc-bin'
+version = '2.39-0ubuntu8.12'
+arch = 'amd64'
+sha256 = '22f0393621e72ed1b53d228ee332180269182b5445761c7d7b74f5cba75a1dd6'
+size = 681714
+filename = 'pool/main/g/glibc/libc-bin_2.39-0ubuntu8.12_amd64.deb'
+
+[[packages]]
+name = 'libc-dev-bin'
+version = '2.39-0ubuntu8.12'
+arch = 'amd64'
+auto = true
+sha256 = '74ac21dab2a0a6524a2cf9de623adf1bb1f7d9b672e6b0f70adec0c40452bae3'
+size = 20450
+filename = 'pool/main/g/glibc/libc-dev-bin_2.39-0ubuntu8.12_amd64.deb'
+
+[[packages]]
+name = 'libc-devtools'
+version = '2.39-0ubuntu8.12'
+arch = 'amd64'
+auto = true
+sha256 = 'c3a89bb79c39d4294065c7ca030e4b2997fedac22ada61f9e64388d86b29873d'
+size = 29350
+filename = 'pool/main/g/glibc/libc-devtools_2.39-0ubuntu8.12_amd64.deb'
+
+[[packages]]
+name = 'libc6'
+version = '2.39-0ubuntu8.12'
+arch = 'amd64'
+sha256 = 'd821b41fc59cb4978ecd53bc83e5c964ac15d305c8d2ac4c8a35aebe55010fb9'
+size = 3264258
+filename = 'pool/main/g/glibc/libc6_2.39-0ubuntu8.12_amd64.deb'
+
+[[packages]]
+name = 'libc6-dev'
+version = '2.39-0ubuntu8.12'
+arch = 'amd64'
+auto = true
+sha256 = 'd81dd6dc9d515762cc93f338efa6219252acf3e2e87b5b89dd7dc517741e6eed'
+size = 2124506
+filename = 'pool/main/g/glibc/libc6-dev_2.39-0ubuntu8.12_amd64.deb'
+
+[[packages]]
+name = 'libcap-ng0'
+version = '0.8.4-2build2'
+arch = 'amd64'
+sha256 = 'cf1e9437ac7ddf6539dbe87b68858cbdef84d78c6aac243ab3b6e564a52ed930'
+size = 15180
+filename = 'pool/main/libc/libcap-ng/libcap-ng0_0.8.4-2build2_amd64.deb'
+
+[[packages]]
+name = 'libcap2'
+version = '1:2.66-5ubuntu2.4'
+arch = 'amd64'
+sha256 = '23c627c77c66552a658e62852f244f4946dc543898e0ec5428d5dc6bffde2d6a'
+size = 30500
+filename = 'pool/main/libc/libcap2/libcap2_2.66-5ubuntu2.4_amd64.deb'
+
+[[packages]]
+name = 'libcap2-bin'
+version = '1:2.66-5ubuntu2.4'
+arch = 'amd64'
+sha256 = 'a8c875e1711a7a101e995814e6500c826cb658551660ef967ec15fbda79a3997'
+size = 34134
+filename = 'pool/main/libc/libcap2/libcap2-bin_2.66-5ubuntu2.4_amd64.deb'
+
+[[packages]]
+name = 'libcbor0.10'
+version = '0.10.2-1.2ubuntu2'
+arch = 'amd64'
+auto = true
+sha256 = '6ae45862612eb5d9918a005b882a67b722428cfde06d56bb651d3c04a47f4d2d'
+size = 25844
+filename = 'pool/main/libc/libcbor/libcbor0.10_0.10.2-1.2ubuntu2_amd64.deb'
+
+[[packages]]
+name = 'libcc1-0'
+version = '14.2.0-4ubuntu2~24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = '454456436ca767817a860557263d7cc2489f0a410f03efff4c0bb236d579ec09'
+size = 48002
+filename = 'pool/main/g/gcc-14/libcc1-0_14.2.0-4ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'libclone-perl'
+version = '0.46-1build3'
+arch = 'amd64'
+auto = true
+sha256 = '02e1f01f6abee4ed137e35c53a1116646c06b4d36f2d5910c8c8e9c33a1e3e1f'
+size = 10728
+filename = 'pool/main/libc/libclone-perl/libclone-perl_0.46-1build3_amd64.deb'
+
+[[packages]]
+name = 'libcom-err2'
+version = '1.47.0-2.4~exp1ubuntu4.1'
+arch = 'amd64'
+sha256 = '7ab24d3057dabf86db8f771ad6e43f073ed86b6b950d6e8ba22cb9fe6707bbc9'
+size = 22982
+filename = 'pool/main/e/e2fsprogs/libcom-err2_1.47.0-2.4~exp1ubuntu4.1_amd64.deb'
+
+[[packages]]
+name = 'libcomps0'
+version = '0.1.20-1build2'
+arch = 'amd64'
+auto = true
+sha256 = 'e8b8fb877840ecc29f8caddf055e2934fc50149af52af1821813590b685151b8'
+size = 61674
+filename = 'pool/universe/libc/libcomps/libcomps0_0.1.20-1build2_amd64.deb'
+
+[[packages]]
+name = 'libcreaterepo-c0'
+version = '0.17.3-2ubuntu3'
+arch = 'amd64'
+auto = true
+sha256 = 'e7db828496f9292209017dcbe574e2a49103b2c29e389a34349e23099c28c9d4'
+size = 93520
+filename = 'pool/universe/c/createrepo-c/libcreaterepo-c0_0.17.3-2ubuntu3_amd64.deb'
+
+[[packages]]
+name = 'libcrypt-dev'
+version = '1:4.4.36-4build1'
+arch = 'amd64'
+auto = true
+sha256 = '2edff420ef80b4a3f3751e65c33423ef30e563122a58b759e4854ea8d84ba1b1'
+size = 111780
+filename = 'pool/main/libx/libxcrypt/libcrypt-dev_4.4.36-4build1_amd64.deb'
+
+[[packages]]
+name = 'libcrypt1'
+version = '1:4.4.36-4build1'
+arch = 'amd64'
+sha256 = '9474785cd6f398512bf8c305c3901dbb111569dccb6f5832002373c0a8ac5832'
+size = 82302
+filename = 'pool/main/libx/libxcrypt/libcrypt1_4.4.36-4build1_amd64.deb'
+
+[[packages]]
+name = 'libcryptsetup12'
+version = '2:2.7.0-1ubuntu4.2'
+arch = 'amd64'
+sha256 = 'f6f6a7f35104da711997b52c92ab91ce1f47dd039d276d5beb797d713447c9f2'
+size = 266122
+filename = 'pool/main/c/cryptsetup/libcryptsetup12_2.7.0-1ubuntu4.2_amd64.deb'
+
+[[packages]]
+name = 'libctf-nobfd0'
+version = '2.42-4ubuntu2.10'
+arch = 'amd64'
+auto = true
+sha256 = 'da352eb7fa6c4369d2a6c1e5e680f574eda2e38576563326b18d9e47e61c4078'
+size = 98012
+filename = 'pool/main/b/binutils/libctf-nobfd0_2.42-4ubuntu2.10_amd64.deb'
+
+[[packages]]
+name = 'libctf0'
+version = '2.42-4ubuntu2.10'
+arch = 'amd64'
+auto = true
+sha256 = '7ec86d697c3668503c85f308a6832f092075b5880ad002f22185264da0bd4645'
+size = 94474
+filename = 'pool/main/b/binutils/libctf0_2.42-4ubuntu2.10_amd64.deb'
+
+[[packages]]
+name = 'libcurl3t64-gnutls'
+version = '8.5.0-2ubuntu10.16'
+arch = 'amd64'
+auto = true
+sha256 = 'f3993897876cd03ea10941c9b364965ff95d0226459f31f6c5f5b93562c80798'
+size = 336534
+filename = 'pool/main/c/curl/libcurl3t64-gnutls_8.5.0-2ubuntu10.16_amd64.deb'
+
+[[packages]]
+name = 'libcurl4t64'
+version = '8.5.0-2ubuntu10.16'
+arch = 'amd64'
+auto = true
+sha256 = '8196381b41f0078083a2a52b43f7e7ca9b0b79e5325451bf3948e4af7693cd8d'
+size = 344412
+filename = 'pool/main/c/curl/libcurl4t64_8.5.0-2ubuntu10.16_amd64.deb'
+
+[[packages]]
+name = 'libdata-dump-perl'
+version = '1.25-1'
+arch = 'all'
+auto = true
+sha256 = '91514d4b78329ea1bdf6f964613149d5b53ceaf90627998d65f13e306712f452'
+size = 25924
+filename = 'pool/main/libd/libdata-dump-perl/libdata-dump-perl_1.25-1_all.deb'
+
+[[packages]]
+name = 'libdb5.3t64'
+version = '5.3.28+dfsg2-7'
+arch = 'amd64'
+sha256 = 'a78a25c8fad8fdd0b7bc6b297da5d5685579be1e57732aa47870830e4a13161e'
+size = 734100
+filename = 'pool/main/d/db5.3/libdb5.3t64_5.3.28+dfsg2-7_amd64.deb'
+
+[[packages]]
+name = 'libdbus-1-3'
+version = '1.14.10-4ubuntu4.1'
+arch = 'amd64'
+sha256 = '5d630480f04b4b442300ce847a3fa705ea4d14d80ba6de91f99b51a4e4953b08'
+size = 209734
+filename = 'pool/main/d/dbus/libdbus-1-3_1.14.10-4ubuntu4.1_amd64.deb'
+
+[[packages]]
+name = 'libdbus-glib-1-2'
+version = '0.112-3build2'
+arch = 'amd64'
+auto = true
+sha256 = '1fa4cbcfd7d01e4cbadd04e15631e02d41ce036e8eb7789cb7556deb104e077e'
+size = 64236
+filename = 'pool/main/d/dbus-glib/libdbus-glib-1-2_0.112-3build2_amd64.deb'
+
+[[packages]]
+name = 'libdebconfclient0'
+version = '0.271ubuntu3'
+arch = 'amd64'
+sha256 = '0a07d284ca6e2ee18208b3bf9ddc19da803d96db8230cdf26d16ac3aae5b7893'
+size = 11398
+filename = 'pool/main/c/cdebconf/libdebconfclient0_0.271ubuntu3_amd64.deb'
+
+[[packages]]
+name = 'libdeflate0'
+version = '1.19-1build1.1'
+arch = 'amd64'
+auto = true
+sha256 = '8e7dfa9e63a9b5058071b84da48bb2e30dea07de169e80fbc759fe0e68639269'
+size = 43914
+filename = 'pool/main/libd/libdeflate/libdeflate0_1.19-1build1.1_amd64.deb'
+
+[[packages]]
+name = 'libdevmapper1.02.1'
+version = '2:1.02.185-3ubuntu3.2'
+arch = 'amd64'
+sha256 = '0d43a02b9030a50edbc49c9580f88f01eef2b043baad1c6200672c39643c0efe'
+size = 139194
+filename = 'pool/main/l/lvm2/libdevmapper1.02.1_1.02.185-3ubuntu3.2_amd64.deb'
+
+[[packages]]
+name = 'libdistro-info-perl'
+version = '1.7ubuntu0.1'
+arch = 'all'
+auto = true
+sha256 = '193f0ca0cd23158dc303fca0e597a6bbcc857f45d7e860888fde8a744a2971dc'
+size = 6300
+filename = 'pool/main/d/distro-info/libdistro-info-perl_1.7ubuntu0.1_all.deb'
+
+[[packages]]
+name = 'libdnf2-common'
+version = '0.69.0-2.3ubuntu0.1'
+arch = 'all'
+auto = true
+sha256 = 'cba09c031aeabc5dbfc711e9c5d99d7f4e47deec8ad94c35867f00a85bb8fe71'
+size = 88180
+filename = 'pool/universe/libd/libdnf/libdnf2-common_0.69.0-2.3ubuntu0.1_all.deb'
+
+[[packages]]
+name = 'libdnf2t64'
+version = '0.69.0-2.3ubuntu0.1'
+arch = 'amd64'
+auto = true
+sha256 = '42e14448debb71c0144d1aca0f2d1ac201178dc1902bde82cdaf13c5d076e873'
+size = 535308
+filename = 'pool/universe/libd/libdnf/libdnf2t64_0.69.0-2.3ubuntu0.1_amd64.deb'
+
+[[packages]]
+name = 'libdpkg-perl'
+version = '1.22.6ubuntu6.6'
+arch = 'all'
+auto = true
+sha256 = 'db57f9f0608f78001b5f468e03541fdb88b7e30a07b46d0bcdb57a916a6e8c11'
+size = 268420
+filename = 'pool/main/d/dpkg/libdpkg-perl_1.22.6ubuntu6.6_all.deb'
+
+[[packages]]
+name = 'libdrpm0'
+version = '0.5.1-1.1build1'
+arch = 'amd64'
+auto = true
+sha256 = '44d4f93013faf8e1a6ac546fcce9961c41c8a20c48e7141c8249f295c7b0f702'
+size = 47646
+filename = 'pool/universe/libd/libdrpm/libdrpm0_0.5.1-1.1build1_amd64.deb'
+
+[[packages]]
+name = 'libduktape207'
+version = '2.7.0+tests-0ubuntu3'
+arch = 'amd64'
+auto = true
+sha256 = '6b7df26e298b890ebe6ca7b0d87fcfddb103b728b8fd731469ba5135d0bac183'
+size = 143398
+filename = 'pool/main/d/duktape/libduktape207_2.7.0+tests-0ubuntu3_amd64.deb'
+
+[[packages]]
+name = 'libdw1t64'
+version = '0.190-1.1ubuntu0.1'
+arch = 'amd64'
+auto = true
+sha256 = 'edaa9ce4221d95f4bd72a9805100902e313092a2f31a7a51e7186be97734714d'
+size = 261194
+filename = 'pool/main/e/elfutils/libdw1t64_0.190-1.1ubuntu0.1_amd64.deb'
+
+[[packages]]
+name = 'libedit2'
+version = '3.1-20230828-1build1'
+arch = 'amd64'
+auto = true
+sha256 = '3afbc8ddf835049dd4d88275b9d13680e4c4cdd59e191cbd63424152cc08e00e'
+size = 97586
+filename = 'pool/main/libe/libedit/libedit2_3.1-20230828-1build1_amd64.deb'
+
+[[packages]]
+name = 'libefiboot1t64'
+version = '38-3.1build1'
+arch = 'amd64'
+auto = true
+sha256 = '1165b281b19cd37fa44ac19f777006b9b20b26566d7f3d7c6cdb9617a45f18a0'
+size = 40570
+filename = 'pool/main/e/efivar/libefiboot1t64_38-3.1build1_amd64.deb'
+
+[[packages]]
+name = 'libefivar1t64'
+version = '38-3.1build1'
+arch = 'amd64'
+auto = true
+sha256 = 'e0e9f13e133de21b52fc2231e09102f01ed54f3530c8813a52bc9ce66744bc50'
+size = 57784
+filename = 'pool/main/e/efivar/libefivar1t64_38-3.1build1_amd64.deb'
+
+[[packages]]
+name = 'libelf1t64'
+version = '0.190-1.1ubuntu0.1'
+arch = 'amd64'
+sha256 = 'b4aee123a37472d213647594b4f7d4a0d13615b0ca2a6fd33926b768d6b232c2'
+size = 57810
+filename = 'pool/main/e/elfutils/libelf1t64_0.190-1.1ubuntu0.1_amd64.deb'
+
+[[packages]]
+name = 'libencode-locale-perl'
+version = '1.05-3'
+arch = 'all'
+auto = true
+sha256 = '11c7ea66f45a1447cc90b3b12d30f8ae30e0aaa16f6808878ca1be04e1dca763'
+size = 11568
+filename = 'pool/main/libe/libencode-locale-perl/libencode-locale-perl_1.05-3_all.deb'
+
+[[packages]]
+name = 'libestr0'
+version = '0.1.11-1build1'
+arch = 'amd64'
+sha256 = 'b3f55d93a7391e2c1ce5ef6765461fe3124e9f08fde90db25e1a14981c67672f'
+size = 7802
+filename = 'pool/main/libe/libestr/libestr0_0.1.11-1build1_amd64.deb'
+
+[[packages]]
+name = 'libevdev2'
+version = '1.13.1+dfsg-1build1'
+arch = 'amd64'
+auto = true
+sha256 = 'a14b1ea7b3220a063458590734920879cec8431b4fc5160eb0f044dfb8d76515'
+size = 37756
+filename = 'pool/main/libe/libevdev/libevdev2_1.13.1+dfsg-1build1_amd64.deb'
+
+[[packages]]
+name = 'libevent-2.1-7t64'
+version = '2.1.12-stable-9ubuntu2.2'
+arch = 'amd64'
+auto = true
+sha256 = '083ced6efb23476cb4de4e441b741af02db5653e67fa7fcd6cf7e5f7b78f6101'
+size = 145930
+filename = 'pool/main/libe/libevent/libevent-2.1-7t64_2.1.12-stable-9ubuntu2.2_amd64.deb'
+
+[[packages]]
+name = 'libexpat1'
+version = '2.6.1-2ubuntu0.6'
+arch = 'amd64'
+sha256 = '494b8e672f722130c6bca6a7bc4cc31a43ca891a31d60d868bfdd699a3c20b13'
+size = 98940
+filename = 'pool/main/e/expat/libexpat1_2.6.1-2ubuntu0.6_amd64.deb'
+
+[[packages]]
+name = 'libext2fs2t64'
+version = '1.47.0-2.4~exp1ubuntu4.1'
+arch = 'amd64'
+sha256 = '276686704314749497f1530ff9e62fd0280328be786a28db0cfe2aa31c88119e'
+size = 221728
+filename = 'pool/main/e/e2fsprogs/libext2fs2t64_1.47.0-2.4~exp1ubuntu4.1_amd64.deb'
+
+[[packages]]
+name = 'libfakechroot'
+version = '2.20.1+ds-15'
+arch = 'amd64'
+auto = true
+sha256 = '6a9dd5907de0b94ab9e79cedd39b91a5cc783708675869dd588b0f5bebb97d70'
+size = 47196
+filename = 'pool/universe/f/fakechroot/libfakechroot_2.20.1+ds-15_amd64.deb'
+
+[[packages]]
+name = 'libfakeroot'
+version = '1.33-1'
+arch = 'amd64'
+auto = true
+sha256 = 'a78087f50586595375f850b4445261f7a47a83005b05ce521331929fab49df4b'
+size = 32374
+filename = 'pool/main/f/fakeroot/libfakeroot_1.33-1_amd64.deb'
+
+[[packages]]
+name = 'libfastjson4'
+version = '1.2304.0-1build1'
+arch = 'amd64'
+sha256 = '5ee94f099a0188055b0df3a151119aed95ba69c682955eb01661c0517df62ff9'
+size = 23106
+filename = 'pool/main/libf/libfastjson/libfastjson4_1.2304.0-1build1_amd64.deb'
+
+[[packages]]
+name = 'libfdisk1'
+version = '2.39.3-9ubuntu6.6'
+arch = 'amd64'
+sha256 = '7f67b127d239f51218c1eb63c3b0c219bbf26f450349bed9ad5d9f10a6b80c1b'
+size = 146344
+filename = 'pool/main/u/util-linux/libfdisk1_2.39.3-9ubuntu6.6_amd64.deb'
+
+[[packages]]
+name = 'libffi8'
+version = '3.4.6-1build1'
+arch = 'amd64'
+sha256 = '637e6a7744de08cd331a41f4efd0d24e6ea9064843dea9d1c6ca87bdb5f038a2'
+size = 24718
+filename = 'pool/main/libf/libffi/libffi8_3.4.6-1build1_amd64.deb'
+
+[[packages]]
+name = 'libfido2-1'
+version = '1.14.0-1build3'
+arch = 'amd64'
+auto = true
+sha256 = '1dfed970b870e3c949b983f2bcc28e33e1a1207c6cf5a60ee2cb226bb02b1da7'
+size = 83526
+filename = 'pool/main/libf/libfido2/libfido2-1_1.14.0-1build3_amd64.deb'
+
+[[packages]]
+name = 'libfile-fcntllock-perl'
+version = '0.22-4ubuntu5'
+arch = 'amd64'
+auto = true
+sha256 = '01a1dddd874ba1aa70e6b6baf7206df0faa4e5dd4bdcbf9f1cd4e8ee1d8548d4'
+size = 30666
+filename = 'pool/main/libf/libfile-fcntllock-perl/libfile-fcntllock-perl_0.22-4ubuntu5_amd64.deb'
+
+[[packages]]
+name = 'libfile-listing-perl'
+version = '6.16-1'
+arch = 'all'
+auto = true
+sha256 = 'd37a2a2f6998b3db159f469f04eff9d44fda75d49ebaeb824d047b235d827bbe'
+size = 11332
+filename = 'pool/main/libf/libfile-listing-perl/libfile-listing-perl_6.16-1_all.deb'
+
+[[packages]]
+name = 'libfont-afm-perl'
+version = '1.20-4'
+arch = 'all'
+auto = true
+sha256 = '8607b7a6845707e3ff97ee0790e04002710f1aaf4094e0aeca050a104bddb1a6'
+size = 12990
+filename = 'pool/main/libf/libfont-afm-perl/libfont-afm-perl_1.20-4_all.deb'
+
+[[packages]]
+name = 'libfontconfig1'
+version = '2.15.0-1.1ubuntu2'
+arch = 'amd64'
+auto = true
+sha256 = 'a2bc05cfef021fdb84285036f98eda5ebec3c4b7a378f5aa2bdba5c4d3d8d586'
+size = 138572
+filename = 'pool/main/f/fontconfig/libfontconfig1_2.15.0-1.1ubuntu2_amd64.deb'
+
+[[packages]]
+name = 'libfreetype6'
+version = '2.13.2+dfsg-1ubuntu0.2'
+arch = 'amd64'
+auto = true
+sha256 = '8c6d3bac5a6197fa2f48b2d56f04f3ffecaa7082eeab91b0939f97a40adc88a6'
+size = 402610
+filename = 'pool/main/f/freetype/libfreetype6_2.13.2+dfsg-1ubuntu0.2_amd64.deb'
+
+[[packages]]
+name = 'libfribidi0'
+version = '1.0.13-3build1'
+arch = 'amd64'
+sha256 = '6cd50259d39ce0dfafee2632c6268538e6a02590e77161a133e9683af346dd1d'
+size = 26150
+filename = 'pool/main/f/fribidi/libfribidi0_1.0.13-3build1_amd64.deb'
+
+[[packages]]
+name = 'libfsverity0'
+version = '1.5-1.1build3'
+arch = 'amd64'
+auto = true
+sha256 = '1cec23aa3ab4a684794a28d77cdf97889171d7d77e0a7b6c9a88995e16ef4413'
+size = 11282
+filename = 'pool/universe/f/fsverity-utils/libfsverity0_1.5-1.1build3_amd64.deb'
+
+[[packages]]
+name = 'libfuse3-3'
+version = '3.14.0-5build1'
+arch = 'amd64'
+auto = true
+sha256 = '3042159c6d7d4dcb3df9d49cd21e49ecb57f4ba8c4153a72102f512a4fc534a2'
+size = 83124
+filename = 'pool/main/f/fuse3/libfuse3-3_3.14.0-5build1_amd64.deb'
+
+[[packages]]
+name = 'libgcc-13-dev'
+version = '13.3.0-6ubuntu2~24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = 'cd689db2691edaa10f37329307292796bb599e722e0505c79e14caaa1fe9a93a'
+size = 2680642
+filename = 'pool/main/g/gcc-13/libgcc-13-dev_13.3.0-6ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'libgcc-s1'
+version = '14.2.0-4ubuntu2~24.04.1'
+arch = 'amd64'
+sha256 = 'aa7fadbe33b78bcf99885318040601c550c208929565b179891d9a3cc2aa68cd'
+size = 78392
+filename = 'pool/main/g/gcc-14/libgcc-s1_14.2.0-4ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'libgcrypt20'
+version = '1.10.3-2ubuntu0.2'
+arch = 'amd64'
+sha256 = '957b9eeaa83cf6f2d5d5d76dbb8aa31d3297e6781d8a02fa08dcc897ae650a0b'
+size = 536494
+filename = 'pool/main/libg/libgcrypt20/libgcrypt20_1.10.3-2ubuntu0.2_amd64.deb'
+
+[[packages]]
+name = 'libgd3'
+version = '2.3.3-9ubuntu5'
+arch = 'amd64'
+auto = true
+sha256 = 'dbef5ad99eec399fd6afeb6d0cc92d81a8b3295a7ac80ac71311ea09c49704ae'
+size = 127506
+filename = 'pool/main/libg/libgd2/libgd3_2.3.3-9ubuntu5_amd64.deb'
+
+[[packages]]
+name = 'libgdbm-compat4t64'
+version = '1.23-5.1build1'
+arch = 'amd64'
+auto = true
+sha256 = 'fb8564afd7b7d74d55207070ba50339478e22d29a39ec740dc482f069ac7ee65'
+size = 6710
+filename = 'pool/main/g/gdbm/libgdbm-compat4t64_1.23-5.1build1_amd64.deb'
+
+[[packages]]
+name = 'libgdbm6t64'
+version = '1.23-5.1build1'
+arch = 'amd64'
+auto = true
+sha256 = '18d6d74a5c038b458d95ba0c0909e0f086cd50bb9a0fee32697902724fc5645e'
+size = 34440
+filename = 'pool/main/g/gdbm/libgdbm6t64_1.23-5.1build1_amd64.deb'
+
+[[packages]]
+name = 'libgirepository-1.0-1'
+version = '1.80.1-1'
+arch = 'amd64'
+sha256 = '67ab4f3dc402229519f36f63b24a987a123a611e21cbef71ed4a110ed339e547'
+size = 81920
+filename = 'pool/main/g/gobject-introspection/libgirepository-1.0-1_1.80.1-1_amd64.deb'
+
+[[packages]]
+name = 'libglib2.0-0t64'
+version = '2.80.0-6ubuntu3.10'
+arch = 'amd64'
+sha256 = 'ff1b650f655b36dfe202fdbae6bb02b363c7257b6dd23e4f95ab61f716190df3'
+size = 1547558
+filename = 'pool/main/g/glib2.0/libglib2.0-0t64_2.80.0-6ubuntu3.10_amd64.deb'
+
+[[packages]]
+name = 'libglib2.0-data'
+version = '2.80.0-6ubuntu3.10'
+arch = 'all'
+sha256 = 'f196e280e4286f6dfc5ddaaf8c09cc6e8502e0de77619385e3fde19ea2739122'
+size = 50240
+filename = 'pool/main/g/glib2.0/libglib2.0-data_2.80.0-6ubuntu3.10_all.deb'
+
+[[packages]]
+name = 'libgmp10'
+version = '2:6.3.0+dfsg-2ubuntu6.1'
+arch = 'amd64'
+sha256 = '285f8a505dfa8e1b33f357a9d8d3477ad35bf18c0b34771a6df4c25923f3ae0d'
+size = 253460
+filename = 'pool/main/g/gmp/libgmp10_6.3.0+dfsg-2ubuntu6.1_amd64.deb'
+
+[[packages]]
+name = 'libgnutls30t64'
+version = '3.8.3-1.1ubuntu3.6'
+arch = 'amd64'
+sha256 = 'b8944756260c5ea6b7fac019745f931f905aa7a4df0763676b1b25c911b692e2'
+size = 1002902
+filename = 'pool/main/g/gnutls28/libgnutls30t64_3.8.3-1.1ubuntu3.6_amd64.deb'
+
+[[packages]]
+name = 'libgomp1'
+version = '14.2.0-4ubuntu2~24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = 'e8a95ec58125b4933597f30ff56c2ae10edf90f287262e366d4b6edea3019144'
+size = 148062
+filename = 'pool/main/g/gcc-14/libgomp1_14.2.0-4ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'libgpg-error-l10n'
+version = '1.47-3build2.1'
+arch = 'all'
+sha256 = 'a9c8cf9128208c5829b589e76d1782a9a90fbff90295fcbf303e0e8db62223ff'
+size = 8146
+filename = 'pool/main/libg/libgpg-error/libgpg-error-l10n_1.47-3build2.1_all.deb'
+
+[[packages]]
+name = 'libgpg-error0'
+version = '1.47-3build2.1'
+arch = 'amd64'
+sha256 = '93654ee8180a73a0363f25c51dc673d67cbabcbecd164187b8a2deb54d007aef'
+size = 70092
+filename = 'pool/main/libg/libgpg-error/libgpg-error0_1.47-3build2.1_amd64.deb'
+
+[[packages]]
+name = 'libgpgme11t64'
+version = '1.18.0-4.1ubuntu4'
+arch = 'amd64'
+auto = true
+sha256 = 'b3640068e8af3becf16faec886ff139880736ed23a7fc605c1f0cece405a5606'
+size = 135618
+filename = 'pool/main/g/gpgme1.0/libgpgme11t64_1.18.0-4.1ubuntu4_amd64.deb'
+
+[[packages]]
+name = 'libgpm2'
+version = '1.20.7-11'
+arch = 'amd64'
+auto = true
+sha256 = '158b9073bf5177286474dacb87cb60aac9ceb08613fdb5a1e1643ca5d07be7cf'
+size = 14104
+filename = 'pool/main/g/gpm/libgpm2_1.20.7-11_amd64.deb'
+
+[[packages]]
+name = 'libgprofng0'
+version = '2.42-4ubuntu2.10'
+arch = 'amd64'
+auto = true
+sha256 = '1b7e3c2fc162e8358ca6e5a3fffdb4d0d632f790630323215841bb36a63c0ab8'
+size = 848684
+filename = 'pool/main/b/binutils/libgprofng0_2.42-4ubuntu2.10_amd64.deb'
+
+[[packages]]
+name = 'libgssapi-krb5-2'
+version = '1.20.1-6ubuntu2.10'
+arch = 'amd64'
+sha256 = '0d4a0187bcdbbe3e6a10bfa574100087d12052d0d0ef28614fd6210021c587b2'
+size = 142830
+filename = 'pool/main/k/krb5/libgssapi-krb5-2_1.20.1-6ubuntu2.10_amd64.deb'
+
+[[packages]]
+name = 'libgudev-1.0-0'
+version = '1:238-5ubuntu1'
+arch = 'amd64'
+auto = true
+sha256 = '8bdd42c584a8d18759df2311b126dc679d438e9780038743b792cf5315f248dc'
+size = 15906
+filename = 'pool/main/libg/libgudev/libgudev-1.0-0_238-5ubuntu1_amd64.deb'
+
+[[packages]]
+name = 'libheif-plugin-aomdec'
+version = '1.17.6-1ubuntu4.9'
+arch = 'amd64'
+auto = true
+sha256 = 'd5494f16d0e51b897a653a1f91e6bbdce4917476d7be40867cb214462cbd4fb2'
+size = 11894
+filename = 'pool/main/libh/libheif/libheif-plugin-aomdec_1.17.6-1ubuntu4.9_amd64.deb'
+
+[[packages]]
+name = 'libheif-plugin-aomenc'
+version = '1.17.6-1ubuntu4.9'
+arch = 'amd64'
+auto = true
+sha256 = '987e34445c7afa8252dc926d6f4e0856d4bbd78bb6c851361a43301e1bac043d'
+size = 14658
+filename = 'pool/main/libh/libheif/libheif-plugin-aomenc_1.17.6-1ubuntu4.9_amd64.deb'
+
+[[packages]]
+name = 'libheif1'
+version = '1.17.6-1ubuntu4.9'
+arch = 'amd64'
+auto = true
+sha256 = '1680862f44d1f15cb2a507596c268c0de30f636cd682e912859e241d7c033467'
+size = 277292
+filename = 'pool/main/libh/libheif/libheif1_1.17.6-1ubuntu4.9_amd64.deb'
+
+[[packages]]
+name = 'libhogweed6t64'
+version = '3.9.1-2.2build1.1'
+arch = 'amd64'
+sha256 = 'a9b5f7e9d49ba9060e1c933567046fbc6feab6096799cbf550b7214dc9b0f49b'
+size = 198548
+filename = 'pool/main/n/nettle/libhogweed6t64_3.9.1-2.2build1.1_amd64.deb'
+
+[[packages]]
+name = 'libhtml-form-perl'
+version = '6.11-1'
+arch = 'all'
+auto = true
+sha256 = 'df018e592c5886d61af343acd8fa8bc3d7dbc3dc6e0ad08fb4362390794c8003'
+size = 32070
+filename = 'pool/main/libh/libhtml-form-perl/libhtml-form-perl_6.11-1_all.deb'
+
+[[packages]]
+name = 'libhtml-format-perl'
+version = '2.16-2'
+arch = 'all'
+auto = true
+sha256 = 'b16a43f7ef44d31adcff0775b2c11d45c95121ce55a3331f572058d3bd42f067'
+size = 36880
+filename = 'pool/main/libh/libhtml-format-perl/libhtml-format-perl_2.16-2_all.deb'
+
+[[packages]]
+name = 'libhtml-parser-perl'
+version = '3.81-1ubuntu0.1'
+arch = 'amd64'
+auto = true
+sha256 = '6dfe372178ae1ea09b8e17e9ceef93d894aad9bd1daa753fee75db19f47665ff'
+size = 86028
+filename = 'pool/main/libh/libhtml-parser-perl/libhtml-parser-perl_3.81-1ubuntu0.1_amd64.deb'
+
+[[packages]]
+name = 'libhtml-tagset-perl'
+version = '3.20-6'
+arch = 'all'
+auto = true
+sha256 = '06c79fe3285b1b403f2a404e77a972ae344c78e5409468cbdd9fd1e5f243e0ca'
+size = 11274
+filename = 'pool/main/libh/libhtml-tagset-perl/libhtml-tagset-perl_3.20-6_all.deb'
+
+[[packages]]
+name = 'libhtml-tree-perl'
+version = '5.07-3'
+arch = 'all'
+auto = true
+sha256 = 'e2759b8b8ab5a879923718c9335e256f508ea17e4c8c810c52d11a19fcd088b2'
+size = 199830
+filename = 'pool/main/libh/libhtml-tree-perl/libhtml-tree-perl_5.07-3_all.deb'
+
+[[packages]]
+name = 'libhttp-cookies-perl'
+version = '6.11-1'
+arch = 'all'
+auto = true
+sha256 = '1dcb51ac2201ecf596741c5234bb6aa8d4f65c8ac1f71e56f17a484a2424e60f'
+size = 18208
+filename = 'pool/main/libh/libhttp-cookies-perl/libhttp-cookies-perl_6.11-1_all.deb'
+
+[[packages]]
+name = 'libhttp-daemon-perl'
+version = '6.16-1ubuntu0.24.04.1'
+arch = 'all'
+auto = true
+sha256 = '1dcac33dab4d6bb053a8a87bcb84802abfe25cca788cf20ff37e5307c336c742'
+size = 22774
+filename = 'pool/main/libh/libhttp-daemon-perl/libhttp-daemon-perl_6.16-1ubuntu0.24.04.1_all.deb'
+
+[[packages]]
+name = 'libhttp-date-perl'
+version = '6.06-1ubuntu0.24.04.1'
+arch = 'all'
+auto = true
+sha256 = '3c3c11766423d42506e153306dd538e4b05568a3aba19bfd647dbe37c8bb0b24'
+size = 10564
+filename = 'pool/main/libh/libhttp-date-perl/libhttp-date-perl_6.06-1ubuntu0.24.04.1_all.deb'
+
+[[packages]]
+name = 'libhttp-message-perl'
+version = '6.45-1ubuntu1'
+arch = 'all'
+auto = true
+sha256 = '053b6ff81c25a75ec178a8b34d6bdd422564038a4334d3077e459a00d44366a4'
+size = 78240
+filename = 'pool/main/libh/libhttp-message-perl/libhttp-message-perl_6.45-1ubuntu1_all.deb'
+
+[[packages]]
+name = 'libhttp-negotiate-perl'
+version = '6.01-2'
+arch = 'all'
+auto = true
+sha256 = 'c39b2d426a434c2a7f1ddd5c19b2f72a0c07f767932d15f97d31a4dad408c25a'
+size = 12368
+filename = 'pool/main/libh/libhttp-negotiate-perl/libhttp-negotiate-perl_6.01-2_all.deb'
+
+[[packages]]
+name = 'libhwasan0'
+version = '14.2.0-4ubuntu2~24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = '2195318cfe68fe16b601913ef7b33c9a900372f57861643fdc9ae6fef84534cd'
+size = 1640706
+filename = 'pool/main/g/gcc-14/libhwasan0_14.2.0-4ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'libicu74'
+version = '74.2-1ubuntu3.1'
+arch = 'amd64'
+sha256 = 'c9a70989678660eed9a1e904c74fa043da8bec8e2036856fc16e31ced79b04f8'
+size = 10860078
+filename = 'pool/main/i/icu/libicu74_74.2-1ubuntu3.1_amd64.deb'
+
+[[packages]]
+name = 'libidn2-0'
+version = '2.3.7-2build1.1'
+arch = 'amd64'
+sha256 = '46bfd10df095a23b65f58115de47a547c9a2d14627749bd0423ae78c14be77d3'
+size = 66242
+filename = 'pool/main/libi/libidn2/libidn2-0_2.3.7-2build1.1_amd64.deb'
+
+[[packages]]
+name = 'libimobiledevice6'
+version = '1.3.0-8.1build3'
+arch = 'amd64'
+auto = true
+sha256 = '9c9f291b97eba10d9f0494c20bd309c36905d6aa01ae0a255802a7120c3243f7'
+size = 70302
+filename = 'pool/main/libi/libimobiledevice/libimobiledevice6_1.3.0-8.1build3_amd64.deb'
+
+[[packages]]
+name = 'libio-html-perl'
+version = '1.004-3'
+arch = 'all'
+auto = true
+sha256 = '999f8b54d84ac26dda0340ac4ab3263d190688dd92f312e62f3d499807687ed9'
+size = 15870
+filename = 'pool/main/libi/libio-html-perl/libio-html-perl_1.004-3_all.deb'
+
+[[packages]]
+name = 'libio-socket-ssl-perl'
+version = '2.085-1'
+arch = 'all'
+auto = true
+sha256 = '6a4e181e342ebe14bf353f4e764bcb9d9046e7d6d1f297033dce8abef9e47b43'
+size = 195108
+filename = 'pool/main/libi/libio-socket-ssl-perl/libio-socket-ssl-perl_2.085-1_all.deb'
+
+[[packages]]
+name = 'libisl23'
+version = '0.26-3build1.1'
+arch = 'amd64'
+auto = true
+sha256 = '4e040926e50fb961fae9bf95660189d468336a4a17bc321872c434fc8f777e7f'
+size = 679812
+filename = 'pool/main/i/isl/libisl23_0.26-3build1.1_amd64.deb'
+
+[[packages]]
+name = 'libitm1'
+version = '14.2.0-4ubuntu2~24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = '1fca498129dd3510294809d77ee754f72a9de281111200e9b7b9a5adf37faa9f'
+size = 29702
+filename = 'pool/main/g/gcc-14/libitm1_14.2.0-4ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'libjansson4'
+version = '2.14-2build2'
+arch = 'amd64'
+auto = true
+sha256 = '0cf79113f5d193ce9af2be2ff4b2c3b30dd4e55a0b6c47f7d28f6c849ff3aa60'
+size = 32830
+filename = 'pool/main/j/jansson/libjansson4_2.14-2build2_amd64.deb'
+
+[[packages]]
+name = 'libjbig0'
+version = '2.1-6.1ubuntu2'
+arch = 'amd64'
+auto = true
+sha256 = '074a760a86213a1286ad60f56394c90885cf45af070626a88c480d90b78c175a'
+size = 29668
+filename = 'pool/main/j/jbigkit/libjbig0_2.1-6.1ubuntu2_amd64.deb'
+
+[[packages]]
+name = 'libjpeg-turbo8'
+version = '2.1.5-2ubuntu2'
+arch = 'amd64'
+auto = true
+sha256 = 'f68b5b23bc8a1688fb787d2aed7e2cdf895a73022f6a5025e183162dac4500b2'
+size = 149982
+filename = 'pool/main/libj/libjpeg-turbo/libjpeg-turbo8_2.1.5-2ubuntu2_amd64.deb'
+
+[[packages]]
+name = 'libjpeg8'
+version = '8c-2ubuntu11'
+arch = 'amd64'
+auto = true
+sha256 = '4d6ed682972bddf62af158a06d68a0dda497e421423b7ca92fb450b3d9ceaac9'
+size = 2148
+filename = 'pool/main/libj/libjpeg8-empty/libjpeg8_8c-2ubuntu11_amd64.deb'
+
+[[packages]]
+name = 'libjson-c5'
+version = '0.17-1build1'
+arch = 'amd64'
+sha256 = '3ac608d78e9e981e14ba7ceb141a46e3dd3ae8d6dbb3a7ecafd2698fe9930584'
+size = 35340
+filename = 'pool/main/j/json-c/libjson-c5_0.17-1build1_amd64.deb'
+
+[[packages]]
+name = 'libk5crypto3'
+version = '1.20.1-6ubuntu2.10'
+arch = 'amd64'
+sha256 = '273f7cc95a68d927d7f71c3e78b7717a16a8d86e646a206bae7bf797150ae9db'
+size = 81944
+filename = 'pool/main/k/krb5/libk5crypto3_1.20.1-6ubuntu2.10_amd64.deb'
+
+[[packages]]
+name = 'libkeyutils1'
+version = '1.6.3-3build1'
+arch = 'amd64'
+sha256 = '0679f198b0128179e46cdf956fb2022c23c758664c00bc8efa0382d509683a8a'
+size = 9490
+filename = 'pool/main/k/keyutils/libkeyutils1_1.6.3-3build1_amd64.deb'
+
+[[packages]]
+name = 'libklibc'
+version = '2.0.13-4ubuntu0.2'
+arch = 'amd64'
+auto = true
+sha256 = 'bf0f954755593208ea06f921aa27c45585196b7c44fc4d86c4c3f5c10f5d153e'
+size = 47304
+filename = 'pool/main/k/klibc/libklibc_2.0.13-4ubuntu0.2_amd64.deb'
+
+[[packages]]
+name = 'libkmod2'
+version = '31+20240202-2ubuntu7.2'
+arch = 'amd64'
+sha256 = 'a9cbdc424bc0a5c8af3d6445488a48de76df5ff4d76b7dab8aaf88f712358bbc'
+size = 51830
+filename = 'pool/main/k/kmod/libkmod2_31+20240202-2ubuntu7.2_amd64.deb'
+
+[[packages]]
+name = 'libkrb5-3'
+version = '1.20.1-6ubuntu2.10'
+arch = 'amd64'
+sha256 = '60b48c5a3233f1d8caba30d6573edc8e131911ab6d63adcd664f7cbe62708362'
+size = 347568
+filename = 'pool/main/k/krb5/libkrb5-3_1.20.1-6ubuntu2.10_amd64.deb'
+
+[[packages]]
+name = 'libkrb5support0'
+version = '1.20.1-6ubuntu2.10'
+arch = 'amd64'
+sha256 = '9224ede3246a82a845ea97652ecfae57f88e8d8f520d8a186f9157167574fb34'
+size = 34942
+filename = 'pool/main/k/krb5/libkrb5support0_1.20.1-6ubuntu2.10_amd64.deb'
+
+[[packages]]
+name = 'libksba8'
+version = '1.6.6-1build1'
+arch = 'amd64'
+auto = true
+sha256 = '7b0e1f2c2c5ee7b3ed1c1558c6338c6cdd77d27280020abc3e1f3159cf564106'
+size = 121958
+filename = 'pool/main/libk/libksba/libksba8_1.6.6-1build1_amd64.deb'
+
+[[packages]]
+name = 'libldap-common'
+version = '2.6.10+dfsg-0ubuntu0.24.04.1'
+arch = 'all'
+auto = true
+sha256 = 'd509c254b8fea34f1e8186f6fccef1a499798931c471108c63529bcca9e40516'
+size = 32942
+filename = 'pool/main/o/openldap/libldap-common_2.6.10+dfsg-0ubuntu0.24.04.1_all.deb'
+
+[[packages]]
+name = 'libldap2'
+version = '2.6.10+dfsg-0ubuntu0.24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = '7f3f8e565401256f21d5aa562c9f92dbb63537b73aaea6283e4db5264f1598f4'
+size = 197620
+filename = 'pool/main/o/openldap/libldap2_2.6.10+dfsg-0ubuntu0.24.04.1_amd64.deb'
+
+[[packages]]
+name = 'liblerc4'
+version = '4.0.0+ds-4ubuntu2'
+arch = 'amd64'
+auto = true
+sha256 = 'f1b9dbfa28c56564f6b544f3757f5f3f4d549ce9962f39e897812c23b0a5d0e7'
+size = 179378
+filename = 'pool/main/l/lerc/liblerc4_4.0.0+ds-4ubuntu2_amd64.deb'
+
+[[packages]]
+name = 'liblocale-gettext-perl'
+version = '1.07-6ubuntu5'
+arch = 'amd64'
+sha256 = '19daa45d4ef74b06a6a7b88bf37e709e96c499a6375d0ea22a8171c42694b3f1'
+size = 15812
+filename = 'pool/main/libl/liblocale-gettext-perl/liblocale-gettext-perl_1.07-6ubuntu5_amd64.deb'
+
+[[packages]]
+name = 'liblsan0'
+version = '14.2.0-4ubuntu2~24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = 'dc0c2a1a053e833ba4d71e1ec2ba4244fe301761ad4a91d6725f927a52d86a14'
+size = 1321652
+filename = 'pool/main/g/gcc-14/liblsan0_14.2.0-4ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'liblua5.3-0'
+version = '5.3.6-2build2'
+arch = 'amd64'
+auto = true
+sha256 = 'd0c29c8b7275fa9443f2b7274275a5459b4d950301145ee95da08ad8a3512c78'
+size = 142936
+filename = 'pool/universe/l/lua5.3/liblua5.3-0_5.3.6-2build2_amd64.deb'
+
+[[packages]]
+name = 'liblwp-mediatypes-perl'
+version = '6.04-2'
+arch = 'all'
+auto = true
+sha256 = 'a8e1de745f650233753c5e7e9d914d357eaedf2a32d333aa98728c5f6601dfcc'
+size = 20102
+filename = 'pool/main/libl/liblwp-mediatypes-perl/liblwp-mediatypes-perl_6.04-2_all.deb'
+
+[[packages]]
+name = 'liblwp-protocol-https-perl'
+version = '6.13-1'
+arch = 'all'
+auto = true
+sha256 = 'b39e8bd73bfee927e2b5fe0a88a7118bf2cce32770b6b7a5e87617dc64932890'
+size = 9006
+filename = 'pool/main/libl/liblwp-protocol-https-perl/liblwp-protocol-https-perl_6.13-1_all.deb'
+
+[[packages]]
+name = 'liblz4-1'
+version = '1.9.4-1build1.1'
+arch = 'amd64'
+sha256 = '319331270d5cc52d5ebffe51c941d7b01b432bc402c2924b557209a64d4ecbad'
+size = 63062
+filename = 'pool/main/l/lz4/liblz4-1_1.9.4-1build1.1_amd64.deb'
+
+[[packages]]
+name = 'liblzma5'
+version = '5.6.1+really5.4.5-1ubuntu0.4'
+arch = 'amd64'
+sha256 = '5bcf5da2339331e21d3f42a831e82c61c54c6b2f29804010e8d59abd0ae52167'
+size = 127704
+filename = 'pool/main/x/xz-utils/liblzma5_5.6.1+really5.4.5-1ubuntu0.4_amd64.deb'
+
+[[packages]]
+name = 'liblzo2-2'
+version = '2.10-2build4'
+arch = 'amd64'
+auto = true
+sha256 = 'e0d13be155013138b8db4cfe68212b866080af661c78302c2eab0d2f9d0d454e'
+size = 54148
+filename = 'pool/main/l/lzo2/liblzo2-2_2.10-2build4_amd64.deb'
+
+[[packages]]
+name = 'libmagic-mgc'
+version = '1:5.45-3build1'
+arch = 'amd64'
+auto = true
+sha256 = 'f0ed0e314a63ae1b7e5403d7e43a26c6e0c0ee69e9a305babcf9c6775607377a'
+size = 307366
+filename = 'pool/main/f/file/libmagic-mgc_5.45-3build1_amd64.deb'
+
+[[packages]]
+name = 'libmagic1t64'
+version = '1:5.45-3build1'
+arch = 'amd64'
+auto = true
+sha256 = 'fc2319f342c437e044ccf854e0c95bd472a7eb0b9363e1f76ad1524ab04df68e'
+size = 87240
+filename = 'pool/main/f/file/libmagic1t64_5.45-3build1_amd64.deb'
+
+[[packages]]
+name = 'libmailtools-perl'
+version = '2.21-2'
+arch = 'all'
+auto = true
+sha256 = '0ae698e87e18298ae0dfa7fd311d3d17a4807ac86788cf98c50da47899bf738e'
+size = 80396
+filename = 'pool/main/libm/libmailtools-perl/libmailtools-perl_2.21-2_all.deb'
+
+[[packages]]
+name = 'libmd0'
+version = '1.1.0-2build1.1'
+arch = 'amd64'
+sha256 = 'e5ba01d3c41f256aaf57ec59aa0554857162e3e7f97cdfbff1ed2c0e8d720ee7'
+size = 26976
+filename = 'pool/main/libm/libmd/libmd0_1.1.0-2build1.1_amd64.deb'
+
+[[packages]]
+name = 'libmnl0'
+version = '1.0.5-2build1'
+arch = 'amd64'
+sha256 = '5170658bf0eaf54a8c7d53061ca6b47a6cf33a83543a75fa521de7046cb7197a'
+size = 12272
+filename = 'pool/main/libm/libmnl/libmnl0_1.0.5-2build1_amd64.deb'
+
+[[packages]]
+name = 'libmodulemd2'
+version = '2.14.0-3build2'
+arch = 'amd64'
+auto = true
+sha256 = '46445d230a5e74d5ef4442854af59acaeb088d5c51b2af341f796dccd8ded5d0'
+size = 143976
+filename = 'pool/universe/libm/libmodulemd/libmodulemd2_2.14.0-3build2_amd64.deb'
+
+[[packages]]
+name = 'libmount1'
+version = '2.39.3-9ubuntu6.6'
+arch = 'amd64'
+sha256 = '8f2c25589f187dacfdc5bb6be2af0aee6c2ba7b4d2edd1ca4b26753469f07aae'
+size = 134082
+filename = 'pool/main/u/util-linux/libmount1_2.39.3-9ubuntu6.6_amd64.deb'
+
+[[packages]]
+name = 'libmpc3'
+version = '1.3.1-1build1.1'
+arch = 'amd64'
+auto = true
+sha256 = 'cebe6098bb3d66fdacac9dc6fe406a651216d9c00f27c3f9c159d15d96cdf864'
+size = 54636
+filename = 'pool/main/m/mpclib3/libmpc3_1.3.1-1build1.1_amd64.deb'
+
+[[packages]]
+name = 'libmpfr6'
+version = '4.2.1-1build1.1'
+arch = 'amd64'
+auto = true
+sha256 = 'aebc1c8b69a1f98bb43dfc268daecd181116dbf40b13ee4e822eb4bdd52b493a'
+size = 353020
+filename = 'pool/main/m/mpfr4/libmpfr6_4.2.1-1build1.1_amd64.deb'
+
+[[packages]]
+name = 'libncursesw6'
+version = '6.4+20240113-1ubuntu2.2'
+arch = 'amd64'
+sha256 = '579c9488755d1ddd70f66480cafd2f68776f68314d15d9cf4b5449d0de0fc968'
+size = 147816
+filename = 'pool/main/n/ncurses/libncursesw6_6.4+20240113-1ubuntu2.2_amd64.deb'
+
+[[packages]]
+name = 'libnet-http-perl'
+version = '6.23-1'
+arch = 'all'
+auto = true
+sha256 = '5d035add995792f4882274bdbfac1a59ee7de3c4964879c5adec4f2ef93695d9'
+size = 22324
+filename = 'pool/main/libn/libnet-http-perl/libnet-http-perl_6.23-1_all.deb'
+
+[[packages]]
+name = 'libnet-smtp-ssl-perl'
+version = '1.04-2'
+arch = 'all'
+auto = true
+sha256 = '5e2209f46511c3aedd528b363c6c5243dc8bec0a7681b46cf49e6afb04eaf28f'
+size = 6218
+filename = 'pool/main/libn/libnet-smtp-ssl-perl/libnet-smtp-ssl-perl_1.04-2_all.deb'
+
+[[packages]]
+name = 'libnet-ssleay-perl'
+version = '1.94-1build4'
+arch = 'amd64'
+auto = true
+sha256 = 'aeef3077207f3828571c5b9f72584516205267586da5080017ba6ece1b483cb8'
+size = 316036
+filename = 'pool/main/libn/libnet-ssleay-perl/libnet-ssleay-perl_1.94-1build4_amd64.deb'
+
+[[packages]]
+name = 'libnetplan1'
+version = '1.1.2-8ubuntu1~24.04.3'
+arch = 'amd64'
+sha256 = 'bd089ac3bb276e6a2897d48cf929a4a635c3d9f7e0c9164869ba0e8d6bf3e091'
+size = 133320
+filename = 'pool/main/n/netplan.io/libnetplan1_1.1.2-8ubuntu1~24.04.3_amd64.deb'
+
+[[packages]]
+name = 'libnettle8t64'
+version = '3.9.1-2.2build1.1'
+arch = 'amd64'
+sha256 = '6d97fbc1972633083f08f51ccab433606c97bbceb897c631c66495117ca3406f'
+size = 181636
+filename = 'pool/main/n/nettle/libnettle8t64_3.9.1-2.2build1.1_amd64.deb'
+
+[[packages]]
+name = 'libnewt0.52'
+version = '0.52.24-2ubuntu2'
+arch = 'amd64'
+sha256 = '1b55b7bb5a89bab48a643e0eae1e7468d21826d654eb32b393d20c97868087f7'
+size = 46774
+filename = 'pool/main/n/newt/libnewt0.52_0.52.24-2ubuntu2_amd64.deb'
+
+[[packages]]
+name = 'libnghttp2-14'
+version = '1.59.0-1ubuntu0.4'
+arch = 'amd64'
+auto = true
+sha256 = '73adcbb9df32cd7c9d46b1c7598bbbbcf249be705d62d966694cfc9976a15dfe'
+size = 74590
+filename = 'pool/main/n/nghttp2/libnghttp2-14_1.59.0-1ubuntu0.4_amd64.deb'
+
+[[packages]]
+name = 'libnpth0t64'
+version = '1.6-3.1build1'
+arch = 'amd64'
+sha256 = 'b380eca1221a9ac855427652452801c5ca9161dd69e12446d300524eba00944e'
+size = 8378
+filename = 'pool/main/n/npth/libnpth0t64_1.6-3.1build1_amd64.deb'
+
+[[packages]]
+name = 'libnss-mymachines'
+version = '255.4-1ubuntu8.18'
+arch = 'amd64'
+auto = true
+sha256 = '66fd312371f4a4d5fa44c08d8f537cf45890e7c78a8a38252c12b3d63b769a46'
+size = 152862
+filename = 'pool/main/s/systemd/libnss-mymachines_255.4-1ubuntu8.18_amd64.deb'
+
+[[packages]]
+name = 'libnss-systemd'
+version = '255.4-1ubuntu8.18'
+arch = 'amd64'
+sha256 = '81295714c4611b0f912448ff2816c1f1663515e1e0f3ba83467367ea9433bd6e'
+size = 159366
+filename = 'pool/main/s/systemd/libnss-systemd_255.4-1ubuntu8.18_amd64.deb'
+
+[[packages]]
+name = 'libp11-kit0'
+version = '0.25.3-4ubuntu2.2'
+arch = 'amd64'
+sha256 = 'e7c58aeac19d89f5f1492dfaa52b8623bcd56edc40983f5243ad56d94f477bf2'
+size = 297270
+filename = 'pool/main/p/p11-kit/libp11-kit0_0.25.3-4ubuntu2.2_amd64.deb'
+
+[[packages]]
+name = 'libpam-cap'
+version = '1:2.66-5ubuntu2.4'
+arch = 'amd64'
+sha256 = 'd25dfd8aca462788683f3d98b1b1867d58969f331e88608a73953254ed75d5ed'
+size = 12458
+filename = 'pool/main/libc/libcap2/libpam-cap_2.66-5ubuntu2.4_amd64.deb'
+
+[[packages]]
+name = 'libpam-modules'
+version = '1.5.3-5ubuntu5.7'
+arch = 'amd64'
+sha256 = 'c8e86ef52e3a743dc67d90f4c6654f7f529deafa6a523fe9076e809785aeea18'
+size = 286418
+filename = 'pool/main/p/pam/libpam-modules_1.5.3-5ubuntu5.7_amd64.deb'
+
+[[packages]]
+name = 'libpam-modules-bin'
+version = '1.5.3-5ubuntu5.7'
+arch = 'amd64'
+sha256 = 'e6753b038042cd007843cbc79a81e732d82d0d2415bcf78ff2120c50b5e54f82'
+size = 51866
+filename = 'pool/main/p/pam/libpam-modules-bin_1.5.3-5ubuntu5.7_amd64.deb'
+
+[[packages]]
+name = 'libpam-runtime'
+version = '1.5.3-5ubuntu5.7'
+arch = 'all'
+sha256 = '879a23df25b1ba28801c9caf73f1ac36724bdff9834b5a0db7d0ac5ba6f8e191'
+size = 40754
+filename = 'pool/main/p/pam/libpam-runtime_1.5.3-5ubuntu5.7_all.deb'
+
+[[packages]]
+name = 'libpam-systemd'
+version = '255.4-1ubuntu8.18'
+arch = 'amd64'
+sha256 = 'fb189407aefa51b5ac3ffde8d8e391826312067633bf8f5bb7a93e0c6f63ef6a'
+size = 235370
+filename = 'pool/main/s/systemd/libpam-systemd_255.4-1ubuntu8.18_amd64.deb'
+
+[[packages]]
+name = 'libpam0g'
+version = '1.5.3-5ubuntu5.7'
+arch = 'amd64'
+sha256 = '1d7f54e77f0455ab5e607cd5e78b576801d8efdc66115e02cf3c6e708d093667'
+size = 68124
+filename = 'pool/main/p/pam/libpam0g_1.5.3-5ubuntu5.7_amd64.deb'
+
+[[packages]]
+name = 'libpcre2-8-0'
+version = '10.42-4ubuntu2.2'
+arch = 'amd64'
+sha256 = 'f41da7cb7e979d6b037ea92650c72ec8ec532ec3c93aa8d5b997207de56695ea'
+size = 228546
+filename = 'pool/main/p/pcre2/libpcre2-8-0_10.42-4ubuntu2.2_amd64.deb'
+
+[[packages]]
+name = 'libperl5.38t64'
+version = '5.38.2-3.2ubuntu0.7'
+arch = 'amd64'
+auto = true
+sha256 = '134f2d9341d97b8a3582df4d646f8da19d505aa75eb42e67cefb7570c42be7cc'
+size = 4863750
+filename = 'pool/main/p/perl/libperl5.38t64_5.38.2-3.2ubuntu0.7_amd64.deb'
+
+[[packages]]
+name = 'libpkgconf3'
+version = '1.8.1-2build1'
+arch = 'amd64'
+auto = true
+sha256 = 'fc3a57e8f931ec06cb7c51acc56878f1fec247ff02a7adcab26905c2faeb2792'
+size = 30652
+filename = 'pool/main/p/pkgconf/libpkgconf3_1.8.1-2build1_amd64.deb'
+
+[[packages]]
+name = 'libplist-2.0-4'
+version = '2.3.0-1~exp2build2'
+arch = 'amd64'
+auto = true
+sha256 = 'e425c79a3e6e336ce05be7ad7d4171d0a956437cd69d13f27e0df98e272a6f26'
+size = 47994
+filename = 'pool/main/libp/libplist/libplist-2.0-4_2.3.0-1~exp2build2_amd64.deb'
+
+[[packages]]
+name = 'libpng16-16t64'
+version = '1.6.43-5ubuntu0.7'
+arch = 'amd64'
+auto = true
+sha256 = '863d6abb089b2820ceba98e6b18f06eaacc55f9b05827001e7b4021a9a7b246c'
+size = 188998
+filename = 'pool/main/libp/libpng1.6/libpng16-16t64_1.6.43-5ubuntu0.7_amd64.deb'
+
+[[packages]]
+name = 'libpolkit-agent-1-0'
+version = '124-2ubuntu1.24.04.4'
+arch = 'amd64'
+auto = true
+sha256 = 'a866dda52a6db409bf3da9006a06ada11b1b921af760f016d091a480ececa8ce'
+size = 17436
+filename = 'pool/main/p/policykit-1/libpolkit-agent-1-0_124-2ubuntu1.24.04.4_amd64.deb'
+
+[[packages]]
+name = 'libpolkit-gobject-1-0'
+version = '124-2ubuntu1.24.04.4'
+arch = 'amd64'
+auto = true
+sha256 = 'e19b4dda5c402bf2982bd454c84177acd54f4c7b67b83c949b2c72443c10531e'
+size = 49524
+filename = 'pool/main/p/policykit-1/libpolkit-gobject-1-0_124-2ubuntu1.24.04.4_amd64.deb'
+
+[[packages]]
+name = 'libpopt0'
+version = '1.19+dfsg-1build1'
+arch = 'amd64'
+sha256 = 'b3e7ea5192e57c847b77c527d51f5b8d4bce47988d2ba326a5c3193f6d173ded'
+size = 28562
+filename = 'pool/main/p/popt/libpopt0_1.19+dfsg-1build1_amd64.deb'
+
+[[packages]]
+name = 'libproc2-0'
+version = '2:4.0.4-4ubuntu3.3'
+arch = 'amd64'
+sha256 = '8a73e2656ddcdb078e06e20abb5a92b182145e12376a9a9282db8374da34d228'
+size = 58876
+filename = 'pool/main/p/procps/libproc2-0_4.0.4-4ubuntu3.3_amd64.deb'
+
+[[packages]]
+name = 'libprotobuf-lite32t64'
+version = '3.21.12-8.2ubuntu0.4'
+arch = 'amd64'
+auto = true
+sha256 = '231a7b9b99e58c1601cd82286f0ed7eb18eaeca24f71350cf4fb13c9d8031ecf'
+size = 238890
+filename = 'pool/main/p/protobuf/libprotobuf-lite32t64_3.21.12-8.2ubuntu0.4_amd64.deb'
+
+[[packages]]
+name = 'libproxy1v5'
+version = '0.5.4-4build1'
+arch = 'amd64'
+auto = true
+sha256 = '4fa847fdf40dfaf198d94b1534bbc616410647dd917bca95bd28aba79d3796ba'
+size = 26508
+filename = 'pool/main/libp/libproxy/libproxy1v5_0.5.4-4build1_amd64.deb'
+
+[[packages]]
+name = 'libpsl5t64'
+version = '0.21.2-1.1build1'
+arch = 'amd64'
+auto = true
+sha256 = 'a6c85d1303ae90b6a3209d73c4f047f82c27cdc963c48adfd95dd7abca64f039'
+size = 57072
+filename = 'pool/main/libp/libpsl/libpsl5t64_0.21.2-1.1build1_amd64.deb'
+
+[[packages]]
+name = 'libpython3-stdlib'
+version = '3.12.3-0ubuntu2.1'
+arch = 'amd64'
+sha256 = '57ebb378c59d2f9ef479bee0abc933c560878cc10e2c3af8e05d6fdb2ed63da4'
+size = 10080
+filename = 'pool/main/p/python3-defaults/libpython3-stdlib_3.12.3-0ubuntu2.1_amd64.deb'
+
+[[packages]]
+name = 'libpython3.12-minimal'
+version = '3.12.3-1ubuntu0.17'
+arch = 'amd64'
+sha256 = 'd646ad7112b5adec21ba0e1af015f04ae8ca7f5efdc619622547dd6673c4c14b'
+size = 838536
+filename = 'pool/main/p/python3.12/libpython3.12-minimal_3.12.3-1ubuntu0.17_amd64.deb'
+
+[[packages]]
+name = 'libpython3.12-stdlib'
+version = '3.12.3-1ubuntu0.17'
+arch = 'amd64'
+sha256 = '45d3f530ba1f9d6e879ad46b92046fabab13fe50a82450e4f65557a3bbad1489'
+size = 2070530
+filename = 'pool/main/p/python3.12/libpython3.12-stdlib_3.12.3-1ubuntu0.17_amd64.deb'
+
+[[packages]]
+name = 'libpython3.12t64'
+version = '3.12.3-1ubuntu0.17'
+arch = 'amd64'
+auto = true
+sha256 = '0d29f4763eb95b8a4283a4aca3ef1d9658629c618be1778def41bdc31be12b46'
+size = 2348034
+filename = 'pool/main/p/python3.12/libpython3.12t64_3.12.3-1ubuntu0.17_amd64.deb'
+
+[[packages]]
+name = 'libquadmath0'
+version = '14.2.0-4ubuntu2~24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = 'dc8f0ca542e09d662f29370c8393c016440dd4bc5c996c5fcc19f632b63ce3b0'
+size = 153316
+filename = 'pool/main/g/gcc-14/libquadmath0_14.2.0-4ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'libreadline8t64'
+version = '8.2-4build1'
+arch = 'amd64'
+sha256 = '563977a16df03b611f5239cc1e9a0426e86479fcc616b5c9e200ea32063119e5'
+size = 152856
+filename = 'pool/main/r/readline/libreadline8t64_8.2-4build1_amd64.deb'
+
+[[packages]]
+name = 'libreiserfscore0t64'
+version = '1:3.6.27-7.1build1'
+arch = 'amd64'
+auto = true
+sha256 = '6c2dfd68a96f4ea7ab26b548cd1dab1965c7fff491b45064665f7ffccda13108'
+size = 76220
+filename = 'pool/main/r/reiserfsprogs/libreiserfscore0t64_3.6.27-7.1build1_amd64.deb'
+
+[[packages]]
+name = 'librepo0'
+version = '1.14.5-3.1ubuntu4'
+arch = 'amd64'
+auto = true
+sha256 = '5da432d0021c1d4726c23f04300c95f6de3b8afb8cef0fa9dc7275e78fc4008b'
+size = 66116
+filename = 'pool/universe/libr/librepo/librepo0_1.14.5-3.1ubuntu4_amd64.deb'
+
+[[packages]]
+name = 'librpm9t64'
+version = '4.18.2+dfsg-2.1build2'
+arch = 'amd64'
+auto = true
+sha256 = '04e7ec5f2960f43b317d1f6016af9ccd843924783c38a9826d9675915579d3fb'
+size = 216762
+filename = 'pool/universe/r/rpm/librpm9t64_4.18.2+dfsg-2.1build2_amd64.deb'
+
+[[packages]]
+name = 'librpmbuild9t64'
+version = '4.18.2+dfsg-2.1build2'
+arch = 'amd64'
+auto = true
+sha256 = '83b717d49615a45346d8b93512cda283a74381192f34612a71f4217815eb7b48'
+size = 80146
+filename = 'pool/universe/r/rpm/librpmbuild9t64_4.18.2+dfsg-2.1build2_amd64.deb'
+
+[[packages]]
+name = 'librpmio9t64'
+version = '4.18.2+dfsg-2.1build2'
+arch = 'amd64'
+auto = true
+sha256 = '1cd838311f359300983b7df4de609062d8fcffc0987c28b1bc4ab3e828d9fa02'
+size = 95170
+filename = 'pool/universe/r/rpm/librpmio9t64_4.18.2+dfsg-2.1build2_amd64.deb'
+
+[[packages]]
+name = 'librpmsign9t64'
+version = '4.18.2+dfsg-2.1build2'
+arch = 'amd64'
+auto = true
+sha256 = 'bf658edb8544e144a757d09a700d2e53825cad60e58ab06bcf1b8ca4ca59c68b'
+size = 11960
+filename = 'pool/universe/r/rpm/librpmsign9t64_4.18.2+dfsg-2.1build2_amd64.deb'
+
+[[packages]]
+name = 'librtmp1'
+version = '2.4+20151223.gitfa8646d.1-2build7'
+arch = 'amd64'
+auto = true
+sha256 = '967a39dbc14236d1580ede01d80fd78444668572e716734e1ac66c175052594e'
+size = 56342
+filename = 'pool/main/r/rtmpdump/librtmp1_2.4+20151223.gitfa8646d.1-2build7_amd64.deb'
+
+[[packages]]
+name = 'libsasl2-2'
+version = '2.1.28+dfsg1-5ubuntu3.1'
+arch = 'amd64'
+auto = true
+sha256 = 'eda097f98dcb3a08b9ce157d6191d140e4885c1cba47b683c94b8ca45e88f458'
+size = 53194
+filename = 'pool/main/c/cyrus-sasl2/libsasl2-2_2.1.28+dfsg1-5ubuntu3.1_amd64.deb'
+
+[[packages]]
+name = 'libsasl2-modules'
+version = '2.1.28+dfsg1-5ubuntu3.1'
+arch = 'amd64'
+auto = true
+sha256 = 'a05457e0cc509235bcca25ab857ceb29465bfa23c559036f15b3ce557c8a5153'
+size = 69916
+filename = 'pool/main/c/cyrus-sasl2/libsasl2-modules_2.1.28+dfsg1-5ubuntu3.1_amd64.deb'
+
+[[packages]]
+name = 'libsasl2-modules-db'
+version = '2.1.28+dfsg1-5ubuntu3.1'
+arch = 'amd64'
+auto = true
+sha256 = '1f13548b1774cd9c70c50b8c3267204a101334a4d2f979338896ba5a4c6f81b8'
+size = 20354
+filename = 'pool/main/c/cyrus-sasl2/libsasl2-modules-db_2.1.28+dfsg1-5ubuntu3.1_amd64.deb'
+
+[[packages]]
+name = 'libseccomp2'
+version = '2.5.5-1ubuntu3.1'
+arch = 'amd64'
+sha256 = '33fc96f1e008d27c042a3db9bcd16f7f4d49e866f7a3141b758a799328dbdc3f'
+size = 50424
+filename = 'pool/main/libs/libseccomp/libseccomp2_2.5.5-1ubuntu3.1_amd64.deb'
+
+[[packages]]
+name = 'libselinux1'
+version = '3.5-2ubuntu2.1'
+arch = 'amd64'
+sha256 = '6abaa6c26f46ef17764c4a753e0e84de1cdadde5634fd2987621fdc617988d19'
+size = 79660
+filename = 'pool/main/libs/libselinux/libselinux1_3.5-2ubuntu2.1_amd64.deb'
+
+[[packages]]
+name = 'libsemanage-common'
+version = '3.5-1build5'
+arch = 'all'
+sha256 = 'e10cd93f0b6941566de04b860b723df57ca3fe4a9255a73b2be0d1dc7df2850e'
+size = 10144
+filename = 'pool/main/libs/libsemanage/libsemanage-common_3.5-1build5_all.deb'
+
+[[packages]]
+name = 'libsemanage2'
+version = '3.5-1build5'
+arch = 'amd64'
+sha256 = '56102dcbd410416d03c5ffb80958f54ac63936f4d9eb3f6a98964e680a82ce37'
+size = 93178
+filename = 'pool/main/libs/libsemanage/libsemanage2_3.5-1build5_amd64.deb'
+
+[[packages]]
+name = 'libsepol2'
+version = '3.5-2build1'
+arch = 'amd64'
+sha256 = '47272bab0c2fcc350431f9a8ae63afc49ce6d7e71e63c914639fbda6b1ca9f6a'
+size = 302950
+filename = 'pool/main/libs/libsepol/libsepol2_3.5-2build1_amd64.deb'
+
+[[packages]]
+name = 'libsframe1'
+version = '2.42-4ubuntu2.10'
+arch = 'amd64'
+auto = true
+sha256 = '72093fb456864db55f1352bfa5e952a94f7abaff64e71dff1fbf001db1984564'
+size = 15724
+filename = 'pool/main/b/binutils/libsframe1_2.42-4ubuntu2.10_amd64.deb'
+
+[[packages]]
+name = 'libsharpyuv0'
+version = '1.3.2-0.4build3'
+arch = 'amd64'
+auto = true
+sha256 = '4e1763494e5b9d34192313aa88e38201fc67b3f13ea96ca268d26401a3002791'
+size = 15786
+filename = 'pool/main/libw/libwebp/libsharpyuv0_1.3.2-0.4build3_amd64.deb'
+
+[[packages]]
+name = 'libsigc++-2.0-0v5'
+version = '2.12.1-2'
+arch = 'amd64'
+auto = true
+sha256 = 'a3158061bf6e783e3aef8c8f94eab278d0a1ad8e2d56135b18c9fab5a3d3502c'
+size = 12782
+filename = 'pool/main/libs/libsigc++-2.0/libsigc++-2.0-0v5_2.12.1-2_amd64.deb'
+
+[[packages]]
+name = 'libslang2'
+version = '2.3.3-3build2'
+arch = 'amd64'
+sha256 = '352deab8d4dcb023ecffc766088d9c5420c36a3bef9ef5b1c9b173d1c3c88bd7'
+size = 505982
+filename = 'pool/main/s/slang2/libslang2_2.3.3-3build2_amd64.deb'
+
+[[packages]]
+name = 'libsmartcols1'
+version = '2.39.3-9ubuntu6.6'
+arch = 'amd64'
+sha256 = '84f33a780d27cce20a2cd925e7ce8498daba2dbc614d433548a19fbb2c5dac18'
+size = 66282
+filename = 'pool/main/u/util-linux/libsmartcols1_2.39.3-9ubuntu6.6_amd64.deb'
+
+[[packages]]
+name = 'libsolv-tools'
+version = '0.7.28-1build2'
+arch = 'amd64'
+auto = true
+sha256 = 'fb0607668b2b3e34ceef241cc2e489a7783a4ab3e5efca6c71c8fbd57f749bef'
+size = 110126
+filename = 'pool/universe/libs/libsolv/libsolv-tools_0.7.28-1build2_amd64.deb'
+
+[[packages]]
+name = 'libsolv1'
+version = '0.7.28-1build2'
+arch = 'amd64'
+auto = true
+sha256 = '2dcf44cdc7b7031c1f6160184eb108902cb1c684335f4bbda088c3190601bcfa'
+size = 306012
+filename = 'pool/universe/libs/libsolv/libsolv1_0.7.28-1build2_amd64.deb'
+
+[[packages]]
+name = 'libsolvext1'
+version = '0.7.28-1build2'
+arch = 'amd64'
+auto = true
+sha256 = 'e0c182e71e44cea7987470197d1298b175757a5a7d6e748d0a6bdb9e80a5d8a5'
+size = 126704
+filename = 'pool/universe/libs/libsolv/libsolvext1_0.7.28-1build2_amd64.deb'
+
+[[packages]]
+name = 'libsqlite3-0'
+version = '3.45.1-1ubuntu2.9'
+arch = 'amd64'
+sha256 = 'e04c9d3cf7d0fc4d63332bea2395280550a0b5daef35d19c3c079fc2e96a92e5'
+size = 701804
+filename = 'pool/main/s/sqlite3/libsqlite3-0_3.45.1-1ubuntu2.9_amd64.deb'
+
+[[packages]]
+name = 'libss2'
+version = '1.47.0-2.4~exp1ubuntu4.1'
+arch = 'amd64'
+sha256 = 'e3b6140b815970461c4312f1dc3d6b1f0d62d99f4ebe2ad087bffa630010035a'
+size = 16976
+filename = 'pool/main/e/e2fsprogs/libss2_1.47.0-2.4~exp1ubuntu4.1_amd64.deb'
+
+[[packages]]
+name = 'libssh-4'
+version = '0.10.6-2ubuntu0.5'
+arch = 'amd64'
+auto = true
+sha256 = '2448ce5f99e49721d12f8b227f2472dd08ed7a78184dd819fd03a42693024a16'
+size = 191284
+filename = 'pool/main/libs/libssh/libssh-4_0.10.6-2ubuntu0.5_amd64.deb'
+
+[[packages]]
+name = 'libssl3t64'
+version = '3.0.13-0ubuntu3.16'
+arch = 'amd64'
+sha256 = '219f43b1cd836a4da550938db5fda93160d269d39a4edcf1f1ce698a470db797'
+size = 1945300
+filename = 'pool/main/o/openssl/libssl3t64_3.0.13-0ubuntu3.16_amd64.deb'
+
+[[packages]]
+name = 'libstdc++-13-dev'
+version = '13.3.0-6ubuntu2~24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = 'ee5633e863e19c3381ed97842ce35ed32ede96a3d1ae4e94c051d3036fe21347'
+size = 2419834
+filename = 'pool/main/g/gcc-13/libstdc++-13-dev_13.3.0-6ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'libstdc++6'
+version = '14.2.0-4ubuntu2~24.04.1'
+arch = 'amd64'
+sha256 = 'a51f8de7829211db961a31f02158058ad1a95f92ac6d0a5dff6350e2821c54c0'
+size = 792064
+filename = 'pool/main/g/gcc-14/libstdc++6_14.2.0-4ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'libsubid4'
+version = '1:4.13+dfsg1-4ubuntu3.2'
+arch = 'amd64'
+auto = true
+sha256 = 'ba97fd28c53560a8d2a2261e8f75a7ab4112535b12f9fe1d50970c30051da0da'
+size = 23442
+filename = 'pool/main/s/shadow/libsubid4_4.13+dfsg1-4ubuntu3.2_amd64.deb'
+
+[[packages]]
+name = 'libsystemd-shared'
+version = '255.4-1ubuntu8.18'
+arch = 'amd64'
+sha256 = '20210e06618cfc824b19ebc0e2163d72cd57509d947fa71aad8d53d78b808caa'
+size = 2077180
+filename = 'pool/main/s/systemd/libsystemd-shared_255.4-1ubuntu8.18_amd64.deb'
+
+[[packages]]
+name = 'libsystemd0'
+version = '255.4-1ubuntu8.18'
+arch = 'amd64'
+sha256 = '2da3fa28302cf007075e89cdc3aabe6973916afcd62c3884b86f67b77c73a5b4'
+size = 436342
+filename = 'pool/main/s/systemd/libsystemd0_255.4-1ubuntu8.18_amd64.deb'
+
+[[packages]]
+name = 'libtasn1-6'
+version = '4.19.0-3ubuntu0.24.04.2'
+arch = 'amd64'
+sha256 = 'f82c9ad142f952ea523bda5bfca7bb0802af3a50b8c0f0dd9ec18cdfa104bde7'
+size = 44468
+filename = 'pool/main/libt/libtasn1-6/libtasn1-6_4.19.0-3ubuntu0.24.04.2_amd64.deb'
+
+[[packages]]
+name = 'libtext-charwidth-perl'
+version = '0.04-11build3'
+arch = 'amd64'
+sha256 = 'de34eec83eece9900f60ae4d4fa617cde3d6442d231ce1c269a055cc91a6d396'
+size = 9358
+filename = 'pool/main/libt/libtext-charwidth-perl/libtext-charwidth-perl_0.04-11build3_amd64.deb'
+
+[[packages]]
+name = 'libtext-iconv-perl'
+version = '1.7-8build3'
+arch = 'amd64'
+sha256 = 'b5f873b2d90987a112107a17d0f91aa3234a16b78a0d48fd7b557a85c5606e08'
+size = 13478
+filename = 'pool/main/libt/libtext-iconv-perl/libtext-iconv-perl_1.7-8build3_amd64.deb'
+
+[[packages]]
+name = 'libtext-unidecode-perl'
+version = '1.30-3'
+arch = 'all'
+auto = true
+sha256 = '6595aa8edd7f2de116acd4043652697346fa8e157e9fdf14ada152a0ce04f0b2'
+size = 104954
+filename = 'pool/universe/libt/libtext-unidecode-perl/libtext-unidecode-perl_1.30-3_all.deb'
+
+[[packages]]
+name = 'libtext-wrapi18n-perl'
+version = '0.06-10'
+arch = 'all'
+sha256 = '936619071dd5d81ff672b685af9ad20e1f524be2241cbd80556aedc376844a36'
+size = 7694
+filename = 'pool/main/libt/libtext-wrapi18n-perl/libtext-wrapi18n-perl_0.06-10_all.deb'
+
+[[packages]]
+name = 'libtiff6'
+version = '4.5.1+git230720-4ubuntu2.5'
+arch = 'amd64'
+auto = true
+sha256 = '564cdf59dda5e1a826c51b5868ee2785fffa26ee5a7bad95bc5e8c8224c931b8'
+size = 199612
+filename = 'pool/main/t/tiff/libtiff6_4.5.1+git230720-4ubuntu2.5_amd64.deb'
+
+[[packages]]
+name = 'libtimedate-perl'
+version = '2.3300-2'
+arch = 'all'
+auto = true
+sha256 = '71c8cf8da8e3f273070268f093cf7b418371be2c8a70566875d0fe6b5d119f89'
+size = 33972
+filename = 'pool/main/libt/libtimedate-perl/libtimedate-perl_2.3300-2_all.deb'
+
+[[packages]]
+name = 'libtinfo6'
+version = '6.4+20240113-1ubuntu2.2'
+arch = 'amd64'
+sha256 = 'b67a6df2bdab61d273eabebd208bb6a3fb12618a390a067e1ee305a409ff03d9'
+size = 108086
+filename = 'pool/main/n/ncurses/libtinfo6_6.4+20240113-1ubuntu2.2_amd64.deb'
+
+[[packages]]
+name = 'libtirpc-common'
+version = '1.3.4+ds-1.1build1'
+arch = 'all'
+sha256 = '212d8873ac952bc68f4cf56d7eaf17566f86f5c7cc4b971899a0c56e174699cc'
+size = 8094
+filename = 'pool/main/libt/libtirpc/libtirpc-common_1.3.4+ds-1.1build1_all.deb'
+
+[[packages]]
+name = 'libtirpc3t64'
+version = '1.3.4+ds-1.1build1'
+arch = 'amd64'
+sha256 = '3a3cd37160399ab235fdf2f13159fd288940abb9660e0ed1afb418b44c73d43a'
+size = 82558
+filename = 'pool/main/libt/libtirpc/libtirpc3t64_1.3.4+ds-1.1build1_amd64.deb'
+
+[[packages]]
+name = 'libtry-tiny-perl'
+version = '0.31-2'
+arch = 'all'
+auto = true
+sha256 = 'd32e6603afcb6250542442cfd853329530f9eaaa678910dd47bae179fc6b8e1a'
+size = 20794
+filename = 'pool/main/libt/libtry-tiny-perl/libtry-tiny-perl_0.31-2_all.deb'
+
+[[packages]]
+name = 'libtsan2'
+version = '14.2.0-4ubuntu2~24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = '8cbcc9b3ae5ef23b449383d47a9035b27596e307d7dce7df9b83d47a7acd1d91'
+size = 2771910
+filename = 'pool/main/g/gcc-14/libtsan2_14.2.0-4ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'libubsan1'
+version = '14.2.0-4ubuntu2~24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = 'a16dea3abe2dcac99bcfae27e7e5672fde64573c3c170dcb0cd55631238f9814'
+size = 1183812
+filename = 'pool/main/g/gcc-14/libubsan1_14.2.0-4ubuntu2~24.04.1_amd64.deb'
+
+[[packages]]
+name = 'libudev1'
+version = '255.4-1ubuntu8.18'
+arch = 'amd64'
+sha256 = '6de7321adcc37068f8702fe6826473662df73c36377e00f07f7acfeca2e40d4a'
+size = 177836
+filename = 'pool/main/s/systemd/libudev1_255.4-1ubuntu8.18_amd64.deb'
+
+[[packages]]
+name = 'libunbound8'
+version = '1.19.2-1ubuntu3.12'
+arch = 'amd64'
+auto = true
+sha256 = 'e1d2295698567b1dfadc940d7fd69a8bab9be617bb886de2fc8297de514df3b0'
+size = 449758
+filename = 'pool/main/u/unbound/libunbound8_1.19.2-1ubuntu3.12_amd64.deb'
+
+[[packages]]
+name = 'libunistring5'
+version = '1.1-2build1.1'
+arch = 'amd64'
+sha256 = '203d7657b5f54633fba1a9c9b784d556ef83c9f6787b3185ba55a88e07b865a3'
+size = 535554
+filename = 'pool/main/libu/libunistring/libunistring5_1.1-2build1.1_amd64.deb'
+
+[[packages]]
+name = 'libupower-glib3'
+version = '1.90.3-1'
+arch = 'amd64'
+auto = true
+sha256 = '67f14004338e80896924e00052959b13c0262a84d0379bff889bfe6239ada622'
+size = 39018
+filename = 'pool/main/u/upower/libupower-glib3_1.90.3-1_amd64.deb'
+
+[[packages]]
+name = 'liburi-perl'
+version = '5.27-1'
+arch = 'all'
+auto = true
+sha256 = '4b4a22ff41dce764dcea467f46f29c9b50fd60641c902148758aafb6de71f0a9'
+size = 88040
+filename = 'pool/main/libu/liburi-perl/liburi-perl_5.27-1_all.deb'
+
+[[packages]]
+name = 'libusb-1.0-0'
+version = '2:1.0.27-1'
+arch = 'amd64'
+auto = true
+sha256 = 'd59e679a82ee2b724c556397e831e879936adbe8a007705872b65a5e1ec887b5'
+size = 54008
+filename = 'pool/main/libu/libusb-1.0/libusb-1.0-0_1.0.27-1_amd64.deb'
+
+[[packages]]
+name = 'libusbmuxd6'
+version = '2.0.2-4build3'
+arch = 'amd64'
+auto = true
+sha256 = '7370f350f059d6b3c8ab8b6a9f0044c0589fc0eb87551273b71b49cc771fbf9b'
+size = 20312
+filename = 'pool/main/libu/libusbmuxd/libusbmuxd6_2.0.2-4build3_amd64.deb'
+
+[[packages]]
+name = 'libuuid1'
+version = '2.39.3-9ubuntu6.6'
+arch = 'amd64'
+sha256 = '7e2992d3a79fc05514dc5966558ee9c66a7214a47edf2a36017b9e2777528665'
+size = 36596
+filename = 'pool/main/u/util-linux/libuuid1_2.39.3-9ubuntu6.6_amd64.deb'
+
+[[packages]]
+name = 'libwebp7'
+version = '1.3.2-0.4build3'
+arch = 'amd64'
+auto = true
+sha256 = 'c86f6439f0bbc531f7199794654231f3b29327d6585958511b958795d51c2484'
+size = 230220
+filename = 'pool/main/libw/libwebp/libwebp7_1.3.2-0.4build3_amd64.deb'
+
+[[packages]]
+name = 'libwrap0'
+version = '7.6.q-33'
+arch = 'amd64'
+auto = true
+sha256 = '36118b862539868408ee056411d6e470068d14c46e5296b29bfb744770f5d2ce'
+size = 47874
+filename = 'pool/main/t/tcp-wrappers/libwrap0_7.6.q-33_amd64.deb'
+
+[[packages]]
+name = 'libwww-perl'
+version = '6.76-1ubuntu0.1'
+arch = 'all'
+auto = true
+sha256 = '0232430a89f1fff7c0a014da3f314246b91b3d1d9ace351f0097c7f5dca330ca'
+size = 139086
+filename = 'pool/main/libw/libwww-perl/libwww-perl_6.76-1ubuntu0.1_all.deb'
+
+[[packages]]
+name = 'libwww-robotrules-perl'
+version = '6.02-1'
+arch = 'all'
+auto = true
+sha256 = '8c77cc5cbef468c257c8e9c359bd9d715352f4a6bf1481c9470ccd20a010d987'
+size = 12600
+filename = 'pool/main/libw/libwww-robotrules-perl/libwww-robotrules-perl_6.02-1_all.deb'
+
+[[packages]]
+name = 'libx11-6'
+version = '2:1.8.7-1ubuntu0.1'
+arch = 'amd64'
+auto = true
+sha256 = '9102f73477081a9a57994c80587ca9760341f644ed51bdfa46f2248083d418b3'
+size = 653072
+filename = 'pool/main/libx/libx11/libx11-6_1.8.7-1ubuntu0.1_amd64.deb'
+
+[[packages]]
+name = 'libx11-data'
+version = '2:1.8.7-1ubuntu0.1'
+arch = 'all'
+auto = true
+sha256 = '5cb70f7a8e7178e0bae4fd49eee49feaed623d2d821caf6ea5862b66f9e9630b'
+size = 115970
+filename = 'pool/main/libx/libx11/libx11-data_1.8.7-1ubuntu0.1_all.deb'
+
+[[packages]]
+name = 'libxau6'
+version = '1:1.0.9-1build6'
+arch = 'amd64'
+auto = true
+sha256 = 'e40d29f1d1a62393bacaedebe0da3d9006084152a9f7e5e029293f08ce1c5c80'
+size = 7160
+filename = 'pool/main/libx/libxau/libxau6_1.0.9-1build6_amd64.deb'
+
+[[packages]]
+name = 'libxcb1'
+version = '1.15-1ubuntu2'
+arch = 'amd64'
+auto = true
+sha256 = 'e1c6611d11ad7398326f1bf028afc34c3b14c51d917a3426b966ed4b9687fa58'
+size = 47730
+filename = 'pool/main/libx/libxcb/libxcb1_1.15-1ubuntu2_amd64.deb'
+
+[[packages]]
+name = 'libxdmcp6'
+version = '1:1.1.3-0ubuntu6'
+arch = 'amd64'
+auto = true
+sha256 = 'bcd336fce11ce2a45f34d0f95e6980af22529f22147e8f98c156e5cee8ee42bb'
+size = 10254
+filename = 'pool/main/libx/libxdmcp/libxdmcp6_1.1.3-0ubuntu6_amd64.deb'
+
+[[packages]]
+name = 'libxext6'
+version = '2:1.3.4-1build2'
+arch = 'amd64'
+auto = true
+sha256 = '45783969a9ece9d7b7b733b8c60981584c53c6bc5ee3b42d295d2f80d1285679'
+size = 30406
+filename = 'pool/main/libx/libxext/libxext6_1.3.4-1build2_amd64.deb'
+
+[[packages]]
+name = 'libxml-libxml-perl'
+version = '2.0207+dfsg+really+2.0134-1build4'
+arch = 'amd64'
+auto = true
+sha256 = '9fb537ee60e15fd709b3315fcf963ce501d11894938e0e732108a410042bbba6'
+size = 303984
+filename = 'pool/main/libx/libxml-libxml-perl/libxml-libxml-perl_2.0207+dfsg+really+2.0134-1build4_amd64.deb'
+
+[[packages]]
+name = 'libxml-namespacesupport-perl'
+version = '1.12-2'
+arch = 'all'
+auto = true
+sha256 = 'fa5c5ba9beb445220d9c73282f0845bfc3a0e1481e324175792b07155276807b'
+size = 13516
+filename = 'pool/main/libx/libxml-namespacesupport-perl/libxml-namespacesupport-perl_1.12-2_all.deb'
+
+[[packages]]
+name = 'libxml-parser-perl'
+version = '2.47-1ubuntu0.24.04.1'
+arch = 'amd64'
+auto = true
+sha256 = '31006f8207a355d3320a8abbb0957c9a5d52691b3673547e7cd8af607dae8bce'
+size = 204254
+filename = 'pool/main/libx/libxml-parser-perl/libxml-parser-perl_2.47-1ubuntu0.24.04.1_amd64.deb'
+
+[[packages]]
+name = 'libxml-sax-base-perl'
+version = '1.09-3'
+arch = 'all'
+auto = true
+sha256 = '08ed3ee24927c53638871d2be63d5dd9c0f1f42a58124b4b28c776bb8f0b5888'
+size = 18948
+filename = 'pool/main/libx/libxml-sax-base-perl/libxml-sax-base-perl_1.09-3_all.deb'
+
+[[packages]]
+name = 'libxml-sax-expat-perl'
+version = '0.51-2'
+arch = 'all'
+auto = true
+sha256 = 'e2814fb2a72dacbbfdaf83579f985101506093ec8161b339f0c3b5d7a5f405cc'
+size = 8644
+filename = 'pool/main/libx/libxml-sax-expat-perl/libxml-sax-expat-perl_0.51-2_all.deb'
+
+[[packages]]
+name = 'libxml-sax-perl'
+version = '1.02+dfsg-3'
+arch = 'all'
+auto = true
+sha256 = 'c75639a373b5873248e03c53ae204e0832e5b9addc22b6484e3851141868af65'
+size = 56972
+filename = 'pool/main/libx/libxml-sax-perl/libxml-sax-perl_1.02+dfsg-3_all.deb'
+
+[[packages]]
+name = 'libxml2'
+version = '2.9.14+dfsg-1.3ubuntu3.10'
+arch = 'amd64'
+sha256 = 'c5a065f85c1e6f605741e365e40cad71c3ceb0e85e2791400bd35b8896e12ad1'
+size = 763592
+filename = 'pool/main/libx/libxml2/libxml2_2.9.14+dfsg-1.3ubuntu3.10_amd64.deb'
+
+[[packages]]
+name = 'libxmuu1'
+version = '2:1.1.3-3build2'
+arch = 'amd64'
+auto = true
+sha256 = '27428f8d7b63c38424177d5b3b8b2b89d519956ccfe969927cd0a20cdec977c0'
+size = 8958
+filename = 'pool/main/libx/libxmu/libxmuu1_1.1.3-3build2_amd64.deb'
+
+[[packages]]
+name = 'libxpm4'
+version = '1:3.5.17-1ubuntu0.24.04.2'
+arch = 'amd64'
+auto = true
+sha256 = 'e14b1581dc675ded6519132f5fccb31b39d534117399d3153082e353b6fe2704'
+size = 36684
+filename = 'pool/main/libx/libxpm/libxpm4_3.5.17-1ubuntu0.24.04.2_amd64.deb'
+
+[[packages]]
+name = 'libxtables12'
+version = '1.8.10-3ubuntu2'
+arch = 'amd64'
+sha256 = 'c94063499d1b0b336f39607107efb7de95d52a5d4e7e6a9368a5f7308f05b714'
+size = 35704
+filename = 'pool/main/i/iptables/libxtables12_1.8.10-3ubuntu2_amd64.deb'
+
+[[packages]]
+name = 'libxxhash0'
+version = '0.8.2-2build1'
+arch = 'amd64'
+sha256 = '75de256c2d162dfc541beb69a83f025742cd13329262af9059eff3ca42a53239'
+size = 24056
+filename = 'pool/main/x/xxhash/libxxhash0_0.8.2-2build1_amd64.deb'
+
+[[packages]]
+name = 'libyaml-0-2'
+version = '0.2.5-1build1'
+arch = 'amd64'
+sha256 = 'f5271b120d936dcc7ddf17b9e718df41d55386a6075555d0c634925eaef0b2ac'
+size = 51492
+filename = 'pool/main/liby/libyaml/libyaml-0-2_0.2.5-1build1_amd64.deb'
+
+[[packages]]
+name = 'libyaml-cpp0.8'
+version = '0.8.0+dfsg-6build1'
+arch = 'amd64'
+auto = true
+sha256 = '2be57b812a1b082011d1b9bf6140fb875f19e153730be1ba965185b890b387f5'
+size = 115458
+filename = 'pool/main/y/yaml-cpp/libyaml-cpp0.8_0.8.0+dfsg-6build1_amd64.deb'
+
+[[packages]]
+name = 'libzck1'
+version = '1.3.2+ds1-1build2'
+arch = 'amd64'
+auto = true
+sha256 = 'bf0527b9253043e2077a66d69fb837ce1297aad60cdc043e9f8aaa2ab403394f'
+size = 50180
+filename = 'pool/universe/z/zchunk/libzck1_1.3.2+ds1-1build2_amd64.deb'
+
+[[packages]]
+name = 'libzstd1'
+version = '1.5.5+dfsg2-2build1.1'
+arch = 'amd64'
+sha256 = 'dfcf25061e07aad7efd3f4f880ba5ad4d4d09ebe7fc8cc77ab6b8a161d6d4727'
+size = 299472
+filename = 'pool/main/libz/libzstd/libzstd1_1.5.5+dfsg2-2build1.1_amd64.deb'
+
+[[packages]]
+name = 'libzypp-bin'
+version = '17.31.31-1build5'
+arch = 'amd64'
+auto = true
+sha256 = '6591ce82c23cb9881908c4ad38aa79716189ab73024a9d967aa2c886b4e20c20'
+size = 531838
+filename = 'pool/universe/libz/libzypp/libzypp-bin_17.31.31-1build5_amd64.deb'
+
+[[packages]]
+name = 'libzypp-common'
+version = '17.31.31-1build5'
+arch = 'all'
+auto = true
+sha256 = '0486fe6f47ff423eccb41a45d99fd9f6ee28335971e1a3fc4aca9cec78f75105'
+size = 504274
+filename = 'pool/universe/libz/libzypp/libzypp-common_17.31.31-1build5_all.deb'
+
+[[packages]]
+name = 'libzypp-config'
+version = '17.31.31-1build5'
+arch = 'all'
+auto = true
+sha256 = '37bb46002c36d435330651e902cc0363dcac5b97fef165af7ec5ce69ebd8b13d'
+size = 17162
+filename = 'pool/universe/libz/libzypp/libzypp-config_17.31.31-1build5_all.deb'
+
+[[packages]]
+name = 'libzypp1722'
+version = '17.31.31-1build5'
+arch = 'amd64'
+auto = true
+sha256 = '6f2580b79ea323e8c0a73142f81976e2b77a4bc4edf9fa56877e1d301841502b'
+size = 1778566
+filename = 'pool/universe/libz/libzypp/libzypp1722_17.31.31-1build5_amd64.deb'
+
+[[packages]]
+name = 'linux-base'
+version = '4.5ubuntu9+24.04.2'
+arch = 'all'
+auto = true
+sha256 = 'b6ea776f8a0b0ce788d8920b3d6a7843ac731ec12d41e6718da9294fdacff633'
+size = 19622
+filename = 'pool/main/l/linux-base/linux-base_4.5ubuntu9+24.04.2_all.deb'
+
+[[packages]]
+name = 'linux-firmware'
+version = '20240318.git3b128b60.0ubuntu3.1'
+arch = 'all'
+auto = true
+sha256 = 'aa3204e819089c4c73c1e69a3d1048e034253e39090887e1020f162eff78071a'
+size = 1816
+filename = 'pool/main/l/linux-firmware/linux-firmware_20240318.git3b128b60.0ubuntu3.1_all.deb'
+
+[[packages]]
+name = 'linux-firmware-amd-graphics'
+version = '20240318.git3b128b60-0ubuntu3.5'
+arch = 'all'
+auto = true
+sha256 = 'f58ae1f89d3f50873ffe2a231f5cb73e855600d29eea961ff37e37ff6fa83a91'
+size = 30064832
+filename = 'pool/main/l/linux-firmware-amd-graphics/linux-firmware-amd-graphics_20240318.git3b128b60-0ubuntu3.5_all.deb'
+
+[[packages]]
+name = 'linux-firmware-amd-misc'
+version = '20240318.git3b128b60-0ubuntu3.1'
+arch = 'all'
+auto = true
+sha256 = '46976bd85de1504e13aed81f2cf7d81b47785e84ff66b1ffb27dde13feb395b6'
+size = 266432
+filename = 'pool/main/l/linux-firmware-amd-misc/linux-firmware-amd-misc_20240318.git3b128b60-0ubuntu3.1_all.deb'
+
+[[packages]]
+name = 'linux-firmware-broadcom-wireless'
+version = '20240318.git3b128b60-0ubuntu3.1'
+arch = 'all'
+auto = true
+sha256 = 'c69233da5e4927a8a9e1c2e963fd52c5f5cb2e14c4823d68cba98e59cab509e9'
+size = 11264192
+filename = 'pool/main/l/linux-firmware-broadcom-wireless/linux-firmware-broadcom-wireless_20240318.git3b128b60-0ubuntu3.1_all.deb'
+
+[[packages]]
+name = 'linux-firmware-intel-graphics'
+version = '20240318.git3b128b60-0ubuntu3.1'
+arch = 'all'
+auto = true
+sha256 = 'ee2355785ed16466bab120effd242f77423847ec53bc01c5c334431427ea8254'
+size = 21954752
+filename = 'pool/main/l/linux-firmware-intel-graphics/linux-firmware-intel-graphics_20240318.git3b128b60-0ubuntu3.1_all.deb'
+
+[[packages]]
+name = 'linux-firmware-intel-misc'
+version = '20240318.git3b128b60-0ubuntu3.1'
+arch = 'all'
+auto = true
+sha256 = '07905796399e96d1116545f60c0fde6d979e55301422f9fecafb98cff1e6ab7e'
+size = 10199232
+filename = 'pool/main/l/linux-firmware-intel-misc/linux-firmware-intel-misc_20240318.git3b128b60-0ubuntu3.1_all.deb'
+
+[[packages]]
+name = 'linux-firmware-intel-wireless'
+version = '20240318.git3b128b60-0ubuntu3.1'
+arch = 'all'
+auto = true
+sha256 = '01ee15acefe58449c33371621cf457d510ec6ac87e90609f0ba19ed78d398060'
+size = 111923392
+filename = 'pool/main/l/linux-firmware-intel-wireless/linux-firmware-intel-wireless_20240318.git3b128b60-0ubuntu3.1_all.deb'
+
+[[packages]]
+name = 'linux-firmware-marvell-prestera'
+version = '20240318.git3b128b60-0ubuntu3.1'
+arch = 'all'
+auto = true
+sha256 = '691b647e1bb402b48574e9c5071382b47abb59b51e0370c236791de5e7bb106e'
+size = 74793152
+filename = 'pool/main/l/linux-firmware-marvell-prestera/linux-firmware-marvell-prestera_20240318.git3b128b60-0ubuntu3.1_all.deb'
+
+[[packages]]
+name = 'linux-firmware-marvell-wireless'
+version = '20240318.git3b128b60-0ubuntu3.1'
+arch = 'all'
+auto = true
+sha256 = '36825d20cb9bbc6818bc82129ba085859947c090f09069a08ab69801fcdf14de'
+size = 7567552
+filename = 'pool/main/l/linux-firmware-marvell-wireless/linux-firmware-marvell-wireless_20240318.git3b128b60-0ubuntu3.1_all.deb'
+
+[[packages]]
+name = 'linux-firmware-mediatek'
+version = '20240318.git3b128b60-0ubuntu3.1'
+arch = 'all'
+auto = true
+sha256 = '473ea1b5d5ad4c276d618d90f24210cce85a9daf8e626fb5bcd130c990f6e257'
+size = 24678592
+filename = 'pool/main/l/linux-firmware-mediatek/linux-firmware-mediatek_20240318.git3b128b60-0ubuntu3.1_all.deb'
+
+[[packages]]
+name = 'linux-firmware-mellanox-spectrum'
+version = '20240318.git3b128b60-0ubuntu3.1'
+arch = 'all'
+auto = true
+sha256 = 'b7e8aa0a37846a8ddd89ba097b7704105d913131be9387097a906a383ffa02e9'
+size = 80773312
+filename = 'pool/main/l/linux-firmware-mellanox-spectrum/linux-firmware-mellanox-spectrum_20240318.git3b128b60-0ubuntu3.1_all.deb'
+
+[[packages]]
+name = 'linux-firmware-misc'
+version = '20240318.git3b128b60-0ubuntu3.1'
+arch = 'all'
+auto = true
+sha256 = '284873f9312a9a267d96213cfab229c1a6e3924a6149c3b0fdc1a42a853e7b22'
+size = 33085632
+filename = 'pool/main/l/linux-firmware-misc/linux-firmware-misc_20240318.git3b128b60-0ubuntu3.1_all.deb'
+
+[[packages]]
+name = 'linux-firmware-netronome'
+version = '20240318.git3b128b60-0ubuntu3.1'
+arch = 'all'
+auto = true
+sha256 = '9fcf65371b541b337b3b1120506fcc52039af12416c225d0887fc7c77b425f0d'
+size = 5826752
+filename = 'pool/main/l/linux-firmware-netronome/linux-firmware-netronome_20240318.git3b128b60-0ubuntu3.1_all.deb'
+
+[[packages]]
+name = 'linux-firmware-nvidia-graphics'
+version = '20240318.git3b128b60-0ubuntu3.1'
+arch = 'all'
+auto = true
+sha256 = '255fba3008630bcefee8d87931f6b55b36752a1d5c37a7f793ea76a4121190ae'
+size = 108687552
+filename = 'pool/main/l/linux-firmware-nvidia-graphics/linux-firmware-nvidia-graphics_20240318.git3b128b60-0ubuntu3.1_all.deb'
+
+[[packages]]
+name = 'linux-firmware-qlogic'
+version = '20240318.git3b128b60-0ubuntu3.1'
+arch = 'all'
+auto = true
+sha256 = 'a5b1800dd78ac08f3c29c8dc5144b5d675d8b128c2de9c64c3fa9e52e526c39c'
+size = 13291712
+filename = 'pool/main/l/linux-firmware-qlogic/linux-firmware-qlogic_20240318.git3b128b60-0ubuntu3.1_all.deb'
+
+[[packages]]
+name = 'linux-firmware-qualcomm-graphics'
+version = '20240318.git3b128b60-0ubuntu3.1'
+arch = 'all'
+auto = true
+sha256 = '8a64c938780949a680214001a8b917d14444d9776e53b59bb73204fd6f7c297f'
+size = 6727872
+filename = 'pool/main/l/linux-firmware-qualcomm-graphics/linux-firmware-qualcomm-graphics_20240318.git3b128b60-0ubuntu3.1_all.deb'
+
+[[packages]]
+name = 'linux-firmware-qualcomm-misc'
+version = '20240318.git3b128b60-0ubuntu3.1'
+arch = 'all'
+auto = true
+sha256 = '42a54c2a2f20c8a394719e047714be1e968af48bc556fd836ef005b430011721'
+size = 60170432
+filename = 'pool/main/l/linux-firmware-qualcomm-misc/linux-firmware-qualcomm-misc_20240318.git3b128b60-0ubuntu3.1_all.deb'
+
+[[packages]]
+name = 'linux-firmware-qualcomm-wireless'
+version = '20240318.git3b128b60-0ubuntu3.1'
+arch = 'all'
+auto = true
+sha256 = 'f333f7c1525949720b87e67dfee80e129ffff33d61fa97050428cd720392563c'
+size = 47780032
+filename = 'pool/main/l/linux-firmware-qualcomm-wireless/linux-firmware-qualcomm-wireless_20240318.git3b128b60-0ubuntu3.1_all.deb'
+
+[[packages]]
+name = 'linux-firmware-realtek'
+version = '20240318.git3b128b60-0ubuntu3.1'
+arch = 'all'
+auto = true
+sha256 = '93b11d4f7d086727f6d0fa980c4ee8439dbad50305e8958ca3f71be272f64833'
+size = 6185152
+filename = 'pool/main/l/linux-firmware-realtek/linux-firmware-realtek_20240318.git3b128b60-0ubuntu3.1_all.deb'
+
+[[packages]]
+name = 'linux-image-6.8.0-149-generic'
+version = '6.8.0-149.149'
+arch = 'amd64'
+auto = true
+sha256 = 'b8757670b7ec8aead358d4fba420064b9f31d344c3393548105aca2b3956d2ab'
+size = 14865272
+filename = 'pool/main/l/linux-signed/linux-image-6.8.0-149-generic_6.8.0-149.149_amd64.deb'
+
+[[packages]]
+name = 'linux-image-generic'
+version = '6.8.0-149.149'
+arch = 'amd64'
+sha256 = 'a919cdcff92d4c1078c8139409eab95ff34ddd2b3f28448f9c90ea1d49115366'
+size = 11626
+filename = 'pool/main/l/linux-meta/linux-image-generic_6.8.0-149.149_amd64.deb'
+
+[[packages]]
+name = 'linux-libc-dev'
+version = '6.8.0-149.149'
+arch = 'amd64'
+auto = true
+sha256 = 'e4b7b9c5023ba727908868661e1113d28ed9b68e47aed00e314723dad4b2b31d'
+size = 1698546
+filename = 'pool/main/l/linux/linux-libc-dev_6.8.0-149.149_amd64.deb'
+
+[[packages]]
+name = 'linux-modules-6.8.0-149-generic'
+version = '6.8.0-149.149'
+arch = 'amd64'
+auto = true
+sha256 = '5bc3ca74124d8da40206a21221d088d5a2505ae7facb593bab87ca42fda91063'
+size = 39362752
+filename = 'pool/main/l/linux/linux-modules-6.8.0-149-generic_6.8.0-149.149_amd64.deb'
+
+[[packages]]
+name = 'linux-modules-extra-6.8.0-149-generic'
+version = '6.8.0-149.149'
+arch = 'amd64'
+auto = true
+sha256 = '0b890878fb95315151299fa4106f86be206ddd77a3116ffff18a02f01b83a5a6'
+size = 113490112
+filename = 'pool/main/l/linux/linux-modules-extra-6.8.0-149-generic_6.8.0-149.149_amd64.deb'
+
+[[packages]]
+name = 'locales'
+version = '2.39-0ubuntu8.12'
+arch = 'all'
+sha256 = '0047f997c3799818514d1d08fece7cf2614a61e5505678bcf0c9558587a85d1d'
+size = 4231592
+filename = 'pool/main/g/glibc/locales_2.39-0ubuntu8.12_all.deb'
+
+[[packages]]
+name = 'login'
+version = '1:4.13+dfsg1-4ubuntu3.2'
+arch = 'amd64'
+sha256 = '393cb0ed5c12e5a6c0f8e1f0c035fbc5781c19321f43c7d10733c917fb17e01b'
+size = 201680
+filename = 'pool/main/s/shadow/login_4.13+dfsg1-4ubuntu3.2_amd64.deb'
+
+[[packages]]
+name = 'logrotate'
+version = '3.21.0-2build1'
+arch = 'amd64'
+sha256 = 'e609ad80a9cec135b404a84f99d9d87bc304800eb212702444a985527edba70c'
+size = 52212
+filename = 'pool/main/l/logrotate/logrotate_3.21.0-2build1_amd64.deb'
+
+[[packages]]
+name = 'logsave'
+version = '1.47.0-2.4~exp1ubuntu4.1'
+arch = 'amd64'
+sha256 = 'dba74a557ae28b51b5a5190aefeef611cbf989211b1814282d58a1c536f43b5b'
+size = 22700
+filename = 'pool/main/e/e2fsprogs/logsave_1.47.0-2.4~exp1ubuntu4.1_amd64.deb'
+
+[[packages]]
+name = 'lsb-release'
+version = '12.0-2'
+arch = 'all'
+sha256 = '0ae566092f2d6f3000ce25a7a68497a97b637abf8dc25cbdf961c8ee66e562a7'
+size = 6564
+filename = 'pool/main/l/lsb-release-minimal/lsb-release_12.0-2_all.deb'
+
+[[packages]]
+name = 'lsof'
+version = '4.95.0-1build3'
+arch = 'amd64'
+auto = true
+sha256 = '46165f06b9568f9e2718f1fdd3d3a8db46aa597f5ff163c1d21c0d1daa12191d'
+size = 246736
+filename = 'pool/main/l/lsof/lsof_4.95.0-1build3_amd64.deb'
+
+[[packages]]
+name = 'lto-disabled-list'
+version = '47'
+arch = 'all'
+auto = true
+sha256 = 'cac0f63c88188f376bb4df10a2af2b49a607bbef97a57db50ed58f678c21eee9'
+size = 12400
+filename = 'pool/main/l/lto-disabled-list/lto-disabled-list_47_all.deb'
+
+[[packages]]
+name = 'make'
+version = '4.3-4.1build2'
+arch = 'amd64'
+auto = true
+sha256 = '1fe6a815b56c7b6e9ce4086a363f09444bbd0a0d30e230c453d0b78e44b57a99'
+size = 179752
+filename = 'pool/main/m/make-dfsg/make_4.3-4.1build2_amd64.deb'
+
+[[packages]]
+name = 'makepkg'
+version = '6.0.2-6ubuntu2'
+arch = 'amd64'
+auto = true
+sha256 = 'bf4a72330e297a7fc4b259ef5be5c05eab0b5c6882cf3eccc65e0bb8c3271d1c'
+size = 76856
+filename = 'pool/universe/p/pacman-package-manager/makepkg_6.0.2-6ubuntu2_amd64.deb'
+
+[[packages]]
+name = 'manpages'
+version = '6.7-2'
+arch = 'all'
+auto = true
+sha256 = '7ad16ea6485d846dc0337f01267acf6c5faf98078ce220b32582d1da78f549fe'
+size = 1383936
+filename = 'pool/main/m/manpages/manpages_6.7-2_all.deb'
+
+[[packages]]
+name = 'manpages-dev'
+version = '6.7-2'
+arch = 'all'
+auto = true
+sha256 = 'fd5207cf3fdc59e380de1f7becbc74ec4e844d52740eb37ef813691688095496'
+size = 2012606
+filename = 'pool/main/m/manpages/manpages-dev_6.7-2_all.deb'
+
+[[packages]]
+name = 'mawk'
+version = '1.3.4.20240123-1build1'
+arch = 'amd64'
+sha256 = 'dc7f7f4dad4b48f6012ea65de3198d8376604afef39f06d65ec6167740e203c9'
+size = 127222
+filename = 'pool/main/m/mawk/mawk_1.3.4.20240123-1build1_amd64.deb'
+
+[[packages]]
+name = 'media-types'
+version = '10.1.0'
+arch = 'all'
+sha256 = '31bfb7eec55ab6d34a50ba995150e1498d4cb897714085d8025e330d3b529747'
+size = 27474
+filename = 'pool/main/m/media-types/media-types_10.1.0_all.deb'
+
+[[packages]]
+name = 'mkosi'
+version = '20.2-1'
+arch = 'all'
+sha256 = '32975bcc91a274c391bf9a3da6835ba46d4e9e9ee1796faffefcc96f2a0e52ae'
+size = 180808
+filename = 'pool/universe/m/mkosi/mkosi_20.2-1_all.deb'
+
+[[packages]]
+name = 'mmdebstrap'
+version = '1.4.3-6'
+arch = 'all'
+sha256 = '68a0662060dff0644ab75fba99d0f6a48873bbc2c55dcfe46165fe20afa32f57'
+size = 121740
+filename = 'pool/universe/m/mmdebstrap/mmdebstrap_1.4.3-6_all.deb'
+
+[[packages]]
+name = 'mokutil'
+version = '0.6.0-2build3'
+arch = 'amd64'
+sha256 = '2b4649e4adaa9e41b3765ab193410718265d7466d2ecabea32a593346bad62fe'
+size = 26818
+filename = 'pool/main/m/mokutil/mokutil_0.6.0-2build3_amd64.deb'
+
+[[packages]]
+name = 'mount'
+version = '2.39.3-9ubuntu6.6'
+arch = 'amd64'
+sha256 = '09e929ceb9fc5d11757f28429b3151601c44db4c96e0bc5ad46c501c8d56f4f9'
+size = 118192
+filename = 'pool/main/u/util-linux/mount_2.39.3-9ubuntu6.6_amd64.deb'
+
+[[packages]]
+name = 'ncurses-base'
+version = '6.4+20240113-1ubuntu2.2'
+arch = 'all'
+sha256 = '7a00fc1174fbc32ce68bfd2038ca4b8275dc2851f78e911180c0928534682b05'
+size = 25810
+filename = 'pool/main/n/ncurses/ncurses-base_6.4+20240113-1ubuntu2.2_all.deb'
+
+[[packages]]
+name = 'ncurses-bin'
+version = '6.4+20240113-1ubuntu2.2'
+arch = 'amd64'
+sha256 = '897a9d87aebfd92ed47223faef6ce40fa19196309ee98cfd8479ed38e5f75773'
+size = 188372
+filename = 'pool/main/n/ncurses/ncurses-bin_6.4+20240113-1ubuntu2.2_amd64.deb'
+
+[[packages]]
+name = 'ncurses-term'
+version = '6.4+20240113-1ubuntu2.2'
+arch = 'all'
+auto = true
+sha256 = '2668c9473c2d89669eec7affc4e8aaca97bc1d22bbd730cc4b2140354c1095f8'
+size = 274912
+filename = 'pool/main/n/ncurses/ncurses-term_6.4+20240113-1ubuntu2.2_all.deb'
+
+[[packages]]
+name = 'netbase'
+version = '6.4'
+arch = 'all'
+sha256 = '8cdbc9c3dca01e660759bf9d840f72e45ac72faf5d19ca1faecacaf6a60c1a87'
+size = 13112
+filename = 'pool/main/n/netbase/netbase_6.4_all.deb'
+
+[[packages]]
+name = 'netcat-openbsd'
+version = '1.226-1ubuntu2'
+arch = 'amd64'
+sha256 = 'b2b837c2f9939aeda64ddb410c47c5ceee3034cf2157939ed7efdee51961aac4'
+size = 44292
+filename = 'pool/main/n/netcat-openbsd/netcat-openbsd_1.226-1ubuntu2_amd64.deb'
+
+[[packages]]
+name = 'netplan-generator'
+version = '1.1.2-8ubuntu1~24.04.3'
+arch = 'amd64'
+sha256 = '81895542a8d4e527c4faa6234a16f60c0cd102357a0b69fea10ee95907511bf7'
+size = 61182
+filename = 'pool/main/n/netplan.io/netplan-generator_1.1.2-8ubuntu1~24.04.3_amd64.deb'
+
+[[packages]]
+name = 'netplan.io'
+version = '1.1.2-8ubuntu1~24.04.3'
+arch = 'amd64'
+sha256 = 'e390b66584704aff3596094994186c684474a148d876694337af39634664cbaf'
+size = 69706
+filename = 'pool/main/n/netplan.io/netplan.io_1.1.2-8ubuntu1~24.04.3_amd64.deb'
+
+[[packages]]
+name = 'networkd-dispatcher'
+version = '2.2.4-1'
+arch = 'all'
+sha256 = 'c85838253a613f36d7ad7b5958d576100845e1e2e458ce3b64d4d0f44e0a9849'
+size = 15504
+filename = 'pool/main/n/networkd-dispatcher/networkd-dispatcher_2.2.4-1_all.deb'
+
+[[packages]]
+name = 'openssh-client'
+version = '1:9.6p1-3ubuntu13.20'
+arch = 'amd64'
+auto = true
+sha256 = '5fb4429e9eff60a5b4ddb68ccf0c46ee67066b445794ede5fe181e64c4a8b795'
+size = 908792
+filename = 'pool/main/o/openssh/openssh-client_9.6p1-3ubuntu13.20_amd64.deb'
+
+[[packages]]
+name = 'openssh-server'
+version = '1:9.6p1-3ubuntu13.20'
+arch = 'amd64'
+sha256 = '5d0d5eb672ddc27601e2da4e8465c5736dc73375a21bc1cd1834fcb08fb155bf'
+size = 511546
+filename = 'pool/main/o/openssh/openssh-server_9.6p1-3ubuntu13.20_amd64.deb'
+
+[[packages]]
+name = 'openssh-sftp-server'
+version = '1:9.6p1-3ubuntu13.20'
+arch = 'amd64'
+auto = true
+sha256 = '111fb22cab9abf220b681f97eefa195ccfacef7d85561772ecef22e88db2d7bb'
+size = 37350
+filename = 'pool/main/o/openssh/openssh-sftp-server_9.6p1-3ubuntu13.20_amd64.deb'
+
+[[packages]]
+name = 'openssl'
+version = '3.0.13-0ubuntu3.16'
+arch = 'amd64'
+sha256 = '675b84971ffd4467707008c25ef7520f90ea7c23ef27b7a76b0dccf1d7c4dc3f'
+size = 1003702
+filename = 'pool/main/o/openssl/openssl_3.0.13-0ubuntu3.16_amd64.deb'
+
+[[packages]]
+name = 'os-prober'
+version = '1.81ubuntu4'
+arch = 'amd64'
+auto = true
+sha256 = '056d5a2bfcf3511fd48acdd2311a48af0710850defb97d90b7629fc7e3fea6cf'
+size = 17972
+filename = 'pool/main/o/os-prober/os-prober_1.81ubuntu4_amd64.deb'
+
+[[packages]]
+name = 'ovmf'
+version = '2024.02-2ubuntu0.10'
+arch = 'all'
+auto = true
+sha256 = '78a6a3a4ffa666f1cb25e9069e4ec9270b5ceac7987b6eefc2674bd3f58a1473'
+size = 5188306
+filename = 'pool/main/e/edk2/ovmf_2024.02-2ubuntu0.10_all.deb'
+
+[[packages]]
+name = 'pacman-package-manager'
+version = '6.0.2-6ubuntu2'
+arch = 'amd64'
+auto = true
+sha256 = 'ff9baa618c9f926fec80b4ce49d39fd53bd3d181b5b373196ff298f396c48535'
+size = 596182
+filename = 'pool/universe/p/pacman-package-manager/pacman-package-manager_6.0.2-6ubuntu2_amd64.deb'
+
+[[packages]]
+name = 'passwd'
+version = '1:4.13+dfsg1-4ubuntu3.2'
+arch = 'amd64'
+sha256 = '139b51228c8065eefa3051f649d8480eb986f1cf629448e49d2eaf9813318412'
+size = 844580
+filename = 'pool/main/s/shadow/passwd_4.13+dfsg1-4ubuntu3.2_amd64.deb'
+
+[[packages]]
+name = 'patch'
+version = '2.7.6-7build3'
+arch = 'amd64'
+auto = true
+sha256 = 'fb7d78ed25c2788a607802270f3c28ac5ed6857bfb6cce9f73ad2cafac9159b3'
+size = 104048
+filename = 'pool/main/p/patch/patch_2.7.6-7build3_amd64.deb'
+
+[[packages]]
+name = 'perl'
+version = '5.38.2-3.2ubuntu0.7'
+arch = 'amd64'
+auto = true
+sha256 = '5e95eaa0db06b3eb4c669c033a6a9347f47c2923c8fd1297c7d9c553c4f8d153'
+size = 231404
+filename = 'pool/main/p/perl/perl_5.38.2-3.2ubuntu0.7_amd64.deb'
+
+[[packages]]
+name = 'perl-base'
+version = '5.38.2-3.2ubuntu0.7'
+arch = 'amd64'
+sha256 = '38045b6be63d521ab389b2fe619f0d22ad0582191605e6108a4c51b452090265'
+size = 1827882
+filename = 'pool/main/p/perl/perl-base_5.38.2-3.2ubuntu0.7_amd64.deb'
+
+[[packages]]
+name = 'perl-modules-5.38'
+version = '5.38.2-3.2ubuntu0.7'
+arch = 'all'
+auto = true
+sha256 = '8d2652aa897458aa2482be38d1d0fb26745e87450ab5b620b33180ab0078190c'
+size = 3109958
+filename = 'pool/main/p/perl/perl-modules-5.38_5.38.2-3.2ubuntu0.7_all.deb'
+
+[[packages]]
+name = 'perl-openssl-defaults'
+version = '7build3'
+arch = 'amd64'
+auto = true
+sha256 = 'f17acf583d46b926f750d5428c2bbd1a32b5cd7303c3cf6a93ae69b4a4c9d1d7'
+size = 6626
+filename = 'pool/main/p/perl-openssl-defaults/perl-openssl-defaults_7build3_amd64.deb'
+
+[[packages]]
+name = 'pinentry-curses'
+version = '1.2.1-3ubuntu5'
+arch = 'amd64'
+auto = true
+sha256 = 'd3df9109d1e8e4ca05630f3a6fb7d2231f71d97fc4205d0681e1c421cc77ce41'
+size = 35244
+filename = 'pool/main/p/pinentry/pinentry-curses_1.2.1-3ubuntu5_amd64.deb'
+
+[[packages]]
+name = 'pkgconf'
+version = '1.8.1-2build1'
+arch = 'amd64'
+auto = true
+sha256 = '834a58031069d97d7cfb8b2f5bfd5effc69cecf7f30cc362071875f1f8dc1828'
+size = 16790
+filename = 'pool/main/p/pkgconf/pkgconf_1.8.1-2build1_amd64.deb'
+
+[[packages]]
+name = 'pkgconf-bin'
+version = '1.8.1-2build1'
+arch = 'amd64'
+auto = true
+sha256 = '7a812f05ee1610154b433e2ad54f6e4163fcbb306b9fb31afe959afb2e5e1545'
+size = 20730
+filename = 'pool/main/p/pkgconf/pkgconf-bin_1.8.1-2build1_amd64.deb'
+
+[[packages]]
+name = 'polkitd'
+version = '124-2ubuntu1.24.04.4'
+arch = 'amd64'
+auto = true
+sha256 = '67f33d33ef0253a85297d77945e6b402027a58dea6cc2f18bb6fd2774f1068a6'
+size = 95806
+filename = 'pool/main/p/policykit-1/polkitd_124-2ubuntu1.24.04.4_amd64.deb'
+
+[[packages]]
+name = 'procps'
+version = '2:4.0.4-4ubuntu3.3'
+arch = 'amd64'
+sha256 = '08d7baeff0285804178a8ed99b49514f210d38881bd118157cd9e222646c17a5'
+size = 707170
+filename = 'pool/main/p/procps/procps_4.0.4-4ubuntu3.3_amd64.deb'
+
+[[packages]]
+name = 'psmisc'
+version = '23.7-1build1'
+arch = 'amd64'
+auto = true
+sha256 = 'ae75f0d70fe6a6a9fe614aa2c90324e79866de14120cd7580a578eb3fac2079e'
+size = 179108
+filename = 'pool/main/p/psmisc/psmisc_23.7-1build1_amd64.deb'
+
+[[packages]]
+name = 'publicsuffix'
+version = '20231001.0357-0.1'
+arch = 'all'
+auto = true
+sha256 = '46dab71c8842758734d7ff38b46fbf5d8756158e6a374832b3004a53946f637c'
+size = 128986
+filename = 'pool/main/p/publicsuffix/publicsuffix_20231001.0357-0.1_all.deb'
+
+[[packages]]
+name = 'python-apt-common'
+version = '2.7.7ubuntu5.3'
+arch = 'all'
+sha256 = 'ee46d9a2cfb887c4e3b017137711c84d7a336e388e55c6af1870ad93d57eb373'
+size = 20456
+filename = 'pool/main/p/python-apt/python-apt-common_2.7.7ubuntu5.3_all.deb'
+
+[[packages]]
+name = 'python3'
+version = '3.12.3-0ubuntu2.1'
+arch = 'amd64'
+sha256 = 'e691b9cc40841c41bbdc50bd794c876cb1b1801306ea27b06e9a1458180df1e9'
+size = 23004
+filename = 'pool/main/p/python3-defaults/python3_3.12.3-0ubuntu2.1_amd64.deb'
+
+[[packages]]
+name = 'python3-apt'
+version = '2.7.7ubuntu5.3'
+arch = 'amd64'
+sha256 = 'f240266ebe34ec2562c277c4257b032a8546b479337fdba1536a8d19804d0eb2'
+size = 169284
+filename = 'pool/main/p/python-apt/python3-apt_2.7.7ubuntu5.3_amd64.deb'
+
+[[packages]]
+name = 'python3-blinker'
+version = '1.7.0-1'
+arch = 'all'
+auto = true
+sha256 = 'bb671458cb2ef3fca3ba8819e03d318a7821870ecd508de8921afcf0190356f2'
+size = 14312
+filename = 'pool/main/b/blinker/python3-blinker_1.7.0-1_all.deb'
+
+[[packages]]
+name = 'python3-cffi-backend'
+version = '1.16.0-2build1'
+arch = 'amd64'
+sha256 = 'a49f5e49b15146f6b2217cb3b6e6d62c503b02a7b271295e6d569d483ccdf687'
+size = 77292
+filename = 'pool/main/p/python-cffi/python3-cffi-backend_1.16.0-2build1_amd64.deb'
+
+[[packages]]
+name = 'python3-cryptography'
+version = '41.0.7-4ubuntu0.4'
+arch = 'amd64'
+auto = true
+sha256 = '8fa33b608a16df054bf26ea3a653b1d512ab745d01e56fa938673ebc8c727060'
+size = 815068
+filename = 'pool/main/p/python-cryptography/python3-cryptography_41.0.7-4ubuntu0.4_amd64.deb'
+
+[[packages]]
+name = 'python3-dbus'
+version = '1.3.2-5build3'
+arch = 'amd64'
+sha256 = '45c94c9c4eda925a285dff3c1da01bd93b1467c8a83b10d764398ea8a8306419'
+size = 100066
+filename = 'pool/main/d/dbus-python/python3-dbus_1.3.2-5build3_amd64.deb'
+
+[[packages]]
+name = 'python3-distro'
+version = '1.9.0-1'
+arch = 'all'
+auto = true
+sha256 = 'eca0e60a27431b6f5d13067e9c78441d38c19108e4896da6f512adc6193d269a'
+size = 19012
+filename = 'pool/main/p/python-distro/python3-distro_1.9.0-1_all.deb'
+
+[[packages]]
+name = 'python3-dnf'
+version = '4.14.0-4.1ubuntu1'
+arch = 'all'
+auto = true
+sha256 = '6fdbef172355ea5a546378110364aa4289bb571322bc9960caaa9358bc115eab'
+size = 161006
+filename = 'pool/universe/d/dnf/python3-dnf_4.14.0-4.1ubuntu1_all.deb'
+
+[[packages]]
+name = 'python3-gi'
+version = '3.48.2-1'
+arch = 'amd64'
+sha256 = '2a69ad9d8ab3b5801725480986b9abbf83bd4a06c38450fe143f6689d19d4bd8'
+size = 232016
+filename = 'pool/main/p/pygobject/python3-gi_3.48.2-1_amd64.deb'
+
+[[packages]]
+name = 'python3-gpg'
+version = '1.18.0-4.1ubuntu4'
+arch = 'amd64'
+auto = true
+sha256 = 'd0c3456ed2f30ef7bd22de934bf7814063376630ccfbfa776ff259d835da519f'
+size = 209108
+filename = 'pool/main/g/gpgme1.0/python3-gpg_1.18.0-4.1ubuntu4_amd64.deb'
+
+[[packages]]
+name = 'python3-hawkey'
+version = '0.69.0-2.3ubuntu0.1'
+arch = 'amd64'
+auto = true
+sha256 = 'ec901c7d525398831052a11539e4af06e2e6ec25eecffdf07b74801e04ff32da'
+size = 80170
+filename = 'pool/universe/libd/libdnf/python3-hawkey_0.69.0-2.3ubuntu0.1_amd64.deb'
+
+[[packages]]
+name = 'python3-httplib2'
+version = '0.20.4-3ubuntu0.1'
+arch = 'all'
+auto = true
+sha256 = '49b9bc8c0190f506d97605623cff309f98be845e650f8d18440147deae5c77de'
+size = 33234
+filename = 'pool/main/p/python-httplib2/python3-httplib2_0.20.4-3ubuntu0.1_all.deb'
+
+[[packages]]
+name = 'python3-jwt'
+version = '2.7.0-1ubuntu0.4'
+arch = 'all'
+auto = true
+sha256 = '4c5a995c435a69853ab1e93a61ded8ebef63ecf6806e6ad391ab598e8f2b579e'
+size = 23250
+filename = 'pool/main/p/pyjwt/python3-jwt_2.7.0-1ubuntu0.4_all.deb'
+
+[[packages]]
+name = 'python3-launchpadlib'
+version = '1.11.0-6'
+arch = 'all'
+auto = true
+sha256 = '5c6eacd5deae0da0839a614e7c80ec371a0b5d1482af96ca952ff71a33804979'
+size = 126540
+filename = 'pool/main/p/python-launchpadlib/python3-launchpadlib_1.11.0-6_all.deb'
+
+[[packages]]
+name = 'python3-lazr.restfulclient'
+version = '0.14.6-1'
+arch = 'all'
+auto = true
+sha256 = 'a8898636573c29de3e0f4b4de74281cc8a792ddedcb3cc5065c3ef952e6b53e1'
+size = 50788
+filename = 'pool/main/l/lazr.restfulclient/python3-lazr.restfulclient_0.14.6-1_all.deb'
+
+[[packages]]
+name = 'python3-lazr.uri'
+version = '1.0.6-3'
+arch = 'all'
+auto = true
+sha256 = '57efe41f87535afbb226f13755cf8a8e7d41f1c646ef70b982d93a4eb67ad782'
+size = 13492
+filename = 'pool/main/l/lazr.uri/python3-lazr.uri_1.0.6-3_all.deb'
+
+[[packages]]
+name = 'python3-libcomps'
+version = '0.1.20-1build2'
+arch = 'amd64'
+auto = true
+sha256 = '475b0e0c1a9970a1c030fbdbd2db2451d3325ec3cc1e429924a66617b090a5e2'
+size = 40266
+filename = 'pool/universe/libc/libcomps/python3-libcomps_0.1.20-1build2_amd64.deb'
+
+[[packages]]
+name = 'python3-libdnf'
+version = '0.69.0-2.3ubuntu0.1'
+arch = 'amd64'
+auto = true
+sha256 = 'cb23a76522157c60f733a164cbb44c69feadf234678d0f091156e8139f9885eb'
+size = 686458
+filename = 'pool/universe/libd/libdnf/python3-libdnf_0.69.0-2.3ubuntu0.1_amd64.deb'
+
+[[packages]]
+name = 'python3-markdown-it'
+version = '3.0.0-2'
+arch = 'all'
+sha256 = 'a3b8f3af7976d0080bad904e3022601828889a2329c8420215c63e66ba74b7db'
+size = 57466
+filename = 'pool/main/m/markdown-it-py/python3-markdown-it_3.0.0-2_all.deb'
+
+[[packages]]
+name = 'python3-mdurl'
+version = '0.1.2-1'
+arch = 'all'
+sha256 = '3928a9da97dcdb2985c9a3cc2ca320e90322481ca3a81f84e896337dc25c0ee6'
+size = 9702
+filename = 'pool/main/m/mdurl/python3-mdurl_0.1.2-1_all.deb'
+
+[[packages]]
+name = 'python3-minimal'
+version = '3.12.3-0ubuntu2.1'
+arch = 'amd64'
+sha256 = '9ba5dd55cdcf6121c147dc5cb87403169b5933e3a56da0de57774f2ce819cf06'
+size = 27442
+filename = 'pool/main/p/python3-defaults/python3-minimal_3.12.3-0ubuntu2.1_amd64.deb'
+
+[[packages]]
+name = 'python3-netifaces'
+version = '0.11.0-2build3'
+arch = 'amd64'
+sha256 = 'c2c1276f2578454d99013e059ccb72043cc5022850ca4d1d0d46d0b6e38c925f'
+size = 18050
+filename = 'pool/main/n/netifaces/python3-netifaces_0.11.0-2build3_amd64.deb'
+
+[[packages]]
+name = 'python3-netplan'
+version = '1.1.2-8ubuntu1~24.04.3'
+arch = 'amd64'
+sha256 = '6c188dcf4291e1d5b1c4b87beb4b1be40df4f369726e035fd84269b56d7564d0'
+size = 24256
+filename = 'pool/main/n/netplan.io/python3-netplan_1.1.2-8ubuntu1~24.04.3_amd64.deb'
+
+[[packages]]
+name = 'python3-oauthlib'
+version = '3.2.2-1'
+arch = 'all'
+auto = true
+sha256 = 'de2429f930ca495315d06eba8646ef5299c8cf3848f31afb948856639dca79ff'
+size = 89666
+filename = 'pool/main/p/python-oauthlib/python3-oauthlib_3.2.2-1_all.deb'
+
+[[packages]]
+name = 'python3-pefile'
+version = '2023.2.7-3'
+arch = 'all'
+auto = true
+sha256 = 'cc1bed11dd4d485e402c2c071014f1774b23b9bbedc1a90d944dad531f898f6a'
+size = 66476
+filename = 'pool/universe/p/python-pefile/python3-pefile_2023.2.7-3_all.deb'
+
+[[packages]]
+name = 'python3-pkg-resources'
+version = '68.1.2-2ubuntu1.2'
+arch = 'all'
+sha256 = '13caaa69d5ba8b02e90087d4bcef714c0581e591e820804d15d12f582055147a'
+size = 167914
+filename = 'pool/main/s/setuptools/python3-pkg-resources_68.1.2-2ubuntu1.2_all.deb'
+
+[[packages]]
+name = 'python3-pygments'
+version = '2.17.2+dfsg-1'
+arch = 'all'
+sha256 = 'c26c308f21f99cd7543bc71e9a31cebff8a1eb0077b02800b73bf43dfd616ad0'
+size = 819086
+filename = 'pool/main/p/pygments/python3-pygments_2.17.2+dfsg-1_all.deb'
+
+[[packages]]
+name = 'python3-pyparsing'
+version = '3.1.1-1'
+arch = 'all'
+auto = true
+sha256 = 'ec2395b1fe34a7a828f5cfabc4262217f6a86fb6ecb993fc18fbad3fc9edabba'
+size = 86192
+filename = 'pool/main/p/pyparsing/python3-pyparsing_3.1.1-1_all.deb'
+
+[[packages]]
+name = 'python3-rich'
+version = '13.7.1-1'
+arch = 'all'
+sha256 = 'd2a2328cf69b70016b62db88bb60bd567c2231fcbe697f3f397ca206b7d056c8'
+size = 189238
+filename = 'pool/main/r/rich/python3-rich_13.7.1-1_all.deb'
+
+[[packages]]
+name = 'python3-rpm'
+version = '4.18.2+dfsg-2.1build2'
+arch = 'amd64'
+auto = true
+sha256 = 'ebb6bfbdca8cd40f466b2202df7a03c7efe41ae5696b48aaf7bbdb76b2fba58a'
+size = 49634
+filename = 'pool/universe/r/rpm/python3-rpm_4.18.2+dfsg-2.1build2_amd64.deb'
+
+[[packages]]
+name = 'python3-six'
+version = '1.16.0-4'
+arch = 'all'
+auto = true
+sha256 = '54e6bb624a89feccbcf6bc16f0641b9aa24231dd1988d4e0b50f430b44a7a1ae'
+size = 12410
+filename = 'pool/main/s/six/python3-six_1.16.0-4_all.deb'
+
+[[packages]]
+name = 'python3-unbound'
+version = '1.19.2-1ubuntu3.12'
+arch = 'amd64'
+auto = true
+sha256 = '09166674bef5773c2170126f5a3e2a67fd63e0d889f1715bdd827b55509923e7'
+size = 56698
+filename = 'pool/universe/u/unbound/python3-unbound_1.19.2-1ubuntu3.12_amd64.deb'
+
+[[packages]]
+name = 'python3-wadllib'
+version = '1.3.6-5'
+arch = 'all'
+auto = true
+sha256 = '39d92d3a942b42a7a96e08ac09d20cbacb9138c407bdff02aec5ac4379159fe4'
+size = 35856
+filename = 'pool/main/p/python-wadllib/python3-wadllib_1.3.6-5_all.deb'
+
+[[packages]]
+name = 'python3-yaml'
+version = '6.0.1-2build2'
+arch = 'amd64'
+sha256 = '315e59500af855f23ee4e95525b99009bd798c4d2658af8eb4b2d66a8a91ec23'
+size = 122568
+filename = 'pool/main/p/pyyaml/python3-yaml_6.0.1-2build2_amd64.deb'
+
+[[packages]]
+name = 'python3.12'
+version = '3.12.3-1ubuntu0.17'
+arch = 'amd64'
+sha256 = '6745c9463432e619d7402b117ad4ac86c31dcd3999ba20daa9e395f6f9909d86'
+size = 650732
+filename = 'pool/main/p/python3.12/python3.12_3.12.3-1ubuntu0.17_amd64.deb'
+
+[[packages]]
+name = 'python3.12-minimal'
+version = '3.12.3-1ubuntu0.17'
+arch = 'amd64'
+sha256 = 'd452689b9660845345a4c3e05e4ad82c082d5474e04031b7aa47f1a6d5610a6e'
+size = 2334634
+filename = 'pool/main/p/python3.12/python3.12-minimal_3.12.3-1ubuntu0.17_amd64.deb'
+
+[[packages]]
+name = 'readline-common'
+version = '8.2-4build1'
+arch = 'all'
+sha256 = '879bfd7f8a9bc4c0f7cdc777cdd8bc6de5f8c4a2ac80c060322a1b22f13504bb'
+size = 56484
+filename = 'pool/main/r/readline/readline-common_8.2-4build1_all.deb'
+
+[[packages]]
+name = 'rpcsvc-proto'
+version = '1.4.2-0ubuntu7'
+arch = 'amd64'
+auto = true
+sha256 = '7eb710fe148d224c159ddec1ceb0ba53ead52a80a6793dcdae1474acf20d8f71'
+size = 67446
+filename = 'pool/main/r/rpcsvc-proto/rpcsvc-proto_1.4.2-0ubuntu7_amd64.deb'
+
+[[packages]]
+name = 'rpm'
+version = '4.18.2+dfsg-2.1build2'
+arch = 'amd64'
+sha256 = 'aa01909d18eb036c641ba7707d0e5f32a3263e65430b730b0c55c2b2622463c3'
+size = 161282
+filename = 'pool/universe/r/rpm/rpm_4.18.2+dfsg-2.1build2_amd64.deb'
+
+[[packages]]
+name = 'rpm-common'
+version = '4.18.2+dfsg-2.1build2'
+arch = 'amd64'
+auto = true
+sha256 = '579db09f30cb0497e1a66d94433d72d572aef420728f080dc541e48126bcb28c'
+size = 33992
+filename = 'pool/universe/r/rpm/rpm-common_4.18.2+dfsg-2.1build2_amd64.deb'
+
+[[packages]]
+name = 'rpm2cpio'
+version = '4.18.2+dfsg-2.1build2'
+arch = 'amd64'
+auto = true
+sha256 = 'c884b6ef5e353182d46a69a2af23fa1bdade597a59df0637f94cdc464add2f6a'
+size = 10344
+filename = 'pool/universe/r/rpm/rpm2cpio_4.18.2+dfsg-2.1build2_amd64.deb'
+
+[[packages]]
+name = 'rsyslog'
+version = '8.2312.0-3ubuntu9.4'
+arch = 'amd64'
+sha256 = '29dd0e9f7be2543c26f7aa15e77567ff8229ba3a001f4c32e37208aae9237280'
+size = 511396
+filename = 'pool/main/r/rsyslog/rsyslog_8.2312.0-3ubuntu9.4_amd64.deb'
+
+[[packages]]
+name = 'sbsigntool'
+version = '0.9.4-3.1ubuntu7'
+arch = 'amd64'
+auto = true
+sha256 = 'ae14776b92b5ae136c1a122086eadedd2110075319df4f54632fba717c85c35f'
+size = 52398
+filename = 'pool/main/s/sbsigntool/sbsigntool_0.9.4-3.1ubuntu7_amd64.deb'
+
+[[packages]]
+name = 'secureboot-db'
+version = '1.9build1'
+arch = 'amd64'
+auto = true
+sha256 = 'efc42b7b4b9c4a5ea8fe44d919b7844687ebb262095b76330d6e5366283ed786'
+size = 18994
+filename = 'pool/main/s/secureboot-db/secureboot-db_1.9build1_amd64.deb'
+
+[[packages]]
+name = 'sed'
+version = '4.9-2ubuntu0.24.04.1'
+arch = 'amd64'
+sha256 = '5406c0950df2653be3d4acaf9f169c51d30cf4a617b63423e64d2853b0d72b5c'
+size = 193590
+filename = 'pool/main/s/sed/sed_4.9-2ubuntu0.24.04.1_amd64.deb'
+
+[[packages]]
+name = 'sensible-utils'
+version = '0.0.22'
+arch = 'all'
+sha256 = '410c29ff82c6916d14e235b511287e67a45cb78d509b19aab48608acdc941254'
+size = 22462
+filename = 'pool/main/s/sensible-utils/sensible-utils_0.0.22_all.deb'
+
+[[packages]]
+name = 'sgml-base'
+version = '1.31'
+arch = 'all'
+auto = true
+sha256 = 'b112268e2feca483398805e92e29e31b07592ddbc4bb021bd5f8f64f8042ca86'
+size = 11446
+filename = 'pool/main/s/sgml-base/sgml-base_1.31_all.deb'
+
+[[packages]]
+name = 'shared-mime-info'
+version = '2.4-4'
+arch = 'amd64'
+sha256 = '7a774ea291ab99bfa987866c6b68e825531eeea7c8a732dd47d14cf480453fda'
+size = 473572
+filename = 'pool/main/s/shared-mime-info/shared-mime-info_2.4-4_amd64.deb'
+
+[[packages]]
+name = 'shim-signed'
+version = '1.58+15.8-0ubuntu1'
+arch = 'amd64'
+sha256 = 'ba9b5d80e5d886c30664f2bebfb5c2fcce3b9b40f16fc46cba49c19a91c8059c'
+size = 664576
+filename = 'pool/main/s/shim-signed/shim-signed_1.58+15.8-0ubuntu1_amd64.deb'
+
+[[packages]]
+name = 'sqlite3'
+version = '3.45.1-1ubuntu2.9'
+arch = 'amd64'
+auto = true
+sha256 = 'd1de443755cd29d3d1ef60ae26dfa68701abbdeb256d946390b1435629588077'
+size = 144010
+filename = 'pool/main/s/sqlite3/sqlite3_3.45.1-1ubuntu2.9_amd64.deb'
+
+[[packages]]
+name = 'squashfs-tools'
+version = '1:4.6.1-1build1'
+arch = 'amd64'
+auto = true
+sha256 = '87fae263846bab255d4a51ad9fc623685497ad830db60758dde39589c9fdadcb'
+size = 189326
+filename = 'pool/main/s/squashfs-tools/squashfs-tools_4.6.1-1build1_amd64.deb'
+
+[[packages]]
+name = 'ssh-import-id'
+version = '5.11-0ubuntu2.24.04.1'
+arch = 'all'
+auto = true
+sha256 = '97bb2840a271ee0573da934ce1811f961e4b844fe876e34602b4661db25135b5'
+size = 10140
+filename = 'pool/main/s/ssh-import-id/ssh-import-id_5.11-0ubuntu2.24.04.1_all.deb'
+
+[[packages]]
+name = 'sudo'
+version = '1.9.15p5-3ubuntu5.24.04.4'
+arch = 'amd64'
+sha256 = 'deaf622cdfa623d3efca7b797e38ceae461769b2ec427e8ecd8e6c0fcb745f3c'
+size = 948984
+filename = 'pool/main/s/sudo/sudo_1.9.15p5-3ubuntu5.24.04.4_amd64.deb'
+
+[[packages]]
+name = 'systemd'
+version = '255.4-1ubuntu8.18'
+arch = 'amd64'
+sha256 = 'ba37e7dc1e33690d94a1063543d27f9b17c013a20791c3315b2423fbf9e7ae7b'
+size = 3474856
+filename = 'pool/main/s/systemd/systemd_255.4-1ubuntu8.18_amd64.deb'
+
+[[packages]]
+name = 'systemd-container'
+version = '255.4-1ubuntu8.18'
+arch = 'amd64'
+auto = true
+sha256 = '4692e521e9330c8d87427ffbeeed3b21d487857804dbdf630df650ba0f2b6573'
+size = 417242
+filename = 'pool/main/s/systemd/systemd-container_255.4-1ubuntu8.18_amd64.deb'
+
+[[packages]]
+name = 'systemd-dev'
+version = '255.4-1ubuntu8.18'
+arch = 'all'
+sha256 = '08a19c4b503e54945510fac8db363782095b7cd68f017ffc60e758f24d4c82d3'
+size = 107102
+filename = 'pool/main/s/systemd/systemd-dev_255.4-1ubuntu8.18_all.deb'
+
+[[packages]]
+name = 'systemd-hwe-hwdb'
+version = '255.1.7'
+arch = 'all'
+sha256 = '60d104ea0afd444ec73a0372d0c04043e2bce98d9c8875afbf134caffe4b29a7'
+size = 3716
+filename = 'pool/main/s/systemd-hwe/systemd-hwe-hwdb_255.1.7_all.deb'
+
+[[packages]]
+name = 'systemd-resolved'
+version = '255.4-1ubuntu8.18'
+arch = 'amd64'
+sha256 = '8edd8ae2bd440ff9e04dd201a1bfed87ec789a1184fa0377769f3ae73371fbb9'
+size = 296494
+filename = 'pool/main/s/systemd/systemd-resolved_255.4-1ubuntu8.18_amd64.deb'
+
+[[packages]]
+name = 'systemd-sysv'
+version = '255.4-1ubuntu8.18'
+arch = 'amd64'
+sha256 = '6e16b759af4f32dfca76f20ce69f70a8bddf9078ad7ffb1f3469b95d93ac379c'
+size = 11892
+filename = 'pool/main/s/systemd/systemd-sysv_255.4-1ubuntu8.18_amd64.deb'
+
+[[packages]]
+name = 'systemd-timesyncd'
+version = '255.4-1ubuntu8.18'
+arch = 'amd64'
+sha256 = '5b993b5377bd4d1a842b1f3870eb1452331c8a2e93395f930f0538b0ba603cdf'
+size = 35286
+filename = 'pool/main/s/systemd/systemd-timesyncd_255.4-1ubuntu8.18_amd64.deb'
+
+[[packages]]
+name = 'sysvinit-utils'
+version = '3.08-6ubuntu3'
+arch = 'amd64'
+sha256 = '03cf5c9c28a5d186fb7f5214e464f831ff28177695cbb61e66083237267a047e'
+size = 34170
+filename = 'pool/main/s/sysvinit/sysvinit-utils_3.08-6ubuntu3_amd64.deb'
+
+[[packages]]
+name = 'tar'
+version = '1.35+dfsg-3ubuntu0.4'
+arch = 'amd64'
+sha256 = 'fdf41a87936824e50c8ac11b0b22d1395aeb0754feef2dae5575b5d5a93793ec'
+size = 256392
+filename = 'pool/main/t/tar/tar_1.35+dfsg-3ubuntu0.4_amd64.deb'
+
+[[packages]]
+name = 'tex-common'
+version = '6.18'
+arch = 'all'
+auto = true
+sha256 = '12040ad68843b3b58eba1baec6b1972673153827e623e5f2748a90b0e706ad9d'
+size = 32768
+filename = 'pool/universe/t/tex-common/tex-common_6.18_all.deb'
+
+[[packages]]
+name = 'texinfo'
+version = '7.1-3build2'
+arch = 'all'
+auto = true
+sha256 = 'd45be908b080a764422bf8dc337381b7ba697e4dae0fd59a862f97588a9ef71a'
+size = 1272972
+filename = 'pool/universe/t/texinfo/texinfo_7.1-3build2_all.deb'
+
+[[packages]]
+name = 'texinfo-lib'
+version = '7.1-3build2'
+arch = 'amd64'
+auto = true
+sha256 = 'f583b109e8450309deec697639c6dc019eda24f1c38fdabdaa96b843a232cbbb'
+size = 132830
+filename = 'pool/universe/t/texinfo/texinfo-lib_7.1-3build2_amd64.deb'
+
+[[packages]]
+name = 'thermald'
+version = '2.5.6-2ubuntu0.24.04.6'
+arch = 'amd64'
+auto = true
+sha256 = '65773459f68e2f43dbf60dd67da9cab6d9bb3eb64aba3ba456502134f9b82eb8'
+size = 214096
+filename = 'pool/main/t/thermald/thermald_2.5.6-2ubuntu0.24.04.6_amd64.deb'
+
+[[packages]]
+name = 'tzdata'
+version = '2026e-0ubuntu0.24.04.1'
+arch = 'all'
+sha256 = '2f6794a7f31753fc947d9ac02ff03ea46510f34864f9d132a93d7b105e3c4447'
+size = 282136
+filename = 'pool/main/t/tzdata/tzdata_2026e-0ubuntu0.24.04.1_all.deb'
+
+[[packages]]
+name = 'ubuntu-keyring'
+version = '2023.11.28.1'
+arch = 'all'
+sha256 = '36de43b15853ccae0028e9a767613770c704833f82586f28eb262f0311adb8a8'
+size = 11124
+filename = 'pool/main/u/ubuntu-keyring/ubuntu-keyring_2023.11.28.1_all.deb'
+
+[[packages]]
+name = 'ubuntu-minimal'
+version = '1.539.2'
+arch = 'amd64'
+sha256 = 'b7e0cf2ef11094c7169de2cae11d6745f68e2044386b1473ec15a45ea269c6ae'
+size = 11090
+filename = 'pool/main/u/ubuntu-meta/ubuntu-minimal_1.539.2_amd64.deb'
+
+[[packages]]
+name = 'ubuntu-pro-client'
+version = '38ubuntu0~24.04'
+arch = 'amd64'
+sha256 = 'ca79c208feedf4e49ec7165a4a36f9a648b77b0e5d7f443c728c1478ef45f84d'
+size = 259430
+filename = 'pool/main/u/ubuntu-advantage-tools/ubuntu-pro-client_38ubuntu0~24.04_amd64.deb'
+
+[[packages]]
+name = 'ubuntu-pro-client-l10n'
+version = '38ubuntu0~24.04'
+arch = 'amd64'
+sha256 = 'a68e70663ed3b7afa40614120a7af1bd924d12e668057449518a4d6660080d62'
+size = 19818
+filename = 'pool/main/u/ubuntu-advantage-tools/ubuntu-pro-client-l10n_38ubuntu0~24.04_amd64.deb'
+
+[[packages]]
+name = 'ucf'
+version = '3.0043+nmu1'
+arch = 'all'
+sha256 = '397e541af11db776ed7facf1674ee37b56e7de51348c9f077d7a283912c4b458'
+size = 56522
+filename = 'pool/main/u/ucf/ucf_3.0043+nmu1_all.deb'
+
+[[packages]]
+name = 'udev'
+version = '255.4-1ubuntu8.18'
+arch = 'amd64'
+sha256 = '1d7cadb0638e46995c1320d9c14fde7f776803e1a189d9fc4e896b30c169c15c'
+size = 1875008
+filename = 'pool/main/s/systemd/udev_255.4-1ubuntu8.18_amd64.deb'
+
+[[packages]]
+name = 'uidmap'
+version = '1:4.13+dfsg1-4ubuntu3.2'
+arch = 'amd64'
+sha256 = 'a80cb7f72dd18c73cbb0b07b7fbe855504f26bfafae072a9b3d125c89d499b9e'
+size = 26006
+filename = 'pool/main/s/shadow/uidmap_4.13+dfsg1-4ubuntu3.2_amd64.deb'
+
+[[packages]]
+name = 'upower'
+version = '1.90.3-1'
+arch = 'amd64'
+auto = true
+sha256 = 'f2dd39ae2bf0940a70022815b76ca3ca906168b355397df791c3763a27235509'
+size = 84388
+filename = 'pool/main/u/upower/upower_1.90.3-1_amd64.deb'
+
+[[packages]]
+name = 'usbmuxd'
+version = '1.1.1-5~exp3ubuntu2.1'
+arch = 'amd64'
+auto = true
+sha256 = '9d4f32d5d4dd7c56943414d901bb476aac16e97dcab6fab47f1fe5c13339af82'
+size = 42298
+filename = 'pool/main/u/usbmuxd/usbmuxd_1.1.1-5~exp3ubuntu2.1_amd64.deb'
+
+[[packages]]
+name = 'util-linux'
+version = '2.39.3-9ubuntu6.6'
+arch = 'amd64'
+sha256 = '08eb17ba3b83378ed1e73d8335d0ce03b429c0bbeb07e374f536234edab02465'
+size = 1128326
+filename = 'pool/main/u/util-linux/util-linux_2.39.3-9ubuntu6.6_amd64.deb'
+
+[[packages]]
+name = 'uuid-runtime'
+version = '2.39.3-9ubuntu6.6'
+arch = 'amd64'
+sha256 = '3517a3ae6cb6c6ad8ef9daa7fd95639d83abaa4f67859ba95fe444a4f25e6f6b'
+size = 33066
+filename = 'pool/main/u/util-linux/uuid-runtime_2.39.3-9ubuntu6.6_amd64.deb'
+
+[[packages]]
+name = 'vim-common'
+version = '2:9.1.0016-1ubuntu7.20'
+arch = 'all'
+sha256 = 'c5d612fc90715eb91bf887601d2e3f96c936cec5cd6c1d17eec17bfc4fe57f37'
+size = 388550
+filename = 'pool/main/v/vim/vim-common_9.1.0016-1ubuntu7.20_all.deb'
+
+[[packages]]
+name = 'vim-tiny'
+version = '2:9.1.0016-1ubuntu7.20'
+arch = 'amd64'
+sha256 = 'c34fc5f03822e36ac2812d8d59eeb20aaeb5b018491b049f5d94285991c36cb2'
+size = 806334
+filename = 'pool/main/v/vim/vim-tiny_9.1.0016-1ubuntu7.20_amd64.deb'
+
+[[packages]]
+name = 'wget'
+version = '1.21.4-1ubuntu4.5'
+arch = 'amd64'
+auto = true
+sha256 = '2aa5a734b21b49ff6bd2239546b3f88275f8abb55dd8a984249e6cd0c1173a92'
+size = 334118
+filename = 'pool/main/w/wget/wget_1.21.4-1ubuntu4.5_amd64.deb'
+
+[[packages]]
+name = 'whiptail'
+version = '0.52.24-2ubuntu2'
+arch = 'amd64'
+sha256 = '9e19741a81d81810d3401d2ea822daebdcbece5bbde0f5f59ede4a3f8ecdc6aa'
+size = 17998
+filename = 'pool/main/n/newt/whiptail_0.52.24-2ubuntu2_amd64.deb'
+
+[[packages]]
+name = 'wireless-regdb'
+version = '2026.05.30-0ubuntu1~24.04.1'
+arch = 'all'
+auto = true
+sha256 = 'e4ee541d99f009f1225100fead946907afe3ad9b614fd5707f7363d7a9c03d39'
+size = 7714
+filename = 'pool/main/w/wireless-regdb/wireless-regdb_2026.05.30-0ubuntu1~24.04.1_all.deb'
+
+[[packages]]
+name = 'xauth'
+version = '1:1.1.2-1build1'
+arch = 'amd64'
+auto = true
+sha256 = '037e70571f39384e28c4ad0db07b44de11f0911ee6c02445560979b417012650'
+size = 25594
+filename = 'pool/main/x/xauth/xauth_1.1.2-1build1_amd64.deb'
+
+[[packages]]
+name = 'xdg-user-dirs'
+version = '0.18-1build1'
+arch = 'amd64'
+sha256 = '98d8ee10654485b5ce515468e5d2e783337e03039889afe0107ead11c55463e8'
+size = 18382
+filename = 'pool/main/x/xdg-user-dirs/xdg-user-dirs_0.18-1build1_amd64.deb'
+
+[[packages]]
+name = 'xkb-data'
+version = '2.41-2ubuntu1.1'
+arch = 'all'
+sha256 = 'e99f2a0b4c56cdf35dec489e56b6a8418826cab8ce6306ec6d0bd98e2cd0014a'
+size = 397328
+filename = 'pool/main/x/xkeyboard-config/xkb-data_2.41-2ubuntu1.1_all.deb'
+
+[[packages]]
+name = 'xml-core'
+version = '0.19'
+arch = 'all'
+auto = true
+sha256 = '0775fdd720d5ed81250da73a1d825a863be7a997122ae11077c89db37d82cb6d'
+size = 20340
+filename = 'pool/main/x/xml-core/xml-core_0.19_all.deb'
+
+[[packages]]
+name = 'xxd'
+version = '2:9.1.0016-1ubuntu7.20'
+arch = 'amd64'
+sha256 = 'abe2a776ec6472e6b9b0a8497d3c2e8007f9863092dfd1448f4a68d0c25af750'
+size = 66190
+filename = 'pool/main/v/vim/xxd_9.1.0016-1ubuntu7.20_amd64.deb'
+
+[[packages]]
+name = 'xz-utils'
+version = '5.6.1+really5.4.5-1ubuntu0.4'
+arch = 'amd64'
+auto = true
+sha256 = '18ef3c30308990626cfbda8b6336ef6ef5a412d1991bdad0cdaa226fd2041ffe'
+size = 267426
+filename = 'pool/main/x/xz-utils/xz-utils_5.6.1+really5.4.5-1ubuntu0.4_amd64.deb'
+
+[[packages]]
+name = 'zlib1g'
+version = '1:1.3.dfsg-3.1ubuntu2.3'
+arch = 'amd64'
+sha256 = '376249c8de139568221dbb242318cc8cb8f02299e3a62b7432948e1754fbddf9'
+size = 63158
+filename = 'pool/main/z/zlib/zlib1g_1.3.dfsg-3.1ubuntu2.3_amd64.deb'
+
+[[packages]]
+name = 'zstd'
+version = '1.5.5+dfsg2-2build1.1'
+arch = 'amd64'
+auto = true
+sha256 = 'd7667f83e3a2caeaaecaca464d542ee6ccf537259a479622796c84afc96d6032'
+size = 644020
+filename = 'pool/main/libz/libzstd/zstd_1.5.5+dfsg2-2build1.1_amd64.deb'
+
+[[packages]]
+name = 'zypper'
+version = '1.14.68-1build2'
+arch = 'amd64'
+auto = true
+sha256 = '9d3170d35fd659bf57522d0037b87cdeee51907f28ba9ca38f18080bedb10acd'
+size = 906248
+filename = 'pool/universe/z/zypper/zypper_1.14.68-1build2_amd64.deb'
+
+[[packages]]
+name = 'zypper-common'
+version = '1.14.68-1build2'
+arch = 'all'
+auto = true
+sha256 = '84258c4ec5498307e324c3a72634a2bdd5c722b38402b2de1f46896dbbfb8643'
+size = 770550
+filename = 'pool/universe/z/zypper/zypper-common_1.14.68-1build2_all.deb'
+
+[disk]
+size = ''
+seed = '85644474-538e-4d03-a8e5-c9f6adaa6f17'
+disk_bytes = 3038773248
+esp_bytes = 536870912
+root_bytes = 2499805184
+shim = 'shimx64.efi.signed.latest'
+
+[[disk_tools]]
+name = 'base-files'
+version = '14ubuntu6.3'
+arch = 'amd64'
+sha256 = '2dbda984e7036988cb7e1051c88884188056bd190422b720bd5039036a8cdacb'
+size = 74706
+filename = 'pool/main/b/base-files/base-files_14ubuntu6.3_amd64.deb'
+
+[[disk_tools]]
+name = 'base-passwd'
+version = '3.6.8'
+arch = 'amd64'
+sha256 = '226c75127e46de2bbd8a329ac7e55781ede395ab8a9be0f269250b24c81b9c36'
+size = 54908
+filename = 'pool/main/b/base-passwd/base-passwd_3.6.8_amd64.deb'
+
+[[disk_tools]]
+name = 'bash'
+version = '5.3-2ubuntu1'
+arch = 'amd64'
+sha256 = '82d4aba3490578089d399921bf6444ad848468a23f2cb37262625b28e3615a76'
+size = 859874
+filename = 'pool/main/b/bash/bash_5.3-2ubuntu1_amd64.deb'
+
+[[disk_tools]]
+name = 'coreutils'
+version = '9.5-1ubuntu2+0.0.0~ubuntu25'
+arch = 'all'
+sha256 = '048eed9011f2dab8260beec1246994118e5406b740c81020e4d7f556ea32fcdf'
+size = 3060
+filename = 'pool/main/c/coreutils-from/coreutils_9.5-1ubuntu2+0.0.0~ubuntu25_all.deb'
+
+[[disk_tools]]
+name = 'coreutils-from-uutils'
+version = '0.0.0~ubuntu25'
+arch = 'all'
+sha256 = 'fd89943a93fdb3e2746faff8fe1bb23106dbdd6c891df0f50fe2f8b42d6f089d'
+size = 7124
+filename = 'pool/main/c/coreutils-from/coreutils-from-uutils_0.0.0~ubuntu25_all.deb'
+
+[[disk_tools]]
+name = 'dash'
+version = '0.5.12-12ubuntu3'
+arch = 'amd64'
+sha256 = '563091a9b615a5a59951c2cc4478163d099df366a051113e8ce5bb2baab7f0c8'
+size = 96008
+filename = 'pool/main/d/dash/dash_0.5.12-12ubuntu3_amd64.deb'
+
+[[disk_tools]]
+name = 'debconf'
+version = '1.5.92'
+arch = 'all'
+sha256 = '025984be5dc70b32e02c8a668fdcceba674173bbda4a3e7ff93fac800dcdd122'
+size = 127278
+filename = 'pool/main/d/debconf/debconf_1.5.92_all.deb'
+
+[[disk_tools]]
+name = 'debianutils'
+version = '5.23.2build1'
+arch = 'amd64'
+sha256 = 'eb155f0a9531b5f3b1c06e0e415c4cd7e01777e7714cf51ac094fa6afa01638f'
+size = 93254
+filename = 'pool/main/d/debianutils/debianutils_5.23.2build1_amd64.deb'
+
+[[disk_tools]]
+name = 'diffutils'
+version = '1:3.12-1ubuntu0.1'
+arch = 'amd64'
+sha256 = '0d4a3ad7fc06ddf73c250db2c33fb09e6eefd80224d49b6e6e9ee25b65f4ccde'
+size = 176296
+filename = 'pool/main/d/diffutils/diffutils_3.12-1ubuntu0.1_amd64.deb'
+
+[[disk_tools]]
+name = 'dosfstools'
+version = '4.2-1.2build1'
+arch = 'amd64'
+sha256 = '6b1b2bba6458ca4444cae467db7faff6fd2f350373a95be23333d76dd019c58f'
+size = 87860
+filename = 'pool/main/d/dosfstools/dosfstools_4.2-1.2build1_amd64.deb'
+
+[[disk_tools]]
+name = 'dpkg'
+version = '1.23.7ubuntu1'
+arch = 'amd64'
+sha256 = '6e0ee5877c0d27b0d8fbe36387035e8f03074eed055112595ab2e85ac8b5711e'
+size = 1284540
+filename = 'pool/main/d/dpkg/dpkg_1.23.7ubuntu1_amd64.deb'
+
+[[disk_tools]]
+name = 'e2fsprogs'
+version = '1.47.2-3ubuntu4'
+arch = 'amd64'
+sha256 = 'a4343a8c026e1ca8e2e76a5d01abb8c2d6381961a1766b2d2363e3e23cc362ca'
+size = 613002
+filename = 'pool/main/e/e2fsprogs/e2fsprogs_1.47.2-3ubuntu4_amd64.deb'
+
+[[disk_tools]]
+name = 'fdisk'
+version = '2.41.3-3ubuntu2.2'
+arch = 'amd64'
+sha256 = '1789910902f6c260e5345440fd86b00ac0f34c69795a6f2be67cd4ab3e38fa2b'
+size = 139076
+filename = 'pool/main/u/util-linux/fdisk_2.41.3-3ubuntu2.2_amd64.deb'
+
+[[disk_tools]]
+name = 'findutils'
+version = '4.10.0-3build2'
+arch = 'amd64'
+sha256 = '546d6b0c2b2f5c61494ee5d11aa1b49476213af27a66edd9e05bb3ef00940557'
+size = 307422
+filename = 'pool/main/f/findutils/findutils_4.10.0-3build2_amd64.deb'
+
+[[disk_tools]]
+name = 'gcc-16-base'
+version = '16-20260322-1ubuntu1'
+arch = 'amd64'
+sha256 = '281b3188840a7abdca85a02eb2609b0efad852e8994b3804a0e4227ec4ec3f90'
+size = 38296
+filename = 'pool/main/g/gcc-16/gcc-16-base_16-20260322-1ubuntu1_amd64.deb'
+
+[[disk_tools]]
+name = 'gnu-coreutils'
+version = '9.7-3ubuntu2.1'
+arch = 'amd64'
+sha256 = 'd9a6724f507759ac06d8b0214e4d31d67a4e6647be4d770a70a1d43041be5fa3'
+size = 1338766
+filename = 'pool/main/c/coreutils/gnu-coreutils_9.7-3ubuntu2.1_amd64.deb'
+
+[[disk_tools]]
+name = 'grep'
+version = '3.12-1'
+arch = 'amd64'
+sha256 = 'fc23170281e0455ab02ab8b0041eac4b3f46a3ae9df165c117999260ccbc093a'
+size = 167746
+filename = 'pool/main/g/grep/grep_3.12-1_amd64.deb'
+
+[[disk_tools]]
+name = 'gzip'
+version = '1.14-1~exp2ubuntu1.1'
+arch = 'amd64'
+sha256 = 'b08620d8fdb83fdc8a5e32bb066c43ab0fd68f467faf6148374dc94b15f2810b'
+size = 105530
+filename = 'pool/main/g/gzip/gzip_1.14-1~exp2ubuntu1.1_amd64.deb'
+
+[[disk_tools]]
+name = 'hostname'
+version = '3.25build1'
+arch = 'amd64'
+sha256 = 'fdae0a5b58249fc43cd705eb6e8e20bb1e8af7dbb1fa3a90e90eb091218c5a28'
+size = 11168
+filename = 'pool/main/h/hostname/hostname_3.25build1_amd64.deb'
+
+[[disk_tools]]
+name = 'init-system-helpers'
+version = '1.69'
+arch = 'all'
+sha256 = '49c68d09ceaaf5198966cf1e077ae9bf23d345189cb90e564bcd6594fd83a9fd'
+size = 39536
+filename = 'pool/main/i/init-system-helpers/init-system-helpers_1.69_all.deb'
+
+[[disk_tools]]
+name = 'libacl1'
+version = '2.3.2-2'
+arch = 'amd64'
+sha256 = '77f8d49c031182bbd6c4fe4ec9ad49edb5d4607f2dac795fc6932dce0e8f541e'
+size = 16752
+filename = 'pool/main/a/acl/libacl1_2.3.2-2_amd64.deb'
+
+[[disk_tools]]
+name = 'libaio1t64'
+version = '0.3.113-8build1'
+arch = 'amd64'
+sha256 = 'b8e32a2b871e65a85b3dd882b096a0a3020006bea74233479b0b08543b6808df'
+size = 7356
+filename = 'pool/main/liba/libaio/libaio1t64_0.3.113-8build1_amd64.deb'
+
+[[disk_tools]]
+name = 'libarchive13t64'
+version = '3.8.5-1ubuntu2.3'
+arch = 'amd64'
+sha256 = '0e4e57918da8bf8ba56460d00d82a5cf27c303f000f10ab4c40c51aa181cc58a'
+size = 397154
+filename = 'pool/main/liba/libarchive/libarchive13t64_3.8.5-1ubuntu2.3_amd64.deb'
+
+[[disk_tools]]
+name = 'libatomic1'
+version = '16-20260322-1ubuntu1'
+arch = 'amd64'
+sha256 = '82fa61135e7154d7958feaa91ec1808a688eb1e0e06822ab35e99e2480feb148'
+size = 11396
+filename = 'pool/main/g/gcc-16/libatomic1_16-20260322-1ubuntu1_amd64.deb'
+
+[[disk_tools]]
+name = 'libattr1'
+version = '1:2.5.2-4ubuntu0.1'
+arch = 'amd64'
+sha256 = 'c10b6191e2c58c110af0d648cbbde2e55c5cfa30326c5c6051bdcf0a12ec2d21'
+size = 12030
+filename = 'pool/main/a/attr/libattr1_2.5.2-4ubuntu0.1_amd64.deb'
+
+[[disk_tools]]
+name = 'libaudit-common'
+version = '1:4.1.2-1ubuntu0.1'
+arch = 'all'
+sha256 = '2dc79ab6b5bca3602f93cf1beb0b53e5db7481058b086e6398f47f1b238259cc'
+size = 4958
+filename = 'pool/main/a/audit/libaudit-common_4.1.2-1ubuntu0.1_all.deb'
+
+[[disk_tools]]
+name = 'libaudit1'
+version = '1:4.1.2-1ubuntu0.1'
+arch = 'amd64'
+sha256 = '17901d46cb54e0c1b61b58554facf6186d285666bf0d43f9622f6af08e6c12c3'
+size = 55114
+filename = 'pool/main/a/audit/libaudit1_4.1.2-1ubuntu0.1_amd64.deb'
+
+[[disk_tools]]
+name = 'libblkid1'
+version = '2.41.3-3ubuntu2.2'
+arch = 'amd64'
+sha256 = '929ebedb610fa4dfa16cada763cea7e8ed4bd37c68573563410614189bd4e537'
+size = 126098
+filename = 'pool/main/u/util-linux/libblkid1_2.41.3-3ubuntu2.2_amd64.deb'
+
+[[disk_tools]]
+name = 'libbz2-1.0'
+version = '1.0.8-6ubuntu0.1'
+arch = 'amd64'
+sha256 = 'f4a008f8219118acb7d5e0356d615f4fc6829a9f5a838394d0f7e101e9c5ebf8'
+size = 36158
+filename = 'pool/main/b/bzip2/libbz2-1.0_1.0.8-6ubuntu0.1_amd64.deb'
+
+[[disk_tools]]
+name = 'libc-bin'
+version = '2.43-2ubuntu2.7'
+arch = 'amd64'
+sha256 = 'c0393ea4fa3c45cefe0351db369d3a4a459edc8045856f2e3612ca17e77b2797'
+size = 701250
+filename = 'pool/main/g/glibc/libc-bin_2.43-2ubuntu2.7_amd64.deb'
+
+[[disk_tools]]
+name = 'libc-gconv-modules-extra'
+version = '2.43-2ubuntu2.7'
+arch = 'amd64'
+sha256 = '408ba056d39651c2489b59522a614276d7a96020c6a401e73cd0da7d771764b0'
+size = 1362930
+filename = 'pool/main/g/glibc/libc-gconv-modules-extra_2.43-2ubuntu2.7_amd64.deb'
+
+[[disk_tools]]
+name = 'libc6'
+version = '2.43-2ubuntu2.7'
+arch = 'amd64'
+sha256 = 'be83aefc14597fba683031a520f303950a7338b95d74decbe625faa51c49933e'
+size = 2104256
+filename = 'pool/main/g/glibc/libc6_2.43-2ubuntu2.7_amd64.deb'
+
+[[disk_tools]]
+name = 'libcap-ng0'
+version = '0.8.5-4build5'
+arch = 'amd64'
+sha256 = 'ef20434fbf03076d238155e937870cf389884ae81bd8c3569ff6043aef6da398'
+size = 14366
+filename = 'pool/main/libc/libcap-ng/libcap-ng0_0.8.5-4build5_amd64.deb'
+
+[[disk_tools]]
+name = 'libcom-err2'
+version = '1.47.2-3ubuntu4'
+arch = 'amd64'
+sha256 = '180b6ea0b9c07d4fd2ede79e29ee8eca830cd9384f856507e28dc24d1d3ae514'
+size = 27824
+filename = 'pool/main/e/e2fsprogs/libcom-err2_1.47.2-3ubuntu4_amd64.deb'
+
+[[disk_tools]]
+name = 'libcrypt1'
+version = '1:4.5.1-1'
+arch = 'amd64'
+sha256 = '57ab343c3dd28ce7101dc4e23de4e9d5bd3e58c6cb0ecd5ba0c42a877fc8868a'
+size = 90730
+filename = 'pool/main/libx/libxcrypt/libcrypt1_4.5.1-1_amd64.deb'
+
+[[disk_tools]]
+name = 'libdb5.3t64'
+version = '5.3.28+dfsg2-10ubuntu1'
+arch = 'amd64'
+sha256 = '823df284bbc343ae6e22d69dc14a39c31b6c81fc2bccdd9ed720b88af92fcfa4'
+size = 762574
+filename = 'pool/main/d/db5.3/libdb5.3t64_5.3.28+dfsg2-10ubuntu1_amd64.deb'
+
+[[disk_tools]]
+name = 'libdebconfclient0'
+version = '0.280ubuntu1'
+arch = 'amd64'
+sha256 = '21f699abaaa7624b0206573f69bf4f7a902d92863f2c9dfba497662c5713456b'
+size = 12384
+filename = 'pool/main/c/cdebconf/libdebconfclient0_0.280ubuntu1_amd64.deb'
+
+[[disk_tools]]
+name = 'libexpat1'
+version = '2.7.4-1ubuntu0.2'
+arch = 'amd64'
+sha256 = '0063e68d742facfd3c46d7d7df9eb0d85f13e0fc294908a4f138d45557607837'
+size = 98836
+filename = 'pool/main/e/expat/libexpat1_2.7.4-1ubuntu0.2_amd64.deb'
+
+[[disk_tools]]
+name = 'libext2fs2t64'
+version = '1.47.2-3ubuntu4'
+arch = 'amd64'
+sha256 = '0c58fa90fcb38c1bcc0dbce47b105c60c990128e0220b087f4513d82499d404e'
+size = 229694
+filename = 'pool/main/e/e2fsprogs/libext2fs2t64_1.47.2-3ubuntu4_amd64.deb'
+
+[[disk_tools]]
+name = 'libfdisk1'
+version = '2.41.3-3ubuntu2.2'
+arch = 'amd64'
+sha256 = '38c1e94e279ae2bee0e6dd2a7cb8787e2e549f792bf49bde5204dd60a8292441'
+size = 163734
+filename = 'pool/main/u/util-linux/libfdisk1_2.41.3-3ubuntu2.2_amd64.deb'
+
+[[disk_tools]]
+name = 'libffi8'
+version = '3.5.2-4'
+arch = 'amd64'
+sha256 = '4a7423124bbd459c0aa38b7389ec7802fa6899654767a95fc27de70967fedd48'
+size = 26348
+filename = 'pool/main/libf/libffi/libffi8_3.5.2-4_amd64.deb'
+
+[[disk_tools]]
+name = 'libfuse3-4'
+version = '3.18.2-1'
+arch = 'amd64'
+sha256 = '59ae972173e389eb981aaeae874b3d6aafe7eceff284f94e5c21ee1d049548c6'
+size = 92984
+filename = 'pool/main/f/fuse3/libfuse3-4_3.18.2-1_amd64.deb'
+
+[[disk_tools]]
+name = 'libgcc-s1'
+version = '16-20260322-1ubuntu1'
+arch = 'amd64'
+sha256 = '2fb4d81c14fdf34251639ae82f5181f9f98480ea16125d535571ac1be9db3065'
+size = 80312
+filename = 'pool/main/g/gcc-16/libgcc-s1_16-20260322-1ubuntu1_amd64.deb'
+
+[[disk_tools]]
+name = 'libglib2.0-0t64'
+version = '2.88.0-1ubuntu0.1'
+arch = 'amd64'
+sha256 = '7868fd4b24fd4b6e644a63685b6d0c282c6b636deac842d1455d71ff5c9ecd07'
+size = 1597886
+filename = 'pool/main/g/glib2.0/libglib2.0-0t64_2.88.0-1ubuntu0.1_amd64.deb'
+
+[[disk_tools]]
+name = 'libgmp10'
+version = '2:6.3.0+dfsg-5ubuntu2'
+arch = 'amd64'
+sha256 = 'a9bbe9d4a4bcd5875bbd0f53e67c379bc881d1c1a80522d51dfb4b107cc31819'
+size = 256686
+filename = 'pool/main/g/gmp/libgmp10_6.3.0+dfsg-5ubuntu2_amd64.deb'
+
+[[disk_tools]]
+name = 'libgnutls30t64'
+version = '3.8.12-2ubuntu1.1'
+arch = 'amd64'
+sha256 = 'b08d4e2842cd53dbe1565a46bd11d6f7ecb36bc08b236802ae4da744cae9f691'
+size = 1028572
+filename = 'pool/main/g/gnutls28/libgnutls30t64_3.8.12-2ubuntu1.1_amd64.deb'
+
+[[disk_tools]]
+name = 'libhogweed6t64'
+version = '3.10.2-1'
+arch = 'amd64'
+sha256 = '1c8c808ab24ff3018ac886e3f311edee0f2d4d97d12d3908be52343e89807046'
+size = 200902
+filename = 'pool/main/n/nettle/libhogweed6t64_3.10.2-1_amd64.deb'
+
+[[disk_tools]]
+name = 'libidn2-0'
+version = '2.3.8-4build1'
+arch = 'amd64'
+sha256 = '92bdac0f443a648859d06dee3defb9c96864fd76df6cfe617ca70bb261344767'
+size = 67564
+filename = 'pool/main/libi/libidn2/libidn2-0_2.3.8-4build1_amd64.deb'
+
+[[disk_tools]]
+name = 'liblz4-1'
+version = '1.10.0-8'
+arch = 'amd64'
+sha256 = '28fe729f69be0fa950618f0ee02e479218fd60b11e86c1aa6026c87632ed2aa4'
+size = 73784
+filename = 'pool/main/l/lz4/liblz4-1_1.10.0-8_amd64.deb'
+
+[[disk_tools]]
+name = 'liblzma5'
+version = '5.8.3-1ubuntu0.1'
+arch = 'amd64'
+sha256 = 'da480a60b02a80fd529904dc0a92dae5d537864a9412909e45fbd9dd46f26e2f'
+size = 145800
+filename = 'pool/main/x/xz-utils/liblzma5_5.8.3-1ubuntu0.1_amd64.deb'
+
+[[disk_tools]]
+name = 'libmd0'
+version = '1.1.0-2build4'
+arch = 'amd64'
+sha256 = 'da684bb562e167721ae38366586aaee0b4cc580b9ee6d0220128b15ef9c5be75'
+size = 27252
+filename = 'pool/main/libm/libmd/libmd0_1.1.0-2build4_amd64.deb'
+
+[[disk_tools]]
+name = 'libmount1'
+version = '2.41.3-3ubuntu2.2'
+arch = 'amd64'
+sha256 = '7b8f05d4346049c50d846e1947ec12aff36f3dd44cbd5ee4e8505245cd86b461'
+size = 159292
+filename = 'pool/main/u/util-linux/libmount1_2.41.3-3ubuntu2.2_amd64.deb'
+
+[[disk_tools]]
+name = 'libncursesw6'
+version = '6.6+20251231-1'
+arch = 'amd64'
+sha256 = 'f41108de5823fee85bd355a06b2939b2c8fe2f6df267c4fa45435544990ec6ff'
+size = 150390
+filename = 'pool/main/n/ncurses/libncursesw6_6.6+20251231-1_amd64.deb'
+
+[[disk_tools]]
+name = 'libnettle8t64'
+version = '3.10.2-1'
+arch = 'amd64'
+sha256 = '83a2a924c11759a2ed6e6f98f456d28e1b026974ce9e6e7ef12c9ac43b2d543e'
+size = 185378
+filename = 'pool/main/n/nettle/libnettle8t64_3.10.2-1_amd64.deb'
+
+[[disk_tools]]
+name = 'libnuma1'
+version = '2.0.19-1build1'
+arch = 'amd64'
+sha256 = 'af7bc28b60948609a36719c249a89aef834812833909774538c19f9d984bef31'
+size = 23654
+filename = 'pool/main/n/numactl/libnuma1_2.0.19-1build1_amd64.deb'
+
+[[disk_tools]]
+name = 'libp11-kit0'
+version = '0.26.2-2'
+arch = 'amd64'
+sha256 = 'e70d3422e24b267293215134458f340944bf10e92b27147594c69a7dd2823089'
+size = 312508
+filename = 'pool/main/p/p11-kit/libp11-kit0_0.26.2-2_amd64.deb'
+
+[[disk_tools]]
+name = 'libpam-modules'
+version = '1.7.0-5ubuntu3.2'
+arch = 'amd64'
+sha256 = '6342cf00e4a6360920f15bd833656f999f44b3ec2356a631e9095ed39ad4fc99'
+size = 193252
+filename = 'pool/main/p/pam/libpam-modules_1.7.0-5ubuntu3.2_amd64.deb'
+
+[[disk_tools]]
+name = 'libpam-modules-bin'
+version = '1.7.0-5ubuntu3.2'
+arch = 'amd64'
+sha256 = 'd9287504a095a1abc48fd7e245b68ea314263d718e3f8cb446c8f147323eb625'
+size = 45650
+filename = 'pool/main/p/pam/libpam-modules-bin_1.7.0-5ubuntu3.2_amd64.deb'
+
+[[disk_tools]]
+name = 'libpam-runtime'
+version = '1.7.0-5ubuntu3.2'
+arch = 'all'
+sha256 = 'f95e8149fd7ae32c887bcd32230fb67bb5c57f6697d65fad3e85f0dd48bc2515'
+size = 148988
+filename = 'pool/main/p/pam/libpam-runtime_1.7.0-5ubuntu3.2_all.deb'
+
+[[disk_tools]]
+name = 'libpam0g'
+version = '1.7.0-5ubuntu3.2'
+arch = 'amd64'
+sha256 = 'f79cfd956cf20e76dceef2297413a8bab38025a51c99aaf49f3a15365e8c4cc6'
+size = 65002
+filename = 'pool/main/p/pam/libpam0g_1.7.0-5ubuntu3.2_amd64.deb'
+
+[[disk_tools]]
+name = 'libpcre2-8-0'
+version = '10.46-1ubuntu0.1'
+arch = 'amd64'
+sha256 = '44ebbeb6493eacffbc460ca71446959ba86a00b2e23515e4cfb1a5cc317d6672'
+size = 257422
+filename = 'pool/main/p/pcre2/libpcre2-8-0_10.46-1ubuntu0.1_amd64.deb'
+
+[[disk_tools]]
+name = 'libpython3-stdlib'
+version = '3.14.3-0ubuntu2'
+arch = 'amd64'
+sha256 = '75d0c4c28732f8e08d5da25a47676dbe923e4b15a8f7a77110ab370325889df5'
+size = 8476
+filename = 'pool/main/p/python3-defaults/libpython3-stdlib_3.14.3-0ubuntu2_amd64.deb'
+
+[[disk_tools]]
+name = 'libpython3.14-minimal'
+version = '3.14.4-1ubuntu0.2'
+arch = 'amd64'
+sha256 = 'fac6f0728cf9490a7a698e6b343e4140283e92355b060193c04f5770a666df8a'
+size = 916446
+filename = 'pool/main/p/python3.14/libpython3.14-minimal_3.14.4-1ubuntu0.2_amd64.deb'
+
+[[disk_tools]]
+name = 'libpython3.14-stdlib'
+version = '3.14.4-1ubuntu0.2'
+arch = 'amd64'
+sha256 = '3c267ef0f902f763c3615cbf28dd6fe91d2e4f603075d7f03db99f8d4eb66f46'
+size = 2415042
+filename = 'pool/main/p/python3.14/libpython3.14-stdlib_3.14.4-1ubuntu0.2_amd64.deb'
+
+[[disk_tools]]
+name = 'libreadline8t64'
+version = '8.3-4'
+arch = 'amd64'
+sha256 = '260b3333e9f714252593b83fb31d2571097b64d337d0d7100aae7349029821fc'
+size = 164290
+filename = 'pool/main/r/readline/libreadline8t64_8.3-4_amd64.deb'
+
+[[disk_tools]]
+name = 'libselinux1'
+version = '3.9-4build1'
+arch = 'amd64'
+sha256 = '3ce3aea44b2ec00780c48b1b8e1f7e672166ec3ccac14b0eae8890e55983061e'
+size = 90316
+filename = 'pool/main/libs/libselinux/libselinux1_3.9-4build1_amd64.deb'
+
+[[disk_tools]]
+name = 'libsmartcols1'
+version = '2.41.3-3ubuntu2.2'
+arch = 'amd64'
+sha256 = 'aa2239ba7efd848bbdd5dcb11da9d4a91c81638414fe380f491d030d78f09ffb'
+size = 84936
+filename = 'pool/main/u/util-linux/libsmartcols1_2.41.3-3ubuntu2.2_amd64.deb'
+
+[[disk_tools]]
+name = 'libsqlite3-0'
+version = '3.46.1-9ubuntu0.3'
+arch = 'amd64'
+sha256 = 'ff4b5a1e7c028a4bcc30076e4d8197aad1a910df44f4dc8dcf253e9ee9a3a367'
+size = 719538
+filename = 'pool/main/s/sqlite3/libsqlite3-0_3.46.1-9ubuntu0.3_amd64.deb'
+
+[[disk_tools]]
+name = 'libss2'
+version = '1.47.2-3ubuntu4'
+arch = 'amd64'
+sha256 = '08d28bd0e1402f45c1e7c9b28cc65ec55442876217c9f553e8836c0622a71509'
+size = 17910
+filename = 'pool/main/e/e2fsprogs/libss2_1.47.2-3ubuntu4_amd64.deb'
+
+[[disk_tools]]
+name = 'libssl3t64'
+version = '3.5.5-1ubuntu3.7'
+arch = 'amd64'
+sha256 = '3ff73e121f6cd4f19e80ab4329dfd914108b3936c9db3708200203a9b245b34d'
+size = 2368026
+filename = 'pool/main/o/openssl/libssl3t64_3.5.5-1ubuntu3.7_amd64.deb'
+
+[[disk_tools]]
+name = 'libsystemd0'
+version = '259.9-0ubuntu0.1'
+arch = 'amd64'
+sha256 = 'b255521b18a289d40149e93aef1ee881fb8d25c16fa0993db97c4168f4f82bb1'
+size = 481432
+filename = 'pool/main/s/systemd/libsystemd0_259.9-0ubuntu0.1_amd64.deb'
+
+[[disk_tools]]
+name = 'libtasn1-6'
+version = '4.21.0-2'
+arch = 'amd64'
+sha256 = '59c74951324ead0ff77ab945d561feb1b21bc189b793600b8e2b7cf4d39b1ee5'
+size = 45272
+filename = 'pool/main/libt/libtasn1-6/libtasn1-6_4.21.0-2_amd64.deb'
+
+[[disk_tools]]
+name = 'libtinfo6'
+version = '6.6+20251231-1'
+arch = 'amd64'
+sha256 = '42705a701a98d84c203c6f96f08c6fd6a29a1ef978683e1ffbf0e27535b20ddb'
+size = 110530
+filename = 'pool/main/n/ncurses/libtinfo6_6.6+20251231-1_amd64.deb'
+
+[[disk_tools]]
+name = 'libudev1'
+version = '259.9-0ubuntu0.1'
+arch = 'amd64'
+sha256 = '578af34e1b720ffdf3e816e168dd4719d06f2efd15cc0c193a34b9d9ee6237ca'
+size = 150822
+filename = 'pool/main/s/systemd/libudev1_259.9-0ubuntu0.1_amd64.deb'
+
+[[disk_tools]]
+name = 'libunistring5'
+version = '1.3-2build1'
+arch = 'amd64'
+sha256 = '88c0163f1acb384abde07641b7e13fcaea36e0a3b88fc57a653779fc429fc46a'
+size = 610496
+filename = 'pool/main/libu/libunistring/libunistring5_1.3-2build1_amd64.deb'
+
+[[disk_tools]]
+name = 'liburing2'
+version = '2.14-1'
+arch = 'amd64'
+sha256 = 'c0f1ed55d2eaa6e5d1224513b787c71348c6ab983e9c4178a417a7ffac3a8a00'
+size = 25404
+filename = 'pool/main/libu/liburing/liburing2_2.14-1_amd64.deb'
+
+[[disk_tools]]
+name = 'libuuid1'
+version = '2.41.3-3ubuntu2.2'
+arch = 'amd64'
+sha256 = '77e7078fbdb994e3c9c84ce6fc464f0451580d7f0b46c8770d0189b46959ad43'
+size = 36688
+filename = 'pool/main/u/util-linux/libuuid1_2.41.3-3ubuntu2.2_amd64.deb'
+
+[[disk_tools]]
+name = 'libxml2-16'
+version = '2.15.2+dfsg-0.1ubuntu0.3'
+arch = 'amd64'
+sha256 = 'e82ce35fd61483c1febf83232e76e54a296a6a78391983a24a904ff640b75c09'
+size = 606694
+filename = 'pool/main/libx/libxml2/libxml2-16_2.15.2+dfsg-0.1ubuntu0.3_amd64.deb'
+
+[[disk_tools]]
+name = 'libxxhash0'
+version = '0.8.3-2build1'
+arch = 'amd64'
+sha256 = '4fff119ba9018fbe2eddfa7759bb4c7b6132ed38dcfa7fc58750c586d1d155a1'
+size = 25802
+filename = 'pool/main/x/xxhash/libxxhash0_0.8.3-2build1_amd64.deb'
+
+[[disk_tools]]
+name = 'libzstd1'
+version = '1.5.7+dfsg-3'
+arch = 'amd64'
+sha256 = '34365d611ccf1f717f90a92fbe52ed96ae1829ab9be363c68a83563322797f8f'
+size = 308174
+filename = 'pool/main/libz/libzstd/libzstd1_1.5.7+dfsg-3_amd64.deb'
+
+[[disk_tools]]
+name = 'logsave'
+version = '1.47.2-3ubuntu4'
+arch = 'amd64'
+sha256 = '465cb25b468c5f6e883f3ae46c044506e14cdd1aed539a9cc19ce1be8a31d517'
+size = 27632
+filename = 'pool/main/e/e2fsprogs/logsave_1.47.2-3ubuntu4_amd64.deb'
+
+[[disk_tools]]
+name = 'mawk'
+version = '1.3.4.20260129-1'
+arch = 'amd64'
+sha256 = '9b071ec8637a7d87e152eee7952df8f3374e432bafecd3bcc30948feb3acb3e9'
+size = 133256
+filename = 'pool/main/m/mawk/mawk_1.3.4.20260129-1_amd64.deb'
+
+[[disk_tools]]
+name = 'media-types'
+version = '14.0.0build1'
+arch = 'all'
+sha256 = 'f3412d08032210541d25c4e00fa492ce527af245ac9bec2e543d81a59b4426aa'
+size = 31434
+filename = 'pool/main/m/media-types/media-types_14.0.0build1_all.deb'
+
+[[disk_tools]]
+name = 'mtools'
+version = '4.0.49-1'
+arch = 'amd64'
+sha256 = '28edc5a0eee3f74a15135ec90ae2dee79270931df1d0c6415ab736b7eed46ad3'
+size = 202766
+filename = 'pool/main/m/mtools/mtools_4.0.49-1_amd64.deb'
+
+[[disk_tools]]
+name = 'ncurses-base'
+version = '6.6+20251231-1'
+arch = 'all'
+sha256 = 'c36efa1e8456f40595f910047d2ebae8f51dcb918ca91c2da94ff733a00630a7'
+size = 26272
+filename = 'pool/main/n/ncurses/ncurses-base_6.6+20251231-1_all.deb'
+
+[[disk_tools]]
+name = 'ncurses-bin'
+version = '6.6+20251231-1'
+arch = 'amd64'
+sha256 = '5da5d7e3c6fae2956f3e92cc82883dbfc6f3126ec08047895b6537dedb741522'
+size = 192018
+filename = 'pool/main/n/ncurses/ncurses-bin_6.6+20251231-1_amd64.deb'
+
+[[disk_tools]]
+name = 'netbase'
+version = '6.5build1'
+arch = 'all'
+sha256 = 'f008e39aada379d64166153d5e37ccc4f18b3e334babb9e32c4da9b4396ee733'
+size = 13036
+filename = 'pool/main/n/netbase/netbase_6.5build1_all.deb'
+
+[[disk_tools]]
+name = 'openssl-provider-legacy'
+version = '3.5.5-1ubuntu3.7'
+arch = 'amd64'
+sha256 = '51cf418571059831096abd40e0bd5debaa1ae48a6f8d87d9e4e5f7f12aa4db52'
+size = 39682
+filename = 'pool/main/o/openssl/openssl-provider-legacy_3.5.5-1ubuntu3.7_amd64.deb'
+
+[[disk_tools]]
+name = 'perl-base'
+version = '5.40.1-7ubuntu0.4'
+arch = 'amd64'
+sha256 = '59392eb03fbf15419340c736e2eb4cfd345e03491810711495fccc03264b1f0b'
+size = 1850590
+filename = 'pool/main/p/perl/perl-base_5.40.1-7ubuntu0.4_amd64.deb'
+
+[[disk_tools]]
+name = 'python3'
+version = '3.14.3-0ubuntu2'
+arch = 'amd64'
+sha256 = '1ff88ad587f9e52e9f333ab00ae0babea93ac5222fc6909039c4190affe1d574'
+size = 22938
+filename = 'pool/main/p/python3-defaults/python3_3.14.3-0ubuntu2_amd64.deb'
+
+[[disk_tools]]
+name = 'python3-minimal'
+version = '3.14.3-0ubuntu2'
+arch = 'amd64'
+sha256 = 'd5f37616b30209d8c10c4a705d7bf9558ca21e058fc2b2bd2ffcf37a74a42861'
+size = 25808
+filename = 'pool/main/p/python3-defaults/python3-minimal_3.14.3-0ubuntu2_amd64.deb'
+
+[[disk_tools]]
+name = 'python3.14'
+version = '3.14.4-1ubuntu0.2'
+arch = 'amd64'
+sha256 = '780c308c47d8afcbb7d339f0023350e7cf60c1a37e9572a1f88774cc18f60526'
+size = 830272
+filename = 'pool/main/p/python3.14/python3.14_3.14.4-1ubuntu0.2_amd64.deb'
+
+[[disk_tools]]
+name = 'python3.14-minimal'
+version = '3.14.4-1ubuntu0.2'
+arch = 'amd64'
+sha256 = '0a7ea8a52834f9b3de0f11758924f80f7a6ebcbb4b02a55ba4f457503569f55f'
+size = 2579044
+filename = 'pool/main/p/python3.14/python3.14-minimal_3.14.4-1ubuntu0.2_amd64.deb'
+
+[[disk_tools]]
+name = 'qemu-utils'
+version = '1:10.2.1+ds-1ubuntu3.3'
+arch = 'amd64'
+sha256 = '5a03ed4b961981a0fc52e77f3df80b81fc25d21326329e28b0ac072c78d1209f'
+size = 2362110
+filename = 'pool/main/q/qemu/qemu-utils_10.2.1+ds-1ubuntu3.3_amd64.deb'
+
+[[disk_tools]]
+name = 'readline-common'
+version = '8.3-4'
+arch = 'all'
+sha256 = '53cdc5a963bbdda938f8996496a5e78bcf484e6e41a2ef2c0f8cf566808f71f5'
+size = 61514
+filename = 'pool/main/r/readline/readline-common_8.3-4_all.deb'
+
+[[disk_tools]]
+name = 'rust-coreutils'
+version = '0.10.0-1ubuntu2~26.04.1'
+arch = 'amd64'
+sha256 = '963dbc5efa92141e7056a9e9f3431ec7f352f2a7c762f2b3242443df39be9115'
+size = 4515460
+filename = 'pool/main/r/rust-coreutils/rust-coreutils_0.10.0-1ubuntu2~26.04.1_amd64.deb'
+
+[[disk_tools]]
+name = 'sed'
+version = '4.9-2ubuntu1'
+arch = 'amd64'
+sha256 = 'e3b921e79a03d1d63a0bc404b5ea7d529b7ac2bc6778a131d22058b7e981a7e7'
+size = 195142
+filename = 'pool/main/s/sed/sed_4.9-2ubuntu1_amd64.deb'
+
+[[disk_tools]]
+name = 'sysvinit-utils'
+version = '3.15-5ubuntu1'
+arch = 'amd64'
+sha256 = '2439c70d04fa6148b1bf3ae2b77d999d8c0906fbd540c60a2bc0463a43b7a9b3'
+size = 37266
+filename = 'pool/main/s/sysvinit/sysvinit-utils_3.15-5ubuntu1_amd64.deb'
+
+[[disk_tools]]
+name = 'tar'
+version = '1.35+dfsg-4ubuntu0.4'
+arch = 'amd64'
+sha256 = '9737a6cce092902c6808caee114d2e8179f7b003dbf41ae71fdb96b2c76f2057'
+size = 258266
+filename = 'pool/main/t/tar/tar_1.35+dfsg-4ubuntu0.4_amd64.deb'
+
+[[disk_tools]]
+name = 'tzdata'
+version = '2026e-0ubuntu0.26.04.1'
+arch = 'all'
+sha256 = '8859c96f6169bd81d6d4ec757929b9f92d56a0a906fde6fbd96f54bee476c742'
+size = 193180
+filename = 'pool/main/t/tzdata/tzdata_2026e-0ubuntu0.26.04.1_all.deb'
+
+[[disk_tools]]
+name = 'ubuntu-helper-virt-hwe'
+version = '1:10.2.1+ds-1ubuntu4.4'
+arch = 'all'
+sha256 = '1b06c1764312e498531099643ad2df2eccef90785b8255d89ae85d86449acc8c'
+size = 46586
+filename = 'pool/main/q/qemu-hwe/ubuntu-helper-virt-hwe_10.2.1+ds-1ubuntu4.4_all.deb'
+
+[[disk_tools]]
+name = 'ubuntu-virt'
+version = '1:10.2.1+ds-1ubuntu3.3'
+arch = 'amd64'
+sha256 = 'c317ff6c72a3911ec315ed2d49dbc2c18b947c59fab0992e21cf0872ef628edd'
+size = 41014
+filename = 'pool/main/q/qemu/ubuntu-virt_10.2.1+ds-1ubuntu3.3_amd64.deb'
+
+[[disk_tools]]
+name = 'util-linux'
+version = '2.41.3-3ubuntu2.2'
+arch = 'amd64'
+sha256 = '11fd410b1d3797b1e9127b68302160213c15e1553745fb6982e270b1e32d1f2a'
+size = 1069858
+filename = 'pool/main/u/util-linux/util-linux_2.41.3-3ubuntu2.2_amd64.deb'
+
+[[disk_tools]]
+name = 'zlib1g'
+version = '1:1.3.dfsg+really1.3.1-1ubuntu3.2'
+arch = 'amd64'
+sha256 = '10084666f747247550c3e82f9a12cbfd9184c19241a42eb34d8893ecb8e03b35'
+size = 61786
+filename = 'pool/main/z/zlib/zlib1g_1.3.dfsg+really1.3.1-1ubuntu3.2_amd64.deb'

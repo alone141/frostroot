@@ -307,4 +307,6 @@ Hand-typed alternatives break in ways that are easy to miss:
   agree: the local config has drifted once.
 - For a feature, write its plan in
   `docs/superpowers/plans/<date>-frostroot-<topic>.md` before the code.
-- Don't commit `vendor/`, `dist/` or a lock produced by a scenario.
+- Don't commit `vendor/`, `dist/` or a lock produced by a scenario. The
+  one lock committed on purpose is `guest/frostroot.lock`, the guest the
+  Windows build boots, which changes only with `guest/frostroot.toml`.

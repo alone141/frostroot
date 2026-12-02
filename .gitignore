@@ -12,6 +12,8 @@ workdir/
 # and the vendored pools. None of them belong to this repository, and
 # /vendor/ in particular is hundreds of megabytes of .deb files.
 /vendor/
+/guest/vendor/
+/guest/dist/
 /frostroot.toml
 /frostroot.lock
 /frostroot-capture.md

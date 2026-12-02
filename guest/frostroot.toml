@@ -1,0 +1,26 @@
+# The guest frostroot.exe builds in on Windows: an Ubuntu 24.04 disk image
+# with what a build host installs, and sshd to reach it by. Nothing of
+# frostroot is in it; the way in, the host key and the user's password are
+# systemd credentials the host passes at each boot.
+#
+# frostroot.lock beside it is committed, unlike any other lock, and
+# internal/remote/guestpin.go pins the image its offline build makes. To
+# change the guest, change this recipe, build it online, commit the new
+# lock, and run scripts/guest-image.sh, which prints the new pin.
+
+[image]
+name = "frostroot-guest"
+release = "24.04"
+arch = "amd64"
+target = "disk"
+
+[user]
+name = "builder"
+sudo = true
+
+[locale]
+lang = "C.UTF-8"
+timezone = "UTC"
+
+[packages]
+include = ["mmdebstrap", "uidmap", "ubuntu-keyring", "mkosi", "dnf", "rpm", "createrepo-c", "bubblewrap", "openssh-server"]
