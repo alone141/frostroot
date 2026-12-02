@@ -150,7 +150,7 @@ the caller handles it immediately.
 - **Keep the happy path unindented.** Handle the error and return early; don't
   nest the rest of the function in an `else`.
 - **Standard library first.** A new dependency needs a reason that would
-  convince a reviewer. Three standing exceptions:
+  convince a reviewer. Four standing exceptions:
   - The terminal interface: the Charm libraries (`bubbletea`, `huh`,
     `bubbles`, `lipgloss`) are imported by `internal/tui` and nowhere else.
     Everything the interface shows is computed in plain packages
@@ -166,6 +166,14 @@ the caller handles it immediately.
   - TOML: `github.com/pelletier/go-toml/v2`, imported by `internal/recipe`
     and nowhere else, since that package alone owns `frostroot.toml` and
     `frostroot.lock`.
+  - SSH: `golang.org/x/crypto/ssh`, imported by `internal/remote` and
+    nowhere else. On Windows, `build` runs the Linux build in a QEMU
+    guest and talks to it over SSH. The standard library has no SSH, and
+    the alternative is a protocol and an agent of frostroot's own, which
+    the guest image would have to carry and start, to do what sshd does
+    in every Ubuntu image. Windows' own `ssh.exe` is on some machines and
+    not on others. The guest is trusted by the one host key frostroot
+    made for it, not by `known_hosts`.
 
 ## Comments
 
