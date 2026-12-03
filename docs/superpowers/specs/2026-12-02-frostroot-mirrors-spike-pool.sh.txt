@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+#
+# The record of what ran for 2026-12-02-frostroot-mirrors.md, in the
+# project's test VM (Ubuntu 24.04, mmdebstrap 1.4.3, apt 2.8.3), not code
+# frostroot ships: it is kept as .txt so that nothing runs it.
+#
+# The spike's pool: every .deb a minimal noble bootstrap of the "important"
+# variant installs, plus frostroot's EssentialPackages, unattended-upgrades
+# and hello, fetched once from the archive through the network's proxy.
+# Every mirror of the spike is made from these files. Without
+# --skip=essential/unlink mmdebstrap deletes the essential set's .debs once
+# they are installed: the first pool, made so, lacked libc6, and every
+# bootstrap from it failed or installed nothing.
+#   pool.sh
+set -euo pipefail
+w=/var/tmp/mirror0-spike
+mkdir -p "$w/debs"
+mmdebstrap --mode=unshare --variant=important --architectures=amd64 \
+	--include=systemd,systemd-sysv,dbus,sudo,locales,tzdata,passwd,ca-certificates,unattended-upgrades,hello \
+	--skip=download/empty --skip=essential/unlink \
+	--customize-hook="sync-out /var/cache/apt/archives $w/debs" \
+	noble /dev/null \
+	"deb http://archive.ubuntu.com/ubuntu noble main universe" \
+	"deb http://archive.ubuntu.com/ubuntu noble-updates main universe" \
+	"deb http://archive.ubuntu.com/ubuntu noble-security main universe"
+rm -rf "$w/debs/partial" "$w/debs/lock"
+ls "$w/debs"/*.deb | wc -l
+du -sh "$w/debs"

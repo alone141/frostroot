@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+#
+# The record of what ran for 2026-12-02-frostroot-mirrors.md, in the
+# project's test VM (Ubuntu 24.04, mmdebstrap 1.4.3, apt 2.8.3), not code
+# frostroot ships: it is kept as .txt so that nothing runs it.
+#
+# Spike 5: the names apt gives the list files of a mirror URL with a port,
+# an underscore and a deep path, to compare with frostroot's AptListPrefix.
+# apt runs as an ordinary user against a directory of its own, so the host's
+# apt state is not touched. The mirror is www/ftp, served on 127.0.0.1:8081
+# under artifactory/ubuntu_remote too.
+#   indextargets.sh
+set -uo pipefail
+w=/var/tmp/mirror0-spike
+for url in http://127.0.0.1:8081/artifactory/ubuntu_remote http://127.0.0.1:8081/artifactory/ubuntu_remote/; do
+	d=$w/apt5
+	rm -rf "$d"
+	mkdir -p "$d/etc/apt/sources.list.d" "$d/etc/apt/preferences.d" "$d/etc/apt/apt.conf.d" \
+		"$d/var/lib/apt/lists/partial" "$d/var/cache/apt/archives/partial" "$d/var/lib/dpkg"
+	touch "$d/var/lib/dpkg/status"
+	echo "deb [trusted=yes] $url noble main" > "$d/etc/apt/sources.list"
+	opts=(-o "Dir=$d" -o "Dir::State::status=$d/var/lib/dpkg/status" -o APT::Architecture=amd64
+		-o Debug::NoLocking=1 -o APT::Sandbox::User="$(id -un)")
+	echo "### $url"
+	apt-get "${opts[@]}" update 2>&1 | tail -n 3
+	echo "-- apt-get indextargets"
+	apt-get "${opts[@]}" indextargets --format '$(FILENAME)'
+	echo "-- the list files"
+	ls "$d/var/lib/apt/lists"
+done
+rm -rf "$w/apt5"

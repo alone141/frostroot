@@ -79,6 +79,19 @@ index_url = {{tomlQuote .Python.IndexURL}}
 # PEM certificate authorities, as files next to this recipe. The image trusts
 # them and so does the build, which is what a network that inspects TLS needs.
 include = {{tomlQuoteList .Certificates.Include}}
+{{end}}{{if .Archive}}
+[archive]
+# The mirror of Ubuntu's archive this network has, which every command uses
+# in place of http://archive.ubuntu.com/ubuntu. It is yours to trust: it is
+# used as it is, with the pockets it has, and no signature on it is checked,
+# in the build or by apt in the image. http or https, and no credentials:
+# this file is committed.
+url = {{tomlQuote .Archive.URL}}
+{{else if and (ne .Image.Distro "fedora") (ne .Image.Target "disk")}}
+# On a network with its own mirror of Ubuntu's archive, name it once, here
+# or with frostroot edit --mirror URL, and every command uses it:
+# [archive]
+# url = "http://mirror.corp.example/ubuntu"
 {{end}}{{if .Sources}}
 # Extra apt sources (PPAs, vendor repositories). Each needs its signing key
 # as a file next to this recipe; frostroot init and edit fetch the keys of
@@ -91,7 +104,14 @@ url = {{tomlQuote .URL}}
 {{if .Suite}}suite = {{tomlQuote .Suite}}
 {{end}}{{if .Components}}components = {{tomlQuoteList .Components}}
 {{end}}key = {{tomlQuote .Key}}
-{{end}}{{end}}`))
+{{end}}{{else if ne .Image.Distro "fedora"}}
+# An apt repository of your own goes in [[sources]], with its signing key
+# saved as a file next to this recipe:
+# [[sources]]
+# name = "corp"
+# url = "https://apt.corp.example/internal"
+# key = "keys/corp.gpg"
+{{end}}`))
 
 const initUsageText = `usage: frostroot init [--distro ubuntu|fedora] [--target wsl|disk] [--force] [--plain] [--mirror URL] [--python-index URL] [--ca-bundle FILE] [--insecure] [--refresh-index]
 
@@ -110,7 +130,20 @@ at the first boot. A disk image is built for Ubuntu only so far: the form
 offers it for the releases that build one, and --distro fedora
 --target disk is refused before any question.
 
-` + indexUsageText
+` + mirrorUsageText + indexUsageText
+
+// mirrorUsageText is what the usage of init and edit says of --mirror,
+// which they write into the recipe.
+const mirrorUsageText = `--mirror URL names a mirror of Ubuntu's archive, for a network that has its
+own, in frostroot.toml as [archive] url: build installs from it, edit reads
+it, and no later command needs the flag. The mirror is yours to trust: it is
+used as it is, with the pockets it has, and no signature on it is checked, in
+the build or by apt in the image. A disk recipe is not built from it yet,
+and takes only its form's index from --mirror. With a mirror named, the
+signing keys of the sources you pick are not fetched: save each at the path
+the recipe names.
+
+`
 
 func (a *App) runInit(args []string) int {
 	flags := a.newFlagSet("init", initUsageText)
@@ -118,7 +151,7 @@ func (a *App) runInit(args []string) int {
 	plain := flags.Bool("plain", false, "ask line by line instead of showing the full-screen form")
 	distroName := flags.String("distro", "", "write a recipe of this `distribution`, ubuntu or fedora, without asking")
 	targetName := flags.String("target", "", "write a recipe of this `target`, wsl or disk, without asking")
-	indexOptions := addIndexFlags(flags)
+	indexOptions := addIndexFlags(flags, recipeMirrorUsage)
 	if exitCode, stop := a.parseFlags(flags, args); stop {
 		return exitCode
 	}
@@ -141,6 +174,11 @@ func (a *App) runInit(args []string) int {
 			return exitUserError
 		}
 		initial[form.KeyTarget] = *targetName
+	}
+	// The mirror is named once, in the recipe, and every later command reads
+	// it there.
+	if indexOptions.mirror != "" {
+		initial[form.KeyArchiveURL] = indexOptions.mirror
 	}
 	// Neither page can change what the flags answered, so a family that
 	// builds no disk image would cost every answer and still write nothing.

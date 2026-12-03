@@ -22,7 +22,18 @@ type ubuntuBuild struct {
 	options      Options
 	progress     Progress
 	release      distro.Release
-	archiveURL   string
+	archiveURL   string // the archive's base URL: the release's own, or mirrorURL
+	// mirrorURL is the mirror that stands in for the release's archive: the
+	// recipe's [archive] url, or --mirror, which replaces it for one build;
+	// "" when neither names one.
+	mirrorURL string
+	// unverified means the archive is the mirror the recipe's [archive]
+	// names, used as it is: its lines carry [trusted=yes], no keyring checks
+	// it, and the lock says so.
+	unverified bool
+	// pockets are the archive's pockets the build enables: the release's
+	// three, or those the recipe's mirror has.
+	pockets      []string
 	offline      *offlinePlan // nil online
 	sourceKeys   map[string]sourceKey
 	certificates CertificateSet
@@ -45,9 +56,19 @@ func newUbuntuBuild(bootstrapper Bootstrapper, imageRecipe recipe.Recipe, option
 	if err != nil {
 		return nil, nil, err
 	}
-	archiveURL := release.ArchiveURL
+	mirrorURL := imageRecipe.ArchiveURL()
 	if options.MirrorURL != "" {
-		archiveURL = options.MirrorURL
+		mirrorURL = options.MirrorURL
+	}
+	archiveURL := release.ArchiveURL
+	if mirrorURL != "" {
+		archiveURL = mirrorURL
+	}
+	pockets := release.Pockets()
+	if imageRecipe.Archive != nil && options.ArchivePockets != nil {
+		if pockets, err = mirrorPockets(release, options.ArchivePockets); err != nil {
+			return nil, nil, err
+		}
 	}
 	var offline *offlinePlan
 	var sourceKeys map[string]sourceKey
@@ -80,6 +101,9 @@ func newUbuntuBuild(bootstrapper Bootstrapper, imageRecipe recipe.Recipe, option
 		progress:     progress,
 		release:      release,
 		archiveURL:   archiveURL,
+		mirrorURL:    mirrorURL,
+		unverified:   imageRecipe.Archive != nil,
+		pockets:      pockets,
 		offline:      offline,
 		sourceKeys:   sourceKeys,
 		certificates: certificates,
@@ -100,7 +124,7 @@ func (u *ubuntuBuild) preflight(_ context.Context, workRoot string, instant froz
 	u.instant, u.disk = instant, disk
 	// The lines the image keeps: keys under /etc/apt/keyrings. The lines
 	// mmdebstrap gets name the staged keys instead, once the stage exists.
-	u.imageSourceLines = SourceLines(u.release, u.options.MirrorURL, u.imageRecipe.Sources, ImageKeyringDir)
+	u.imageSourceLines = u.sourceLines(ImageKeyringDir)
 	u.bootstrapSpec = BootstrapSpec{
 		Suite:             u.release.Suite,
 		SourceLines:       u.imageSourceLines,
@@ -111,6 +135,12 @@ func (u *ubuntuBuild) preflight(_ context.Context, workRoot string, instant froz
 		WorkDir:           workRoot,
 		SourceDateEpoch:   instant.epoch,
 		Progress:          u.progress,
+	}
+	if u.unverified {
+		// The mirror is the user's: its lines say [trusted=yes], and the
+		// host needs no ubuntu-keyring for it (the mirrors spec's spike 1).
+		u.bootstrapSpec.Trusted = true
+		u.bootstrapSpec.KeyringPath = ""
 	}
 	if disk != nil {
 		// The kernel and the boot chain, and no cleanup after the last
@@ -204,7 +234,7 @@ func (u *ubuntuBuild) bootstrap(ctx context.Context, workDir string) (string, er
 	case len(imageRecipe.Sources) > 0:
 		// apt run by mmdebstrap resolves signed-by on the host (see the v0.5
 		// spec's spike), so the lines it gets name the staged keys.
-		u.bootstrapSpec.SourceLines = SourceLines(u.release, options.MirrorURL, imageRecipe.Sources, stage.KeyringDir)
+		u.bootstrapSpec.SourceLines = u.sourceLines(stage.KeyringDir)
 	}
 	u.bootstrapSpec.CustomizeHooks = CustomizeHooks(stage)
 	u.bootstrapSpec.TarballPath = filepath.Join(workDir, "image.tar.gz")
@@ -224,6 +254,31 @@ func (u *ubuntuBuild) bootstrap(ctx context.Context, workDir string) (string, er
 	}
 	u.stage, u.installedPackages = stage, installedPackages
 	return u.bootstrapSpec.TarballPath, nil
+}
+
+// sourceLines returns every deb line of the build, with the extra sources'
+// keys in keyringDir: the archive's three pockets, checked with Ubuntu's
+// keyring, or the recipe's mirror, unverified.
+func (u *ubuntuBuild) sourceLines(keyringDir string) []string {
+	if u.unverified {
+		return UnverifiedSourceLines(u.release, u.mirrorURL, u.pockets, u.imageRecipe.Sources, keyringDir)
+	}
+	return SourceLines(u.release, u.mirrorURL, u.imageRecipe.Sources, keyringDir)
+}
+
+// mirrorPockets returns the pockets of a mirror the recipe names in the
+// release's order, from what the question before the build found: some of
+// release's three, its own always among them, each once.
+func mirrorPockets(release distro.Release, asked []string) ([]string, error) {
+	for _, pocket := range asked {
+		if !slices.Contains(release.Pockets(), pocket) {
+			return nil, fmt.Errorf("the mirror's pocket %q is none of %s's", pocket, release.Suite)
+		}
+	}
+	if !slices.Contains(asked, release.Suite) {
+		return nil, fmt.Errorf("the mirror's pockets %q lack the release's own, %s", asked, release.Suite)
+	}
+	return slices.DeleteFunc(release.Pockets(), func(pocket string) bool { return !slices.Contains(asked, pocket) }), nil
 }
 
 func (u *ubuntuBuild) buildTrustPEM() []byte {
@@ -269,6 +324,7 @@ func (u *ubuntuBuild) composeLock() (recipe.Lockfile, packageCounts, error) {
 		Suite:            u.release.Suite,
 		Arch:             imageRecipe.Image.Arch,
 		Mirror:           u.archiveURL,
+		MirrorUnverified: u.unverified,
 		Sources:          u.imageSourceLines,
 		FrostrootVersion: Version,
 		Requested:        requestedPackages,

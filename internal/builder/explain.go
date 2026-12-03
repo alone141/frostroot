@@ -3,9 +3,12 @@ package builder
 import (
 	"bufio"
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
+
+	"frostroot/internal/recipe"
 )
 
 // ErrorLine is the first line of a build log that explains its failure.
@@ -30,6 +33,43 @@ var mkosiExplanationPrefixes = []string{"No match for argument", "Failed to reso
 // is not the explanation anyone wants. A longer line is never held in
 // memory whole, and still counts as one line.
 const maxExplanationLineBytes = 1 << 16
+
+// unlocatedPhrase is how apt says it was asked for a package no repository
+// it was given has: "E: Unable to locate package NAME", one line a name,
+// after the essential set is installed (the mirrors spec's spike 3, apt
+// 2.8.3). The words are the build host's apt's, whatever release the image
+// is.
+const unlocatedPhrase = "Unable to locate package "
+
+// maxUnlocatedPackages bounds how many names UnlocatedPackages returns: a
+// message that lists more is no easier to act on.
+const maxUnlocatedPackages = 20
+
+// UnlocatedPackages returns the packages apt said it could not locate in
+// log, mmdebstrap's output, in order, once each, and only names that are
+// package names: the log is text a repository's indexes had a say in.
+func UnlocatedPackages(log io.Reader) []string {
+	var names []string
+	reader := bufio.NewReaderSize(log, maxExplanationLineBytes)
+	for len(names) < maxUnlocatedPackages {
+		fragment, isPrefix, err := reader.ReadLine()
+		if err != nil {
+			return names
+		}
+		for isPrefix && err == nil {
+			// Too long to be apt's line: its start is kept, which no name
+			// fits, and the rest skipped.
+			_, isPrefix, err = reader.ReadLine()
+		}
+		_, after, found := bytes.Cut(fragment, []byte(unlocatedPhrase))
+		name := string(bytes.TrimSpace(after))
+		if !found || recipe.CheckPackageName(name) != nil || slices.Contains(names, name) {
+			continue
+		}
+		names = append(names, name)
+	}
+	return names
+}
 
 // FirstErrorLine returns the first line of the log at path that carries one
 // of the prefixes an error is announced with, or false when there is none,

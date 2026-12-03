@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+#
+# The record of what ran for 2026-12-02-frostroot-mirrors.md, in the
+# project's test VM (Ubuntu 24.04, mmdebstrap 1.4.3, apt 2.8.3), not code
+# frostroot ships: it is kept as .txt so that nothing runs it.
+#
+# The spike's mirrors, all made from the pool pool.sh fetched, all with one
+# pocket, noble, and one component, main:
+#   www/ftp       apt-ftparchive, a Release and no signature at all
+#   www/aptly     aptly 1.5.0, published signed with throwaway key A
+#   www/reprepro  reprepro 5.3.1, signed with key A
+#   www/ftp-bad   www/ftp with one byte of hello's .deb changed after the
+#                 index was written, the size kept
+#   www/artifactory/ubuntu_remote  www/ftp again, at a deep path with an
+#                 underscore (spike 5)
+# Key B signs nothing: it is the wrong key of spike 3.
+#   mirrors.sh
+set -euo pipefail
+w=/var/tmp/mirror0-spike
+www=$w/www
+rm -rf "$www" "$w/gnupg" "$w/keys" "$w/aptly-root"
+mkdir -p "$www" "$w/keys"
+mkdir -m 700 "$w/gnupg"
+export GNUPGHOME=$w/gnupg
+
+for name in A B; do
+	gpg --batch --passphrase '' --quick-gen-key "frostroot spike $name <$name@spike.invalid>" rsa3072 sign never
+	gpg --export "$name@spike.invalid" > "$w/keys/$name.gpg"
+done
+keyA=$(gpg --with-colons --list-keys A@spike.invalid | awk -F: '/^fpr/ { print $10; exit }')
+echo "key A $keyA"
+
+# apt-ftparchive, unsigned.
+ftp=$www/ftp
+mkdir -p "$ftp/pool/main" "$ftp/dists/noble/main/binary-amd64"
+cp -l "$w/debs"/*.deb "$ftp/pool/main/"
+(cd "$ftp" && apt-ftparchive packages pool > dists/noble/main/binary-amd64/Packages)
+xz -k "$ftp/dists/noble/main/binary-amd64/Packages"
+gzip -k -n "$ftp/dists/noble/main/binary-amd64/Packages"
+apt-ftparchive \
+	-o APT::FTPArchive::Release::Suite=noble \
+	-o APT::FTPArchive::Release::Codename=noble \
+	-o APT::FTPArchive::Release::Components=main \
+	-o APT::FTPArchive::Release::Architectures=amd64 \
+	release "$ftp/dists/noble" > "$w/Release.tmp"
+mv "$w/Release.tmp" "$ftp/dists/noble/Release"
+
+# The same with one byte of a package changed, its size kept.
+cp -al "$ftp" "$www/ftp-bad"
+hello=$(ls "$www/ftp-bad/pool/main"/hello_*.deb)
+cp "$hello" "$w/hello.tmp"
+printf 'X' | dd of="$w/hello.tmp" bs=1 seek=2000 conv=notrunc status=none
+mv "$w/hello.tmp" "$hello"
+cmp "$ftp/pool/main/$(basename "$hello")" "$hello" || true
+
+# aptly, signed with key A.
+cat > "$w/aptly.conf" <<EOF
+{"rootDir": "$w/aptly-root", "gpgProvider": "gpg", "architectures": ["amd64"]}
+EOF
+aptly -config="$w/aptly.conf" repo create -distribution=noble -component=main spike
+aptly -config="$w/aptly.conf" repo add spike "$w/debs" > /dev/null
+aptly -config="$w/aptly.conf" publish repo -batch -gpg-key="$keyA" -distribution=noble spike
+ln -s "$w/aptly-root/public" "$www/aptly"
+
+# reprepro, signed with key A.
+rr=$www/reprepro
+mkdir -p "$rr/conf"
+cat > "$rr/conf/distributions" <<EOF
+Codename: noble
+Suite: noble
+Components: main
+Architectures: amd64
+SignWith: $keyA
+EOF
+reprepro -b "$rr" includedeb noble "$w/debs"/*.deb > /dev/null
+
+# A deep path with an underscore, for spike 5.
+mkdir -p "$www/artifactory"
+ln -s ../ftp "$www/artifactory/ubuntu_remote"
+
+for m in ftp aptly reprepro; do
+	echo "== $m"
+	ls "$www/$m/dists/noble/"
+	grep -E '^(Origin|Label|Suite|Codename|Valid-Until|Signed-By|Acquire-By-Hash):' "$www/$m/dists/noble/Release" || true
+done
+du -shL "$www"/* "$w/aptly-root" | sort -u

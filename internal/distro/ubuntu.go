@@ -137,12 +137,38 @@ func (r Release) SourceLines(mirrorURL string) []string {
 	if mirrorURL != "" {
 		archiveURL = mirrorURL
 	}
+	return r.lines("", archiveURL, r.Pockets())
+}
+
+// UnverifiedOption is the option on the deb lines of a mirror the recipe
+// names without a key: apt checks no signature on it, and still checks every
+// package against the checksums in the mirror's own index.
+const UnverifiedOption = "[trusted=yes]"
+
+// UnverifiedSourceLines returns the deb lines of a mirror the recipe names
+// without a key, which is the user's to trust: UnverifiedOption on each, and
+// a line for each of pockets, the ones the mirror has, in the order given.
+// The components are the release's, whatever the mirror holds: apt skips
+// one it lacks with a warning.
+func (r Release) UnverifiedSourceLines(mirrorURL string, pockets []string) []string {
+	return r.lines(UnverifiedOption+" ", mirrorURL, pockets)
+}
+
+// Pockets returns the release's three pockets, in the order its lines name
+// them: its own, -updates and -security.
+func (r Release) Pockets() []string {
+	return []string{r.Suite, r.Suite + "-updates", r.Suite + "-security"}
+}
+
+// lines renders one deb line per pocket, each with option, which is "" or
+// ends in a space.
+func (r Release) lines(option, archiveURL string, pockets []string) []string {
 	components := strings.Join(r.Components, " ")
-	return []string{
-		fmt.Sprintf("deb %s %s %s", archiveURL, r.Suite, components),
-		fmt.Sprintf("deb %s %s-updates %s", archiveURL, r.Suite, components),
-		fmt.Sprintf("deb %s %s-security %s", archiveURL, r.Suite, components),
+	lines := make([]string, 0, len(pockets))
+	for _, pocket := range pockets {
+		lines = append(lines, fmt.Sprintf("deb %s%s %s %s", option, archiveURL, pocket, components))
 	}
+	return lines
 }
 
 // SupportedVersions lists the versions of family that frostroot builds,

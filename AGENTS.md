@@ -124,10 +124,15 @@ Hand-typed alternatives break in ways that are easy to miss:
     `[disk]`: `disk-boot`, and `offline-identical`, `no-build-leaks` and
     `failed-build` with `E2E_TARGET=disk`; the disk integration tests
     too, by hand, since CI never runs them
+  - `[archive]`, what `build` asks a mirror, the lock check's source
+    lines, or a new built-in URL: `mirror`
 - A new recipe field needs a form field, a mapping in `FromRecipe` and
   `ToRecipe`, and a line in the recipe template in `internal/cli/init.go`.
   Otherwise `edit` silently drops it. `TestRecipeRoundTrip` and
-  `TestFormBindingCoversEveryField` catch most of this. A field only one
+  `TestFormBindingCoversEveryField` catch most of this. A field no
+  question asks is carried hidden instead, as `[python]` `index_url` and
+  `[archive]` `url` are (`keyPythonIndexURL`, `KeyArchiveURL`), so that
+  the plain interface's questions do not change. A field only one
   family asks names it in `Field.Families`, and one only one target asks
   (WSL's systemd, a disk's size) in `Field.Targets`; `ToRecipe` leaves its
   answer out of the other's recipe: an edit that switches the family or
@@ -196,9 +201,20 @@ Hand-typed alternatives break in ways that are easy to miss:
   load and rebuild.
 - Package names belong in the recipe, versions in the lock. The recipe is
   intent and the lock is fact.
+- A build without `[archive]` enables the archive's three pockets, and an
+  offline build refuses a lock with fewer. With `[archive]`, the pockets
+  are the ones the mirror had, the release's own always among them, and
+  the lock's lines at its own `mirror` may carry `[trusted=yes]` only when
+  the lock says `mirror_unverified`, and then all of them do
+  (`checkLockSourceLines`).
 
 **Trust**
 
+- A mirror the recipe names in `[archive]` is the user's responsibility,
+  by the owner's decision of 2026-12-02. Its lines carry `[trusted=yes]`,
+  in the build and in the image; `build` says so on stderr and the lock
+  records it. A `[[sources]]` entry always has a key. Without `[archive]`,
+  the archive is checked with the host's Ubuntu keyring.
 - Every primary key in a fetched key file must be pinned, not only the
   first, because apt trusts any key in a signed-by keyring.
   `TestFetchKeyRefusesAKeyAppendedToThePinnedOne` checks this.
@@ -213,7 +229,8 @@ Hand-typed alternatives break in ways that are easy to miss:
   `InsecureSkipVerify` is set.
 - A checksum decides what is trusted, not a server: the pinned pip's
   SHA-256, `--require-hashes`, and vendor's check before it renames a file
-  into place.
+  into place. The first build from an unverified mirror is the exception,
+  by the owner's decision: it has no checksum to hold the mirror to.
 
 **Files and the network**
 
@@ -237,9 +254,13 @@ Hand-typed alternatives break in ways that are easy to miss:
 - Only `internal/cli` prints or exits. Exit codes are 0, 1 (the user can fix
   it), 2 (the build failed) and 130 (interrupted). A new error the user can
   fix must be added to the `errors.Is` list in `reportBuildFailure`,
-  otherwise it exits 2.
+  otherwise it exits 2. apt's words for one, a package no repository has,
+  are matched in mmdebstrap's output there instead, said after it, and
+  exit 1.
 - `build` never prompts. Results go to stdout; warnings and progress go to
-  stderr.
+  stderr. The line that a mirror is used unverified, and the note that it
+  has no `-security`, are information on stderr and never change the exit
+  code.
 - mmdebstrap's process group gets SIGINT, never SIGKILL.
 - The plain interface asks the same questions in the same order, because
   people pipe answers into it. It never asks the family or the target:
@@ -269,7 +290,7 @@ Hand-typed alternatives break in ways that are easy to miss:
 - Integration tests carry the `integration` build tag, are named
   `TestIntegration*`, and call `skipUnlessMmdebstrapAvailable`, for
   Fedora `skipUnlessFedoraToolsAvailable`, or for the disk tools tree
-  `skipUnlessDiskToolsAvailable`. `scripts/integration.sh` requires eleven
+  `skipUnlessDiskToolsAvailable`. `scripts/integration.sh` requires twelve
   of them by name, so renaming one means editing that list. The disk
   integration tests, `TestIntegration*Disk*`, are not among them: they run
   only with `FROSTROOT_INTEGRATION_DISK=1`, and `skipUnlessDiskIntegrationAsked`

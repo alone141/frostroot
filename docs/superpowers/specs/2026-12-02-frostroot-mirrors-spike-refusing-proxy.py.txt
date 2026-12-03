@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+#
+# The record of what ran for 2026-12-02-frostroot-mirrors.md, in the
+# project's test VM (Ubuntu 24.04, mmdebstrap 1.4.3, apt 2.8.3), not code
+# frostroot ships: it is kept as .txt so that nothing runs it.
+"""Spike 4's refusing proxy: answers every request, plain or CONNECT, with
+403 and writes the host it was asked for, one line per request.
+
+    refusing-proxy.py PORT LOG
+"""
+import http.server
+import sys
+
+
+class Refuse(http.server.BaseHTTPRequestHandler):
+    def refuse(self):
+        with open(sys.argv[2], "a", encoding="utf-8") as log:
+            log.write(f"{self.command} {self.path}\n")
+        self.send_response(403, "refused by the spike's proxy")
+        self.send_header("Content-Length", "0")
+        self.send_header("Connection", "close")
+        self.end_headers()
+
+    do_GET = do_HEAD = do_POST = do_CONNECT = refuse
+
+    def log_message(self, *args):
+        pass
+
+
+http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Refuse).serve_forever()

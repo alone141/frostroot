@@ -71,9 +71,10 @@ type BootstrapSpec struct {
 	Arch                    string // CPU architecture, such as "amd64"
 	InstallRecommends       bool   // install Recommends, as apt does by default
 	KeyringPath             string // keyring that verifies the archive; unused when Trusted
-	// Trusted means the source lines carry [trusted=yes] and no keyring is
-	// involved: an offline build's local repository, whose files frostroot
-	// verified against the lock itself.
+	// Trusted means the archive's source lines carry [trusted=yes] and no
+	// keyring is involved: an offline build's local repository, whose files
+	// frostroot verified against the lock itself, or a mirror the recipe's
+	// [archive] names without a key, which is the user's to trust.
 	Trusted bool
 	// SourceDateEpoch is the instant, in seconds since 1970, that every
 	// timestamp in the image is clamped to, passed to mmdebstrap as
@@ -109,10 +110,16 @@ type Preflighter interface {
 // Options are the settings of one build.
 type Options struct {
 	RecipeDir string              // directory holding frostroot.toml; the lock and dist/ go here
-	MirrorURL string              // replaces the archive URL in all three pockets when set
+	MirrorURL string              // replaces the archive URL, or the recipe's [archive] url, for this build when set
 	KeepWork  bool                // keep the work directory after a successful build
 	GOOS      string              // operating system; defaults to runtime.GOOS
 	Getenv    func(string) string // environment lookup; defaults to os.Getenv
+	// ArchivePockets are the pockets of the recipe's [archive] mirror to
+	// enable, the release's own among them: the ones the mirror answered
+	// for when it was asked before the build. nil enables all three. Only
+	// a recipe with [archive] reads it; Ubuntu's archive, and --mirror's
+	// faithful copy of it, always have their three.
+	ArchivePockets []string
 	// HoldRoot is the directory whose holds directory keeps a second run
 	// out of the recipe directory; "" means DefaultWorkRoot, whatever
 	// XDG_CACHE_HOME says (see HoldRecipeDir). Tests name their own.

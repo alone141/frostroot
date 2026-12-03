@@ -65,6 +65,19 @@ decides what is resolved, and the lock records that it was resolved
 unverified. Nothing of the flag reaches the image; apt inside it verifies as
 before.
 
+With [archive] in the recipe, build installs from the mirror of Ubuntu's
+archive it names, which is yours to trust: no signature on it is checked, in
+the build or by apt in the image, and the host needs no ubuntu-keyring. It
+asks the mirror first which of the release's pockets it has and enables
+those, the release's own always among them; a mirror that does not answer,
+or lacks the release, is refused (exit 1) before anything is built. It says
+on stderr that the mirror is used unverified, and that it has no -security
+when it has none; neither changes the exit code. The lock records
+mirror_unverified. --mirror replaces the recipe's mirror for one build, on
+the same terms; without [archive], --mirror names a faithful copy of
+Ubuntu's archive, checked with Ubuntu's keyring, with its three pockets.
+A package no repository has is named after apt's output (exit 1).
+
 With --offline, rebuild the image from frostroot.lock and vendor/debs, or
 vendor/rpms for Fedora (see frostroot vendor), without the network: the same
 packages at the same versions, verified against the lock, frozen at the lock's
@@ -88,7 +101,7 @@ const fedoraMirrorsDisplayName = "Fedora's mirrors"
 
 func (a *App) runBuild(args []string) int {
 	flags := a.newFlagSet("build", buildUsageText)
-	mirrorURL := flags.String("mirror", "", "archive base `URL` to use for all three pockets instead of http://archive.ubuntu.com/ubuntu")
+	mirrorURL := flags.String("mirror", "", "archive base `URL` to use for this build instead of http://archive.ubuntu.com/ubuntu, or of the recipe's [archive] url")
 	offline := flags.Bool("offline", false, "rebuild from frostroot.lock and vendor/, without the network")
 	caBundlePath := flags.String("ca-bundle", "", "PEM `FILE` of certificate authorities to trust while fetching, for a network that inspects TLS")
 	insecure := flags.Bool("insecure", false, insecureFlagUsage)
@@ -137,9 +150,21 @@ func (a *App) runBuild(args []string) int {
 		a.stderrf("frostroot: %v\n", err)
 		return exitUserError
 	}
+	// The mirror the recipe names, which --mirror replaces for this build.
 	archiveURL := release.ArchiveURL
+	if recipeMirror := imageRecipe.ArchiveURL(); recipeMirror != "" {
+		archiveURL = recipeMirror
+	}
 	if *mirrorURL != "" {
 		archiveURL = *mirrorURL
+	}
+	if imageRecipe.Archive != nil {
+		// Information, every time, offline too: the lock says the same.
+		mirrorUsed := archiveURL
+		if *offline {
+			mirrorUsed = imageRecipe.ArchiveURL()
+		}
+		a.stderrf("frostroot: archive: %s, used unverified (%s names no key for it)\n", mirrorUsed, recipeFileName)
 	}
 	if *offline {
 		archiveURL = vendorDebsDisplayName
@@ -170,16 +195,26 @@ func (a *App) runBuild(args []string) int {
 	if !ok {
 		return exitUserError
 	}
+	// The mirror the recipe names is asked which pockets it has before any
+	// work is done; Ubuntu's archive and --mirror's copy of it are not.
+	var pockets []string
+	if imageRecipe.Archive != nil && !*offline {
+		var exitCode int
+		if pockets, exitCode = a.askMirror(ctx, imageRecipe, release, archiveURL, *mirrorURL != "", extraTrust, *insecure); exitCode != exitSuccess {
+			return exitCode
+		}
+	}
 	options := builder.Options{
-		RecipeDir:     a.RecipeDir,
-		MirrorURL:     *mirrorURL,
-		KeepWork:      *keepWork,
-		GOOS:          a.GOOS,
-		Getenv:        a.Getenv,
-		HoldRoot:      a.holdRoot,
-		Offline:       *offline,
-		ExtraTrustPEM: extraTrust,
-		Insecure:      *insecure,
+		RecipeDir:      a.RecipeDir,
+		MirrorURL:      *mirrorURL,
+		ArchivePockets: pockets,
+		KeepWork:       *keepWork,
+		GOOS:           a.GOOS,
+		Getenv:         a.Getenv,
+		HoldRoot:       a.holdRoot,
+		Offline:        *offline,
+		ExtraTrustPEM:  extraTrust,
+		Insecure:       *insecure,
 	}
 	phases := builder.Phases(hasPython)
 	if *offline {
@@ -264,7 +299,7 @@ func (a *App) runBuildPlain(ctx context.Context, stopSignalHandling func(), imag
 	buildFinished.Store(true)
 
 	if err != nil {
-		return a.reportBuildFailure(err, interrupted, archiveURL, result.WorkDir)
+		return a.reportBuildFailure(err, interrupted, imageRecipe, archiveURL, result.WorkDir)
 	}
 	a.reportBuildSuccess(imageRecipe, result)
 	return exitSuccess
@@ -307,7 +342,7 @@ func (a *App) runBuildFullScreen(ctx context.Context, imageRecipe recipe.Recipe,
 	}
 	// done has delivered, so result is complete and no longer written to.
 	if outcome.Err != nil {
-		return a.reportBuildFailure(outcome.Err, outcome.Interrupted || ctx.Err() != nil, archiveURL, result.WorkDir)
+		return a.reportBuildFailure(outcome.Err, outcome.Interrupted || ctx.Err() != nil, imageRecipe, archiveURL, result.WorkDir)
 	}
 	a.reportBuildSuccess(imageRecipe, result)
 	return exitSuccess
@@ -327,8 +362,9 @@ func (a *App) followWithoutScreen(events <-chan builder.ProgressEvent) {
 	}
 }
 
-// reportBuildFailure explains a failed build and returns its exit code.
-func (a *App) reportBuildFailure(err error, interrupted bool, archiveURL, keptWorkDir string) int {
+// reportBuildFailure explains a failed build of imageRecipe, which installed
+// from archiveURL, and returns its exit code.
+func (a *App) reportBuildFailure(err error, interrupted bool, imageRecipe recipe.Recipe, archiveURL, keptWorkDir string) int {
 	switch {
 	case errors.Is(err, context.Canceled) || interrupted:
 		a.stderrf("frostroot: build interrupted; no lock or tarball was written\n")
@@ -354,12 +390,59 @@ func (a *App) reportBuildFailure(err error, interrupted bool, archiveURL, keptWo
 		return exitUserError
 	default:
 		a.reportBuildError(err, keptWorkDir)
-		if archiveURL != "" && archiveURL != vendorDebsDisplayName && containsAny(err.Error(), archiveUnreachableMessages) {
-			a.stderrf("frostroot: could not fetch from %s; check the network, or retry with --mirror URL\n", archiveURL)
+		// apt's words for what the person can fix, said after apt's own
+		// output rather than in place of it: the words are the build host's
+		// apt's, and one that says them otherwise leaves apt's to read.
+		fromArchive := archiveURL != "" && archiveURL != vendorDebsDisplayName
+		if missing := unlocatedPackages(err, keptWorkDir); fromArchive && len(missing) > 0 {
+			a.stderrf("frostroot: %s\n", describeUnlocated(imageRecipe, archiveURL, missing))
+			a.reportKeptWorkDir(keptWorkDir)
+			return exitUserError
+		}
+		// A mirror the recipe names was asked before the build, and a hint
+		// to name one would send the person in a circle.
+		if fromArchive && imageRecipe.Archive == nil && containsAny(err.Error(), archiveUnreachableMessages) {
+			if imageRecipe.Target() == recipe.TargetDisk {
+				// A disk image is not built from the recipe's mirror yet.
+				a.stderrf("frostroot: could not fetch from %s; check the network, or retry with --mirror URL\n", archiveURL)
+			} else {
+				a.stderrf("frostroot: could not fetch from %s. If this network has its own mirror of Ubuntu, name it once: frostroot edit --mirror URL\n", archiveURL)
+			}
 		}
 		a.reportKeptWorkDir(keptWorkDir)
 		return exitBuildFailed
 	}
+}
+
+// unlocatedPackages returns the packages apt said no repository has, from
+// mmdebstrap's whole log in the kept work directory, or from the end of its
+// output the error carries when there is no log to read.
+func unlocatedPackages(err error, keptWorkDir string) []string {
+	var bootstrapErr *builder.BootstrapError
+	if !errors.As(err, &bootstrapErr) || bootstrapErr.Program != "" {
+		return nil
+	}
+	if keptWorkDir != "" {
+		if logFile, openErr := os.Open(filepath.Join(keptWorkDir, builder.LogFileName)); openErr == nil {
+			defer func() { _ = logFile.Close() }() // read-only: closing cannot lose data
+			return builder.UnlocatedPackages(logFile)
+		}
+	}
+	return builder.UnlocatedPackages(strings.NewReader(bootstrapErr.Tail))
+}
+
+// describeUnlocated says which repositories lack the packages: the mirror
+// the recipe names, or the archive's URL, and the recipe's sources when it
+// adds any.
+func describeUnlocated(imageRecipe recipe.Recipe, archiveURL string, missing []string) string {
+	archive := archiveURL
+	if imageRecipe.Archive != nil {
+		archive = "the mirror"
+	}
+	if len(imageRecipe.Sources) > 0 {
+		return fmt.Sprintf("neither %s nor the recipe's sources have: %s", archive, strings.Join(missing, ", "))
+	}
+	return fmt.Sprintf("%s does not have: %s", archive, strings.Join(missing, ", "))
 }
 
 // megabyte is the unit tarball sizes are reported in.

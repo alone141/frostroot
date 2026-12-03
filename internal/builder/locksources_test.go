@@ -250,7 +250,7 @@ func TestSourceLineRefusalsQuoteNothingOfAQueryOrFragment(t *testing.T) {
 		"https://host.example/x#s3cret",
 	} {
 		line := "deb " + sourceURL + " jammy main universe"
-		if err := checkLockSourceLine(line); err == nil || strings.Contains(err.Error(), "s3") || strings.Contains(err.Error(), "frag") {
+		if err := checkLockSourceLine(line, false); err == nil || strings.Contains(err.Error(), "s3") || strings.Contains(err.Error(), "frag") {
 			t.Errorf("checkLockSourceLine(%q) = %v, want a refusal quoting nothing after the ? or #", line, err)
 		}
 		err := checkUbuntuLockEntries(recipe.Lockfile{Sources: []string{line}})

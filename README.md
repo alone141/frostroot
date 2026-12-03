@@ -411,11 +411,11 @@ does not read from the file. WSL 1 starts no systemd.
 
 | Command | What it does |
 |---|---|
-| `frostroot init [--distro ubuntu\|fedora] [--target wsl\|disk] [--force] [--plain] [--mirror URL] [--python-index URL] [--ca-bundle FILE] [--insecure] [--refresh-index]` | Opens the form and writes a commented `frostroot.toml`, then fetches the signing keys of the sources you picked into `keys/`. The form asks for the distribution first, unless `--distro` answers it, and for the target after the release, unless `--target` answers it: a tarball for WSL, or a disk image (see [Disk images](#disk-images)), which is built for Ubuntu only so far: `--distro fedora --target disk` is refused before any question. Refuses to overwrite a recipe without `--force`. Writes nothing unless the answers validate and you confirm. |
-| `frostroot edit [--plain] [--mirror URL] [--python-index URL] [--ca-bundle FILE] [--insecure] [--refresh-index]` | Opens the existing `frostroot.toml` in the same form, with its values preselected, and writes it back; fetches any missing source keys. The full-screen form can move the recipe to the other distribution, or to the other target. The file is regenerated from the template, so your own comments in it do not survive. |
+| `frostroot init [--distro ubuntu\|fedora] [--target wsl\|disk] [--force] [--plain] [--mirror URL] [--python-index URL] [--ca-bundle FILE] [--insecure] [--refresh-index]` | Opens the form and writes a commented `frostroot.toml`, then fetches the signing keys of the sources you picked into `keys/`. The form asks for the distribution first, unless `--distro` answers it, and for the target after the release, unless `--target` answers it: a tarball for WSL, or a disk image (see [Disk images](#disk-images)), which is built for Ubuntu only so far: `--distro fedora --target disk` is refused before any question. Refuses to overwrite a recipe without `--force`. Writes nothing unless the answers validate and you confirm. `--mirror` writes the mirror into the recipe as `[archive] url`; with a mirror named, no signing key is fetched. |
+| `frostroot edit [--plain] [--mirror URL] [--python-index URL] [--ca-bundle FILE] [--insecure] [--refresh-index]` | Opens the existing `frostroot.toml` in the same form, with its values preselected, and writes it back; fetches any missing source keys. The full-screen form can move the recipe to the other distribution, or to the other target. The file is regenerated from the template, so your own comments in it do not survive. The form's index comes from the recipe's `[archive]` mirror, or from `--mirror`, which names a mirror in its place. |
 | `frostroot capture [--root DIR] [--force] [--plain] [--mirror URL] [--python-index URL] [--ca-bundle FILE] [--insecure] [--refresh-index]` | Describes an installed Ubuntu system (this one, or one mounted at `DIR`) as a recipe: opens the form with what apt, the source files and the configuration say, starting with a page of what it found and what a recipe cannot carry, writes `frostroot.toml`, the signing keys of the third-party sources it could carry and the certificate authorities the machine added under `/usr/local/share/ca-certificates`, and writes `frostroot-capture.md`, a report of everything a recipe cannot carry. Copies nothing but those public keys and certificates; needs no root. On Windows it exits 1: run it inside the WSL distribution, or on the Linux machine, to capture. |
 | `frostroot validate` | Checks `frostroot.toml`, including that every source's key file is there and is a key, and prints every problem. No network, no root. |
-| `frostroot build [--mirror URL] [--ca-bundle FILE] [--insecure] [--keep-work] [--plain]` | Recipe to `frostroot.lock` plus `dist/<name>-<distro>-<release>-amd64.tar.gz`, such as `dist/lab-ubuntu-24.04-amd64.tar.gz`. A recipe with `[python]` also gets a virtual environment at `/opt/frostroot/venv`. Never prompts. Overwrites the previous lock and tarball. A disk recipe gets `dist/<name>-<distro>-<release>-amd64.img` instead, a raw GPT image that boots with Secure Boot on (see [Disk images](#disk-images)). |
+| `frostroot build [--mirror URL] [--ca-bundle FILE] [--insecure] [--keep-work] [--plain]` | Recipe to `frostroot.lock` plus `dist/<name>-<distro>-<release>-amd64.tar.gz`, such as `dist/lab-ubuntu-24.04-amd64.tar.gz`. A recipe with `[python]` also gets a virtual environment at `/opt/frostroot/venv`. Never prompts. Overwrites the previous lock and tarball. A disk recipe gets `dist/<name>-<distro>-<release>-amd64.img` instead, a raw GPT image that boots with Secure Boot on (see [Disk images](#disk-images)). With `[archive]`, installs from that mirror, unverified, with the pockets it has (see [Building from a mirror](#building-from-a-mirror)). |
 | `frostroot vendor [--mirror URL] [--ca-bundle FILE] [--insecure] [--prune] [--plain]` | Downloads every package `frostroot.lock` names into `vendor/debs/`, a disk image's tools tree's included, or `vendor/rpms/` for Fedora, and every wheel it names into `vendor/wheels/`, checked against the lock's checksums. Keeps what is already there and correct, so rerunning resumes. `--prune` removes files the lock does not name, including the partial download an abandoned run leaves behind. |
 | `frostroot build --offline [--keep-work] [--plain]` | Rebuilds the image from `frostroot.lock` and `vendor/debs/` or `vendor/rpms/`, without the network. Fails unless the result has exactly the lock's packages. The lock is read, not written. A disk recipe's rebuild makes the same image, byte for byte. |
 | `frostroot import NAME INSTALL-DIR TARBALL` | On Windows, as `frostroot-windows-amd64.exe`: registers `TARBALL` as the WSL distribution `NAME` with its file system in `INSTALL-DIR`, as `wsl --import` does, for a Windows without it (Windows 10 before version 1903, or a machine with only WSL 1). `INSTALL-DIR` must be new or empty. Registers a copy, written beside `INSTALL-DIR` and removed afterwards, without the pax records `SCHILY.xattr.system.posix_acl_*`, which WSL 1 refuses; runs a copy of itself from `INSTALL-DIR` while it does, since Windows puts the file system beside the program that registers it; then makes the user `/etc/wsl.conf` names in the image the default (root when it names none). Never prompts. A failed or interrupted import leaves nothing registered, and removes `INSTALL-DIR` if it made it. Off Windows it exits 1. |
@@ -423,9 +423,13 @@ does not read from the file. WSL 1 starts no systemd.
 | `frostroot version` | Prints the version and the commit it was built from. |
 
 All of them but `import` and `guest fetch` work on the recipe in the current directory. `--plain` asks for
-the line interface even in a terminal. `--mirror` replaces
-`http://archive.ubuntu.com/ubuntu` in all three pockets, for a local or faster
-mirror; for `vendor` it replaces the mirror recorded in the lock. A Fedora
+the line interface even in a terminal. For `init` and `edit`, `--mirror`
+names a mirror of Ubuntu's archive in the recipe, as `[archive] url`, which
+every later command uses; see [Building from a mirror](#building-from-a-mirror).
+For `build`, `--mirror` replaces the recipe's mirror for one build, or
+without one replaces `http://archive.ubuntu.com/ubuntu` in all three
+pockets, for a faithful local or faster copy checked with Ubuntu's keyring;
+for `vendor` it replaces the mirror recorded in the lock. A Fedora
 build refuses it: Fedora's metalinks choose its mirrors.
 `--keep-work` keeps the work directory after a successful build (it is always
 kept after a failure). `--ca-bundle` names a PEM file of certificate
@@ -448,8 +452,8 @@ before anything is fetched.
 | Exit code | Meaning |
 |---|---|
 | 0 | success |
-| 1 | something you can fix: invalid or missing recipe, not Linux, mmdebstrap or ubuntu-keyring missing, a host without `mount` or one that cannot mount in the build, for Fedora mkosi or a program it runs missing, an mkosi frostroot does not know, or user namespaces restricted, or a package in its package cache twice with different contents (the work directory is kept), WSL 1, a kernel without user namespaces when building as yourself, for a disk image bubblewrap or uidmap missing or a `disk.size` too small for the image (the work directory is kept), unusable work directory, a `dist/` you cannot write to or a directory where the lock or the image goes, a source key or certificate file that cannot be read, an unusable `SOURCE_DATE_EPOCH`, another `build` or `vendor` of yours running in the same directory; for `vendor` and `--offline`, no lock, a lock that cannot be read or holds what no build writes, a lock without checksums, a recipe that changed since the lock, an incomplete `vendor/debs/` or `vendor/rpms/`, or a file in it that cannot be read; for `vendor`, a pool it cannot create, write or prune; for `init`, `edit` and `capture`, declining to write the recipe; for `capture`, Windows; for `import`, not Windows, a Windows without WSL, a name WSL cannot have or one already registered, a tarball that is missing, not a `.tar.gz` or not a tar archive it can read, an `INSTALL-DIR` that is not empty or whose directory does not exist; for `guest fetch`, a frostroot that pins no guest image, a `--from` file that is not the pinned compressed image, a guest directory that cannot be made or written, or a disk without room for the image |
-| 2 | the build failed: mmdebstrap or mkosi failed (unknown package, mirror unreachable), provisioning failed, the tarball could not be placed, an offline build's packages differ from the lock; for `vendor`, a download failed or a file did not match its checksum; for `import`, Windows refused the tarball, or making the image's user the default failed, after which the distribution is unregistered again; for `guest fetch`, a download that failed, stalled or ran past its time, or was not the pinned image, which leaves nothing |
+| 1 | something you can fix: invalid or missing recipe, not Linux, mmdebstrap or ubuntu-keyring missing, a mirror the recipe names that does not answer, lacks the release or answers otherwise than 200 or 404, a package no repository has (said after apt's output), a host without `mount` or one that cannot mount in the build, for Fedora mkosi or a program it runs missing, an mkosi frostroot does not know, or user namespaces restricted, or a package in its package cache twice with different contents (the work directory is kept), WSL 1, a kernel without user namespaces when building as yourself, for a disk image bubblewrap or uidmap missing or a `disk.size` too small for the image (the work directory is kept), unusable work directory, a `dist/` you cannot write to or a directory where the lock or the image goes, a source key or certificate file that cannot be read, an unusable `SOURCE_DATE_EPOCH`, another `build` or `vendor` of yours running in the same directory; for `vendor` and `--offline`, no lock, a lock that cannot be read or holds what no build writes, a lock without checksums, a recipe that changed since the lock, an incomplete `vendor/debs/` or `vendor/rpms/`, or a file in it that cannot be read; for `vendor`, a pool it cannot create, write or prune; for `init`, `edit` and `capture`, declining to write the recipe; for `capture`, Windows; for `import`, not Windows, a Windows without WSL, a name WSL cannot have or one already registered, a tarball that is missing, not a `.tar.gz` or not a tar archive it can read, an `INSTALL-DIR` that is not empty or whose directory does not exist; for `guest fetch`, a frostroot that pins no guest image, a `--from` file that is not the pinned compressed image, a guest directory that cannot be made or written, or a disk without room for the image |
+| 2 | the build failed: mmdebstrap or mkosi failed (mirror unreachable, a package dnf cannot find), provisioning failed, the tarball could not be placed, an offline build's packages differ from the lock; for `vendor`, a download failed or a file did not match its checksum; for `import`, Windows refused the tarball, or making the image's user the default failed, after which the distribution is unregistered again; for `guest fetch`, a download that failed, stalled or ran past its time, or was not the pinned image, which leaves nothing |
 | 130 | interrupted with Ctrl-C, at any step up to placing the image, or Ctrl-C or Esc in the form; nothing is written and the work directory is kept; `vendor` keeps finished downloads; `capture --plain` interrupted while it fetches signing keys keeps the recipe it wrote and its report, and names the keys still missing; `import` unregisters what it registered, once Windows has finished registering it; `guest fetch` leaves nothing. A build killed outright may leave a hidden `.tmp` file in the recipe directory or `dist/`; the next build there removes it |
 
 ## The recipe
@@ -474,6 +478,7 @@ before anything is fetched.
 | `python.index_url` | an `https` PEP 691 simple index to resolve from instead of PyPI, with no credentials or query; needs `python.include`; see [Resolving from an internal index](#resolving-from-an-internal-index) | none, which is PyPI |
 | `[[sources]]` | extra apt repositories; see [Third-party sources](#third-party-sources); Ubuntu only | none |
 | `certificates.include` | PEM files beside the recipe; see [Networks that inspect TLS](#networks-that-inspect-tls); Ubuntu only so far | none |
+| `archive.url` | a mirror of Ubuntu's archive, used in place of `http://archive.ubuntu.com/ubuntu` and unverified; http or https, with no credentials or query; see [Building from a mirror](#building-from-a-mirror); Ubuntu WSL recipes only | none, or `init --mirror`'s URL |
 
 Unknown fields are an error, so a `[package]` typo fails loudly instead of
 building an image without your packages. `locale` and `timezone` are checked
@@ -944,6 +949,120 @@ pip has no way to verify nothing, only hosts it may trust unverified, so the
 flag names the index's host and `files.pythonhosted.org`. A custom
 `index_url` whose files come from a third host still fails on that host.
 
+## Building from a mirror
+
+On a network whose only archive is its own mirror of Ubuntu, an airgapped
+classroom or a corporate network that blocks the internet, name the mirror
+once:
+
+```bash
+frostroot init --mirror http://mirror.corp.example/ubuntu
+frostroot build
+```
+
+`init --mirror` writes it into the recipe, where every later command reads
+it:
+
+```toml
+[archive]
+url = "http://mirror.corp.example/ubuntu"
+```
+
+The form's package search comes from the mirror, `edit` reads it there
+(`edit --mirror URL` names another one), and `build` installs from it. No
+command needs a flag after that, and none asks Ubuntu's own archive:
+
+```
+$ frostroot build
+frostroot: archive: http://mirror.corp.example/ubuntu, used unverified (frostroot.toml names no key for it)
+frostroot: the mirror has no noble-security: this image gets no security updates from it
+...
+```
+
+Both lines are information; neither changes the exit code. `build
+--mirror URL` replaces the recipe's mirror for one build, on the same terms.
+
+**The mirror is yours.** A mirror the recipe names is used as it is, of any
+make: a faithful copy, one re-signed by aptly or reprepro, one with no
+signature at all, with one pocket or three. That means:
+
+- Its lines carry `[trusted=yes]`, in the build and in the image's
+  `/etc/apt/sources.list`, so that `apt update` inside the image works on
+  the same network. No signature on it is checked, by the build or by apt
+  in the image, for as long as the image uses it. apt still checks every
+  package against the checksums in the mirror's own index, so a package
+  altered on its way fails the build with `Hash Sum mismatch`; but whoever
+  can answer as the mirror chooses what the image holds, not only how old
+  it is ([#162](https://github.com/alone141/frostroot/issues/162)).
+- The host needs no `ubuntu-keyring`, and mmdebstrap is given no keyring.
+- `build` asks each pocket's `InRelease`, then its `Release`, before it
+  starts, and enables the pockets the mirror has: the release's own always,
+  `-updates` and `-security` when they are there. Without `-security` the
+  image gets no security updates from the mirror, which `build` says. The
+  components are the release's four; apt skips one the mirror lacks, with a
+  warning.
+- The lock records `mirror_unverified = true`, and the pockets the mirror
+  had; `vendor` and `build --offline` work as for any lock, and an offline
+  build says the same line. A recipe that drops `[archive]`, or a lock of
+  the same URL built with `build --mirror`, is a recipe the lock no longer
+  matches.
+- `unattended-upgrades` installs nothing from a mirror whose `Release` does
+  not say `Origin: Ubuntu`, which a mirror made by `apt-ftparchive`,
+  reprepro or aptly usually does not: such an image is updated with `apt
+  upgrade`, by hand or by a job of your own.
+
+Without `[archive]` nothing changes: the archive is
+`http://archive.ubuntu.com/ubuntu`, or `build --mirror URL`'s faithful copy
+of it, with all three pockets, checked with the host's Ubuntu keyring.
+
+When something is wrong, `build` says what and where it looked:
+
+| The trouble | What frostroot says | Exit |
+|---|---|---|
+| No mirror named, the archive unreachable | `could not fetch from http://archive.ubuntu.com/ubuntu. If this network has its own mirror of Ubuntu, name it once: frostroot edit --mirror URL`, after apt's output | 2 |
+| The mirror does not answer | `cannot reach the mirror http://mirror.corp.example/ubuntu (connection refused). frostroot.toml names it under [archive].`, before anything is built | 1 |
+| The release is not on the mirror | `the mirror has no noble: http://mirror.corp.example/ubuntu/dists/noble/Release answered 404. Mirror that release, or choose one the mirror has.` | 1 |
+| The mirror answers something else | `the mirror answered 500 (Internal Server Error) for http://…/dists/noble/InRelease. frostroot.toml names it under [archive].` | 1 |
+| A package is on no repository | `neither the mirror nor the recipe's sources have: foo, bar`, after apt's output | 1 |
+| A catalog source or a PPA is chosen in `init` or `edit` with a mirror named | no fetch: `save docker's signing key as keys/docker.asc` | 1 |
+
+apt's words are matched as a 24.04 host's apt 2.8.3 says them; where the
+build host's apt says them otherwise, the build fails with apt's own words
+and exit 2, as before.
+
+An organisation's own apt repository is four lines in the recipe and its
+signing key beside it, as any source (see [Third-party
+sources](#third-party-sources)); the recipe template shows them commented
+out:
+
+```toml
+[[sources]]
+name = "corp"
+url  = "https://apt.corp.example/internal"
+key  = "keys/corp.gpg"
+```
+
+An HTTPS repository or mirror whose certificate the organisation's own
+authority signed needs that authority in `[certificates]` (see [Networks
+that inspect TLS](#networks-that-inspect-tls)).
+
+**Behind a proxy.** A mirror the proxy serves works as any other host. One
+it does not serve must be named in `no_proxy`, with its host as the URL
+writes it: apt sends every request to the proxy that `no_proxy` does not
+exempt, a loopback address too, while frostroot's own question to the
+mirror never goes through a proxy for loopback, so without `no_proxy` the
+question passes and apt then fails at the proxy.
+
+**Not promised on an airgapped network:** catalog sources and PPAs, whose
+keys come from the public internet (save the key by hand, as for any
+source); the PyPI search in the form, and `[python]` unless `index_url`
+names an internal index; Fedora, which finds its mirrors through
+`mirrors.fedoraproject.org`; disk images, which `validate` refuses with
+`[archive]` (a disk build makes its tools tree from 26.04's archive, so
+`build --mirror URL` with a faithful mirror that holds 26.04 is the way for
+now); `capture`; and `vendor`'s fallback to Launchpad. Each works where it
+works today.
+
 ## Capturing a machine you already have
 
 Most labs start from a machine that works, not from a blank recipe. Run
@@ -1365,11 +1484,16 @@ certificate authority nobody has, with the lock recording what it could not
 verify (v0.13), Ubuntu 26.04, which new recipes now start on (v0.14), and
 Fedora 44, built with mkosi, rebuilt offline byte for byte, and offered by
 the form beside Ubuntu (v0.15), and a raw disk image of Ubuntu 24.04 or
-26.04 that boots a PC or a VM (v0.15.1), and `frostroot import`, which
-registers an image on a Windows without `wsl --import` (v0.16).
+26.04 that boots a PC or a VM (v0.15.1), `frostroot import`, which
+registers an image on a Windows without `wsl --import` (v0.16), and a
+mirror of Ubuntu's archive named once in the recipe and used as it is, for
+a network whose only archive is its own (not yet released).
 
-**Deliberately not yet:** families other than Ubuntu and Fedora · flat or
-unsigned apt repositories · npm and cargo lockfiles · Python source
+**Deliberately not yet:** families other than Ubuntu and Fedora · flat apt
+repositories, and unsigned ones in `[[sources]]` (the recipe's own mirror
+of Ubuntu's archive, in `[archive]`, may be unsigned: it is yours to trust)
+· a disk image built from the recipe's mirror · npm and cargo lockfiles ·
+Python source
 distributions · an ISO image, or a disk image of Fedora · building on
 Windows without WSL (the Windows binary only imports) · building inside
 WSL 1 · architectures other than amd64.
@@ -1504,6 +1628,8 @@ What was run for real, release by release since v0.1.0, is recorded in
 | [Fedora plan](docs/superpowers/plans/2026-09-28-frostroot-fedora.md) | The eighteen tasks v0.15 was built from, in three pull requests: the seam, building Fedora, the form. |
 | [WSL 1 spec](docs/superpowers/specs/2026-11-16-frostroot-wsl1.md) | Importing on a Windows without `wsl --import`: the probes of Windows 10 1809, the spike that ended building inside WSL 1, the import experiments, the owner's decisions, and what the implementation found. |
 | [WSL 1 plan](docs/superpowers/plans/2026-11-16-frostroot-wsl1.md) | The twenty tasks `frostroot import` was built from, in five pull requests after the spec's own. |
+| [Mirrors spec](docs/superpowers/specs/2026-12-02-frostroot-mirrors.md) | `[archive]`: a mirror of Ubuntu named once in the recipe and used as it is, the owner's two answers, the lines, the lock's fields, the messages against apt's real words, and the spike that settled them. |
+| [Mirrors plan](docs/superpowers/plans/2026-12-02-frostroot-airgapped-apt.md) | An image from a mirror, smoothly: the journey, where it meets the project's rules, and the tasks it is built from, in three pull requests. |
 | [TUI plan, second round](docs/superpowers/plans/2026-09-18-frostroot-tui-2.md) | What a walk through the interface found, the six tasks v0.9 was built from, and the tasks of v0.10's package picker. |
 | [Implementation plan](docs/superpowers/plans/2026-09-15-frostroot-v1.md) | The 13 tasks v1 was built from, with the spike's amendments. |
 | [TUI plan](docs/superpowers/plans/2026-09-17-frostroot-tui.md) | The seven tasks v0.2 was built from. |

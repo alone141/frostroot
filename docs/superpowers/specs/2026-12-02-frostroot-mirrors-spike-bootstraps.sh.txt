@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+#
+# The record of what ran for 2026-12-02-frostroot-mirrors.md, in the
+# project's test VM (Ubuntu 24.04, mmdebstrap 1.4.3, apt 2.8.3), not code
+# frostroot ships: it is kept as .txt so that nothing runs it.
+#
+# Spikes 1 to 3: bootstraps of noble from the mirrors mirrors.sh made,
+# served by python3 -m http.server on 127.0.0.1:8081. Each run is mmdebstrap
+# as frostroot runs it (--verbose, unshare mode as an ordinary user), with
+# the "important" variant and frostroot's EssentialPackages where the image
+# itself is looked at (spike 2) and the smaller "apt" variant elsewhere, as
+# the test VM emulates its processor and dpkg is slow there; the image is
+# discarded (/dev/null), and customize hooks that print what the image holds
+# and run apt inside it. Each run's whole output is in logs/NAME.log and its
+# exit code in logs/NAME.exit.
+#   bootstraps.sh [NAME...]     no NAME runs them all
+set -uo pipefail
+w=/var/tmp/mirror0-spike
+m=http://127.0.0.1:8081
+mkdir -p "$w/logs" "$w/emptykeys"
+include=systemd,systemd-sysv,dbus,sudo,locales,tzdata,passwd,ca-certificates,unattended-upgrades
+
+# What the image holds, and apt inside it on the same network.
+show='echo "== sources in the image"; for f in "$1"/etc/apt/sources.list "$1"/etc/apt/sources.list.d/*; do [ -f "$f" ] && { echo "-- ${f#"$1"}"; cat "$f"; }; done; echo "== apt-get update inside the image"; chroot "$1" apt-get update; echo "apt-get update exit $?"'
+# The archive's key installed as frostroot installs a source's, and the
+# image's line naming it there, before apt runs inside.
+keyed() { # URL
+	echo 'mkdir -p "$1/etc/apt/keyrings"; cp '"$w"'/keys/A.gpg "$1/etc/apt/keyrings/frostroot-archive.gpg"; echo "deb [signed-by=/etc/apt/keyrings/frostroot-archive.gpg] '"$1"' noble main" > "$1/etc/apt/sources.list"'
+}
+# Spike 2: what a stock image says of one pocket.
+upgrades='echo "== unattended-upgrade --dry-run --debug"; chroot "$1" unattended-upgrade --dry-run --debug > "$1/tmp/uu.log" 2>&1; echo "unattended-upgrade exit $?"; grep -v "regexp to find" "$1/tmp/uu.log"; rm "$1/tmp/uu.log"; echo "== apt-get -s upgrade"; chroot "$1" apt-get -s upgrade | tail -n 3'
+
+run() { # NAME MMDEBSTRAP-ARGS...
+	local name=$1
+	shift
+	echo "### $name"
+	printf '%q ' mmdebstrap --verbose --mode=unshare --architectures=amd64 "$@" > "$w/logs/$name.cmd"
+	echo >> "$w/logs/$name.cmd"
+	cat "$w/logs/$name.cmd"
+	mmdebstrap --verbose --mode=unshare --architectures=amd64 "$@" > "$w/logs/$name.log" 2>&1
+	echo $? > "$w/logs/$name.exit"
+	echo "exit $(cat "$w/logs/$name.exit")"
+}
+
+declare -A runs
+# Spike 1: the unsigned mirror, [trusted=yes], no --keyring; then with an
+# empty keyring directory, so that no host key can be the reason it works;
+# then without the option, as build --mirror runs today.
+runs[1-ftp-trusted]="--variant=important --include=$include --customize-hook=\"\$show\" --customize-hook=\"\$upgrades\" noble /dev/null 'deb [trusted=yes] $m/ftp noble main'"
+runs[1-ftp-trusted-nokeys]="--variant=apt --keyring=$w/emptykeys --customize-hook=\"\$show\" noble /dev/null 'deb [trusted=yes] $m/ftp noble main'"
+runs[1-ftp-plain]="--variant=apt noble /dev/null 'deb $m/ftp noble main'"
+# Spike 1: aptly and reprepro, signed with key A: [trusted=yes] and no
+# keyring; --keyring with key A; signed-by with key A.
+for r in aptly reprepro; do
+	runs[1-$r-trusted]="--variant=apt --keyring=$w/emptykeys --customize-hook=\"\$show\" noble /dev/null 'deb [trusted=yes] $m/$r noble main'"
+	runs[1-$r-keyring]="--variant=apt --keyring=$w/keys/A.gpg --customize-hook=\"\$(keyed $m/$r)\" --customize-hook=\"\$show\" noble /dev/null 'deb $m/$r noble main'"
+	runs[1-$r-signedby]="--variant=apt --keyring=$w/emptykeys --customize-hook=\"\$(keyed $m/$r)\" --customize-hook=\"\$show\" noble /dev/null 'deb [signed-by=$w/keys/A.gpg] $m/$r noble main'"
+done
+# Spike 1: signed-by with key A and no --keyring at all, as frostroot would
+# run it: the host's own keys are then mmdebstrap's default.
+runs[1-aptly-signedby-nokeyringflag]="--variant=apt --customize-hook=\"\$(keyed $m/aptly)\" --customize-hook=\"\$show\" noble /dev/null 'deb [signed-by=$w/keys/A.gpg] $m/aptly noble main'"
+# Spike 2, added while it ran: frostroot writes the release's four
+# components, and these mirrors hold only main.
+runs[2-components-ftp]="--variant=apt noble /dev/null 'deb [trusted=yes] $m/ftp noble main restricted universe multiverse'"
+runs[2-components-aptly]="--variant=apt noble /dev/null 'deb [signed-by=$w/keys/A.gpg] $m/aptly noble main restricted universe multiverse'"
+# Spike 1: a package whose bytes changed on the mirror, size kept.
+runs[1-ftp-bad-deb]="--variant=apt --include=hello noble /dev/null 'deb [trusted=yes] $m/ftp-bad noble main'"
+# Spike 3: apt's words.
+runs[3-absent-package]="--variant=apt --include=frostroot-spike-absent noble /dev/null 'deb [trusted=yes] $m/ftp noble main'"
+runs[3-wrong-keyring]="--variant=apt --keyring=$w/keys/B.gpg noble /dev/null 'deb $m/aptly noble main'"
+runs[3-wrong-signedby]="--variant=apt --keyring=$w/emptykeys noble /dev/null 'deb [signed-by=$w/keys/B.gpg] $m/reprepro noble main'"
+runs[3-refused]="--variant=apt noble /dev/null 'deb [trusted=yes] http://127.0.0.1:8099/ftp noble main'"
+runs[3-no-release]="--variant=apt plucky /dev/null 'deb [trusted=yes] $m/ftp plucky main'"
+runs[3-no-pocket]="--variant=apt noble /dev/null 'deb [trusted=yes] $m/ftp noble main' 'deb [trusted=yes] $m/ftp noble-security main'"
+
+names=("$@")
+[ ${#names[@]} -gt 0 ] || mapfile -t names < <(printf '%s\n' "${!runs[@]}" | sort)
+for name in "${names[@]}"; do
+	eval "run $name ${runs[$name]}"
+done

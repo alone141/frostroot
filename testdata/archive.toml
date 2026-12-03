@@ -1,0 +1,22 @@
+[image]
+name = "mirror-lab"
+release = "24.04"
+arch = "amd64"
+
+[user]
+name = "student"
+sudo = true
+
+[wsl]
+systemd = true
+default_user = "student"
+
+[locale]
+lang = "en_US.UTF-8"
+timezone = "UTC"
+
+[packages]
+include = ["git"]
+
+[archive]
+url = "http://mirror.corp.example:8081/artifactory/ubuntu_remote"

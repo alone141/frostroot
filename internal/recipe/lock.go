@@ -19,9 +19,14 @@ type Lockfile struct {
 	// Target is what the build made: "disk" for a disk image. A lock of a
 	// tarball for WSL names none, as every lock written before there was a
 	// second target does.
-	Target           string   `toml:"target,omitempty"`
-	Mirror           string   `toml:"mirror,omitempty"`  // Ubuntu's archive URL actually used
-	Sources          []string `toml:"sources,omitempty"` // Ubuntu's three deb lines actually used
+	Target string `toml:"target,omitempty"`
+	Mirror string `toml:"mirror,omitempty"` // Ubuntu's archive URL actually used
+	// MirrorUnverified records that the archive was a mirror the recipe's
+	// [archive] named without a key: its lines carry [trusted=yes], and they
+	// are the pockets it had, its own always among them. A lock without it
+	// was verified with Ubuntu's keyring and has all three pockets.
+	MirrorUnverified bool     `toml:"mirror_unverified,omitempty"`
+	Sources          []string `toml:"sources,omitempty"` // the deb lines actually used: the archive's, then each source's
 	FrostrootVersion string   `toml:"frostroot_version"`
 	Requested        []string `toml:"requested"` // the recipe's packages.include, as written
 	// SourceDateEpoch is the instant the image is frozen at, in seconds since
@@ -94,8 +99,10 @@ type LockPython struct {
 	// --insecure, over a connection whose certificate nobody checked, and ""
 	// otherwise. Nothing but TLS protects a resolve, so the hashes of such a
 	// lock are only as trustworthy as that network was; every command that
-	// reads the lock says so. It is the only unverified thing a lock can
-	// hold: apt's packages are signed and vendor checks every file.
+	// reads the lock says so. Besides an archive the lock marks
+	// mirror_unverified, which the recipe's own [archive] chose, it is the
+	// only unverified thing a lock can hold: apt's packages are signed and
+	// vendor checks every file.
 	Transport string `toml:"transport,omitempty"`
 }
 

@@ -183,7 +183,10 @@ func listsForSpec(lists map[string]string, spec BootstrapSpec) map[string]string
 	if len(spec.SourceLines) == 0 {
 		return lists
 	}
-	fields := strings.Fields(spec.SourceLines[0]) // deb URL suite components...
+	fields := strings.Fields(spec.SourceLines[0]) // deb [option] URL suite components...
+	if len(fields) > 3 && fields[1] == "[trusted=yes]" && strings.HasPrefix(fields[2], "http") {
+		fields = fields[1:] // a mirror the recipe names, unverified
+	}
 	if len(fields) < 3 || strings.HasPrefix(fields[1], "[") {
 		return lists
 	}
@@ -911,7 +914,14 @@ func editVendoredLock(edit func(lock *recipe.Lockfile)) func(t *testing.T, optio
 
 func writeVendoredLock(t *testing.T, options Options) recipe.Lockfile {
 	t.Helper()
-	if _, err := buildWith(&fakeBootstrapper{}, options); err != nil {
+	return writeVendoredLockOf(t, sampleRecipe(), options)
+}
+
+// writeVendoredLockOf is writeVendoredLock for imageRecipe, whose name is
+// sampleRecipe's.
+func writeVendoredLockOf(t *testing.T, imageRecipe recipe.Recipe, options Options) recipe.Lockfile {
+	t.Helper()
+	if _, err := (&Builder{Bootstrapper: &fakeBootstrapper{}}).Build(context.Background(), imageRecipe, options); err != nil {
 		t.Fatal(err)
 	}
 	lockPath := filepath.Join(options.RecipeDir, LockFileName)

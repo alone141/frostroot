@@ -27,6 +27,28 @@ type Recipe struct {
 	Sources      []Source      `toml:"sources,omitempty"`
 	Python       *Python       `toml:"python,omitempty"`
 	Certificates *Certificates `toml:"certificates,omitempty"`
+	Archive      *Archive      `toml:"archive,omitempty"`
+}
+
+// Archive is the [archive] table: a mirror of Ubuntu's archive that the
+// image is built from in place of http://archive.ubuntu.com/ubuntu, on a
+// network that has its own. A mirror the recipe names is the user's
+// responsibility: frostroot uses it as it is, with whatever pockets it has,
+// and checks no signature on it. The table is a pointer for the same reason
+// [python] is: a recipe without one stays as it was written, and is built
+// from Ubuntu's archive, verified with Ubuntu's keyring, as it always was.
+type Archive struct {
+	URL string `toml:"url"` // the mirror's base URL, such as http://mirror.corp.example/ubuntu
+}
+
+// ArchiveURL returns the mirror the recipe names in [archive], or "" when it
+// names none. Like PythonPackages, it is how the rest of frostroot reads the
+// table; Validate refuses a table whose url is empty.
+func (r Recipe) ArchiveURL() string {
+	if r.Archive == nil {
+		return ""
+	}
+	return r.Archive.URL
 }
 
 // Source is one [[sources]] table: an apt repository besides the Ubuntu
