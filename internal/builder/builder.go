@@ -305,7 +305,7 @@ func (b *Builder) Build(ctx context.Context, imageRecipe recipe.Recipe, options 
 	result := Result{WorkDir: workDir, Offline: offline != nil, SourceDateEpoch: instant.epoch, Reproducible: instant.fromLock}
 	// The output is the tarball, or for a disk recipe the raw image made
 	// from it, which is then a work file.
-	var builtTarballPath, builtOutputPath, temporaryLockPath, stagedOutputPath string
+	var builtTarballPath, builtOutputPath, temporaryLockPath string
 	failBuild := func(err error) (Result, error) {
 		// Best effort throughout: the build has already failed, and that
 		// error is the one returned.
@@ -319,12 +319,6 @@ func (b *Builder) Build(ctx context.Context, imageRecipe recipe.Recipe, options 
 		}
 		if temporaryLockPath != "" {
 			_ = os.Remove(temporaryLockPath)
-		}
-		if stagedOutputPath != "" {
-			// The output is beside its destination under a temporary name,
-			// waiting for the lock to land. It goes back to the work
-			// directory, which a failed build keeps, and dist/ is as it was.
-			export.Unstage(stagedOutputPath, builtOutputPath)
 		}
 		return result, err
 	}
@@ -407,56 +401,13 @@ func (b *Builder) Build(ctx context.Context, imageRecipe recipe.Recipe, options 
 	reportCopied := func(copiedBytes, totalBytes int64) {
 		progress.Report(ProgressEvent{Phase: placePhase, Kind: EventProgress, Done: copiedBytes, Total: totalBytes, Unit: UnitBytes})
 	}
-	// Three steps, so that dist/ holds one image and its lock whatever
-	// fails: the tarball is staged beside its destination, the slow step
-	// and the one that runs out of disk; then the lock is renamed into
-	// place; then the tarball. The lock's rename is the one that fails in
-	// practice, on a directory in its way or a file another program holds
-	// open on a Windows drive, and it fails while the previous tarball is
-	// still whole, where it used to fail after the tarball had replaced it.
-	// For the instant between the two renames the lock describes an image
-	// that is beside it under a temporary name, and should the tarball's
-	// rename fail then, the previous lock is put back.
-	stagedOutputPath, err = export.Stage(ctx, builtOutputPath, outputPath, reportCopied)
-	if err != nil {
-		return failBuild(fmt.Errorf("placing %s: %w", outputNoun, err))
-	}
-	// The last moment a Ctrl-C can still mean that nothing was written: the
-	// renames that follow are instant, and the second puts back what the
-	// first replaced only when it fails.
-	if err := ctx.Err(); err != nil {
+	// export.Place owns the temporary lock from here, and on failure puts
+	// the output back in the work directory, which a failed build keeps.
+	placement := export.Placement{BuiltPath: builtOutputPath, OutputPath: outputPath, OutputNoun: outputNoun, NewLockPath: temporaryLockPath, LockPath: lockPath}
+	temporaryLockPath = ""
+	if err := export.Place(ctx, placement, reportCopied); err != nil {
 		return failBuild(err)
 	}
-	var previousLock []byte
-	lockPlaced, hadPreviousLock := false, false
-	if temporaryLockPath != "" {
-		previousLock, err = os.ReadFile(lockPath)
-		hadPreviousLock = err == nil
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return failBuild(fmt.Errorf("placing lock: reading the previous one: %w", err))
-		}
-		if err := os.Rename(temporaryLockPath, lockPath); err != nil {
-			return failBuild(fmt.Errorf("placing lock: %w", err))
-		}
-		temporaryLockPath, lockPlaced = "", true
-	}
-	if err := os.Rename(stagedOutputPath, outputPath); err != nil {
-		placingErr := fmt.Errorf("placing %s: %w", outputNoun, err)
-		if lockPlaced {
-			if restoreErr := restoreLock(lockPath, previousLock, hadPreviousLock); restoreErr != nil {
-				// The lock in dist/'s place now describes an image that is
-				// not there, which is what the order of the renames is
-				// for; the person has to know it, or vendor and an offline
-				// build would work from it.
-				return failBuild(errors.Join(placingErr, fmt.Errorf("putting the previous %s back: %w; %s now describes an image that was not placed: build again, or restore %s from version control", LockFileName, restoreErr, LockFileName, LockFileName)))
-			}
-		}
-		return failBuild(placingErr)
-	}
-	stagedOutputPath = ""
-	// A copy across filesystems left the source in the work directory, a
-	// rename left nothing; tidying either way, not part of placing.
-	_ = os.Remove(builtOutputPath)
 	progress.Report(ProgressEvent{Phase: placePhase, Kind: EventPhaseFinished})
 
 	result.LockPath = lockPath
@@ -630,33 +581,6 @@ func writeTemporaryLock(directory string, lock recipe.Lockfile) (string, error) 
 		return "", fmt.Errorf("writing the lock: %w", err)
 	}
 	return path, nil
-}
-
-// restoreLock undoes the lock's rename after the tarball it describes did
-// not land: the previous lock's bytes go back through a temporary file, or
-// the new lock is removed when there was none. Its error is the caller's to
-// report beside the failed placement: a lock left in place then describes
-// an image that is not there.
-func restoreLock(lockPath string, previous []byte, hadPrevious bool) error {
-	if !hadPrevious {
-		return os.Remove(lockPath)
-	}
-	temporary, err := export.CreateTemp(filepath.Dir(lockPath), ".frostroot.lock.*.tmp")
-	if err != nil {
-		return err
-	}
-	path := temporary.Name()
-	_, err = temporary.Write(previous)
-	if closeErr := temporary.Close(); err == nil {
-		err = closeErr
-	}
-	if err == nil {
-		err = os.Rename(path, lockPath)
-	}
-	if err != nil {
-		_ = os.Remove(path) // the restore failed already, and says so
-	}
-	return err
 }
 
 // makeDirectoriesWithMode is os.MkdirAll, except that every directory it
