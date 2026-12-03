@@ -160,6 +160,13 @@ type App struct {
 	// guestStallTimeout is how long guest fetch waits for a byte; 0 means
 	// remote's default. Tests shorten it.
 	guestStallTimeout time.Duration
+	// guestBackend is where build on Windows runs its guest; nil means
+	// QEMU on this machine. Tests fake it.
+	guestBackend remote.Backend
+	// linuxBinaryPin is the Linux frostroot's SHA-256 build on Windows
+	// checks; "" means the one the release compiled in. Tests pin their
+	// own.
+	linuxBinaryPin string
 }
 
 // New returns an App wired to the real process.
@@ -233,7 +240,7 @@ Commands:
   import     register a tarball as a WSL distribution, on a Windows without
              wsl --import (the Windows binary)
   guest      guest fetch downloads the pinned Linux guest image that build
-             on Windows is to run in
+             on Windows runs in
   version    print the version
 
 init, edit, capture, build and vendor show a full-screen interface in a terminal

@@ -12,8 +12,8 @@ import (
 
 const guestFetchUsageText = `usage: frostroot guest fetch [--from FILE] [--ca-bundle FILE] [--insecure]
 
-Download the Linux guest image this frostroot pins, which build on Windows is
-to run in, into %LOCALAPPDATA%\frostroot\guest\ on Windows and
+Download the Linux guest image this frostroot pins, which build on Windows
+runs in, into %LOCALAPPDATA%\frostroot\guest\ on Windows and
 ~/.cache/frostroot/guest/ elsewhere, or $XDG_CACHE_HOME/frostroot/guest/ where
 XDG_CACHE_HOME is set, as for the package index's cache. It is about 1.2 GB
 to download and 3 GB on disk. The download is checked against
