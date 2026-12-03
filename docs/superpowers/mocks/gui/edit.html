@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: change lab</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="6 · Change an image, rebuild offline" data-prev="image-built.html" data-next="image-built.html?changed">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where"><a href="home.html">Images</a> › lab › Change</span></header>
+    <form class="screen" data-questions data-goto="image-built.html?changed">
+        <h1>Change lab</h1>
+        <p class="lead">These are lab's answers. Change what you need and save; the next build uses them.</p>
+
+        <!-- Image: name, then the release; the family and the target are folded. -->
+        <div class="section">
+            <h2>Image</h2>
+            <div class="field">
+                <label for="image_name">Image name</label>
+                <span class="help" data-only-target="wsl">Names the tarball and the WSL distribution</span>
+                <span class="help" data-only-target="disk">Names the disk image's files</span>
+                <input id="image_name" type="text" value="lab" placeholder="lab">
+            </div>
+            <details class="fold" style="margin-top:12px">
+                <summary>Version <span class="summary-value" data-variant-summary>Ubuntu 26.04 · WSL</span></summary>
+                <div class="field">
+                    <label for="distro">Distribution</label>
+                    <select id="distro" name="distro">
+                        <option value="ubuntu" selected>Ubuntu</option>
+                        <option value="fedora">Fedora</option>
+                    </select>
+                </div>
+                <div class="field" data-only-family="ubuntu">
+                    <label for="release-ubuntu">Ubuntu release</label>
+                    <select id="release-ubuntu" name="release-ubuntu">
+                        <option value="20.04">Ubuntu 20.04 LTS (focal): past standard support, security fixes only with Ubuntu Pro</option>
+                        <option value="22.04">Ubuntu 22.04 LTS (jammy)</option>
+                        <option value="24.04">Ubuntu 24.04 LTS (noble)</option>
+                        <option value="26.04" selected>Ubuntu 26.04 LTS (resolute)</option>
+                    </select>
+                </div>
+                <div class="field" data-only-family="fedora">
+                    <label for="release-fedora">Fedora release</label>
+                    <select id="release-fedora"><option>Fedora 44</option></select>
+                </div>
+                <div class="field">
+                    <span class="label">Target</span>
+                    <span class="help hidden" data-disk-note>A disk image is built for Ubuntu 24.04 or 26.04</span>
+                    <div class="choices">
+                        <label class="choice"><input type="radio" name="target" value="wsl" checked><span>WSL<span class="help">a tarball for wsl --import</span></span></label>
+                        <label class="choice"><input type="radio" name="target" value="disk"><span>Disk image<span class="help">boots a PC or a VM, with Secure Boot</span></span></label>
+                    </div>
+                </div>
+            </details>
+        </div>
+
+        <!-- User -->
+        <div class="section">
+            <h2>User</h2>
+            <div class="field">
+                <label for="user_name">User name</label>
+                <span class="help" data-only-target="wsl">The account WSL logs in as; it owns /home/&lt;name&gt;</span>
+                <span class="help" data-only-target="disk">The account you log in as; its password is set at the first boot</span>
+                <input id="user_name" type="text" value="student" placeholder="student">
+            </div>
+            <label class="toggle">
+                <input type="checkbox" checked>
+                <span><span class="label">Passwordless sudo</span><span class="help">Right for a lab image; a hardened server would say no</span></span>
+            </label>
+        </div>
+
+        <!-- System: all defaulted, so folded. -->
+        <details class="fold">
+            <summary>System <span class="summary-value">Europe/Istanbul · English (United States)<span data-only-target="wsl"> · systemd on</span></span></summary>
+            <div class="field">
+                <label for="timezone">Timezone</label>
+                <span class="help">Taken from this PC's. Type to filter, for example "ist" for Europe/Istanbul</span>
+                <input id="timezone" type="search" value="Europe/Istanbul" list="zones">
+                <datalist id="zones">
+                    <option value="Europe/Istanbul"><option value="Europe/Berlin"><option value="Europe/London">
+                    <option value="America/New_York"><option value="Asia/Tokyo"><option value="UTC">
+                </datalist>
+            </div>
+            <div class="field">
+                <label for="locale">Locale</label>
+                <select id="locale">
+                    <option selected>English (United States)</option>
+                    <option>English (United Kingdom)</option>
+                    <option>C (no language, UTF-8)</option>
+                    <option>Türkçe (Türkiye)</option>
+                    <option>Deutsch (Deutschland)</option>
+                    <option>Français (France)</option>
+                    <option>Español (España)</option>
+                    <option>Italiano (Italia)</option>
+                    <option>Português (Brasil)</option>
+                    <option>Português (Portugal)</option>
+                    <option>Nederlands (Nederland)</option>
+                    <option>Polski (Polska)</option>
+                    <option>Русский (Россия)</option>
+                    <option>Українська (Україна)</option>
+                    <option>العربية (مصر)</option>
+                    <option>हिन्दी (भारत)</option>
+                    <option>日本語 (日本)</option>
+                    <option>한국어 (대한민국)</option>
+                    <option>中文 (中国)</option>
+                    <option>中文 (台灣)</option>
+                </select>
+            </div>
+            <label class="toggle" data-only-target="wsl">
+                <input type="checkbox" checked>
+                <span><span class="label">Boot with systemd</span><span class="help">Needed for services, snapd and most tutorials</span></span>
+            </label>
+        </details>
+
+        <!-- Disk: a disk image's only. -->
+        <details class="fold" data-only-target="disk">
+            <summary>Disk <span class="summary-value">sized to fit</span></summary>
+            <div class="field">
+                <label for="disk_size">Disk size</label>
+                <span class="help">The image file's size, such as 16G; empty sizes it to fit. Either way the root grows to fill the disk at the first boot</span>
+                <input id="disk_size" type="text" placeholder="to fit">
+            </div>
+        </details>
+
+        <!-- Sources: Ubuntu's only, before Packages so the search covers them. -->
+        <details class="fold" data-only-family="ubuntu">
+            <summary>Extra software sources <span class="summary-value">none</span></summary>
+            <div class="field">
+                <span class="label">Third-party apt sources</span>
+                <span class="help">Repositories besides Ubuntu's archive; their signing keys are fetched and checked when the image is saved</span>
+                <div class="group-title">Languages</div>
+                <div class="pills">
+                    <label class="pill"><input type="checkbox"><span>deadsnakes PPA<small>newer and older Python versions (python3.12, python3.13...)</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>NodeSource<small>Node.js 22</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>LLVM<small>the current clang, lld and lldb from apt.llvm.org</small></span></label>
+                </div>
+                <div class="group-title">Tools</div>
+                <div class="pills">
+                    <label class="pill"><input type="checkbox"><span>git-core PPA<small>the current git</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>GitHub CLI<small>the gh command</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>Kitware<small>the current CMake</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>Docker<small>Docker Engine and Compose (docker-ce)</small></span></label>
+                </div>
+                <div class="group-title">Editors</div>
+                <div class="pills">
+                    <label class="pill"><input type="checkbox"><span>Visual Studio Code<small>the code package from Microsoft</small></span></label>
+                </div>
+            </div>
+            <div class="field">
+                <label for="ppas">Other PPAs</label>
+                <span class="help">Launchpad PPAs as owner/name, separated by spaces or commas</span>
+                <input id="ppas" type="text" placeholder="none">
+            </div>
+        </details>
+
+        <!-- Packages: the part people come for, open. -->
+        <div class="section">
+            <h2>Packages</h2>
+            <div data-only-family="ubuntu">
+                <div class="group-title">C/C++</div>
+                <div class="pills">
+                    <label class="pill"><input type="checkbox" checked><span>build-essential<small>gcc, g++, make and the C library headers</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>cmake<small>cross-platform build system</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>gdb<small>the GNU debugger</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>pkg-config<small>compiler and linker flags for installed libraries</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>clang<small>the LLVM C/C++ compiler</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>clang-format<small>source code formatter</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>valgrind<small>memory error detector and profiler</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>ninja-build<small>small, fast build tool CMake can drive</small></span></label>
+                </div>
+                <div class="group-title">Python</div>
+                <div class="pills">
+                    <label class="pill"><input type="checkbox" checked><span>python3<small>the interpreter</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>python3-pip<small>package installer (use a venv on 24.04 and later)</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>python3-venv<small>virtual environments</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>ipython3<small>interactive shell</small></span></label>
+                </div>
+                <div class="group-title">Version control</div>
+                <div class="pills">
+                    <label class="pill"><input type="checkbox" checked><span>git<small>distributed version control</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>git-lfs<small>large file storage for git</small></span></label>
+                </div>
+                <div class="group-title">Editors</div>
+                <div class="pills">
+                    <label class="pill"><input type="checkbox" checked><span>vim<small>Vi IMproved</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>nano<small>small, friendly editor</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>emacs-nox<small>Emacs without X</small></span></label>
+                </div>
+                <div class="group-title">Tools</div>
+                <div class="pills">
+                    <label class="pill"><input type="checkbox"><span>curl<small>transfer URLs from the command line</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>wget<small>download files</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>htop<small>interactive process viewer</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>tmux<small>terminal multiplexer</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>tree<small>directory listing as a tree</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>unzip<small>extract zip archives</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>jq<small>command-line JSON processor</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>rsync<small>fast file synchronization</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>openssh-client<small>ssh, scp and sftp</small></span></label>
+                </div>
+                <div class="group-title">Languages</div>
+                <div class="pills">
+                    <label class="pill"><input type="checkbox"><span>default-jdk<small>Java development kit</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>nodejs<small>JavaScript runtime</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>npm<small>Node package manager</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>golang-go<small>the Go compiler</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>rustc<small>the Rust compiler</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>cargo<small>the Rust package manager</small></span></label>
+                </div>
+                <div class="field">
+                    <label for="other_packages">Other packages</label>
+                    <span class="help">Type to search the archive and the sources above, or a name; Enter adds</span>
+                    <input id="other_packages" type="search" placeholder="none" data-chip-input="other-chips">
+                    <div class="chips" id="other-chips"></div>
+                </div>
+                <div class="field">
+                    <label for="python_packages">Python packages</label>
+                    <span class="help">Type to search PyPI, or a name; installed into the image's virtual environment</span>
+                    <input id="python_packages" type="search" placeholder="none" data-chip-input="python-chips">
+                    <div class="chips" id="python-chips"><span class="chip">numpy ×</span><span class="chip">requests ×</span></div>
+                </div>
+            </div>
+            <div data-only-family="fedora">
+                <div class="group-title">C/C++</div>
+                <div class="pills">
+                    <label class="pill"><input type="checkbox" checked><span>gcc<small>the GNU C compiler, with make and C headers</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>gcc-c++<small>the GNU C++ compiler</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>make<small>GNU make</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>cmake<small>cross-platform build system</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>gdb<small>the GNU debugger</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>pkgconf-pkg-config<small>pkg-config: library build flags</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>clang<small>the LLVM C/C++ compiler</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>clang-tools-extra<small>clang-format, clang-tidy, clangd</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>valgrind<small>memory error detector and profiler</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>ninja-build<small>small, fast build tool CMake can drive</small></span></label>
+                </div>
+                <div class="group-title">Python</div>
+                <div class="pills">
+                    <label class="pill"><input type="checkbox" checked><span>python3<small>the interpreter, venv included</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>python3-pip<small>package installer</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>python3-ipython<small>interactive shell</small></span></label>
+                </div>
+                <div class="group-title">Version control, editors, tools, languages</div>
+                <div class="pills">
+                    <label class="pill"><input type="checkbox" checked><span>git<small>distributed version control</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>git-lfs<small>large file storage for git</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>vim-enhanced<small>Vi IMproved</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>nano<small>small, friendly editor</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>emacs-nw<small>Emacs without X</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>curl<small>transfer URLs from the command line</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>wget2-wget<small>download files: wget, from wget2</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>htop<small>interactive process viewer</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>tmux<small>terminal multiplexer</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>openssh-clients<small>ssh, scp and sftp</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>java-25-openjdk-devel<small>OpenJDK 25 development kit</small></span></label>
+                    <label class="pill"><input type="checkbox"><span>golang<small>the Go compiler</small></span></label>
+                </div>
+                <p class="small muted">(Fedora's list goes on as in frostroot's form: tree, unzip, jq, rsync, nodejs24-bin, nodejs24-npm-bin, rust, cargo.)</p>
+                <div class="field">
+                    <label for="other_rpms">Other packages</label>
+                    <span class="help">Type to search Fedora's packages, or a name; Enter adds</span>
+                    <input id="other_rpms" type="search" placeholder="none" data-chip-input="rpm-chips">
+                    <div class="chips" id="rpm-chips"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Trust and network: Ubuntu's certificates, then the mirror, which is a flag of init and no question. -->
+        <details class="fold">
+            <summary>Network <span class="summary-value">Ubuntu's own archive<span data-only-family="ubuntu">, no extra certificates</span></span></summary>
+            <div class="field" data-only-family="ubuntu">
+                <span class="label">Certificate authorities</span>
+                <span class="help">Certificate files. The image trusts them, and so does the build: what a network that inspects TLS needs</span>
+                <button class="button" type="button">Add a certificate file…</button>
+                <span class="small muted" style="margin-left:8px">It is copied into the image's folder.</span>
+            </div>
+            <div class="field" data-only-family="ubuntu">
+                <label for="mirror">This network's own mirror of Ubuntu</label>
+                <span class="help">For a network without the internet. Leave it empty to use Ubuntu's archive. The mirror is yours to trust: no signature on it is checked, in the build or in the image.</span>
+                <input id="mirror" type="text" placeholder="http://mirror.corp.example/ubuntu">
+            </div>
+            <p class="small muted" data-only-family="fedora">A Fedora build finds Fedora's mirrors by itself.</p>
+        </details>
+
+        <div class="actions">
+            <button class="button primary big" type="submit">Save</button>
+            <a class="button" href="image-built.html">Cancel</a>
+        </div>
+    </form>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>frostroot edit --plain [--mirror URL] [--ca-bundle FILE], in the image's folder,
+with the answers piped in the plain form's order, as New image does, and "yes" to writing.
+The form opens with the recipe's answers: the GUI reads them from frostroot.toml (see Open).</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>The same screen as New image, filled in: one form to learn. The folder line is gone; an image does not move.</li>
+        <li>Save writes the recipe and returns to the image page, which says "Changed since the last build" and offers Build. Saving does not build: a change is often several edits.</li>
+        <li>Moving to Fedora or to a disk image is in the Version fold, as the full-screen form allows; but edit --plain keeps the family and target, so the mock shows a choice the CLI cannot yet take this way (see Open).</li>
+        <li>Hand-written parts the form has no question for ([python] index_url, [archive] url, extra sources) are kept, as edit keeps them.</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>edit --plain cannot switch the family or target; the GUI needs a way (an <code>edit --distro/--target</code>, or the answers file) or must hide that choice in Change.</li>
+        <li>edit rewrites the file from the template, dropping the user's own comments; the GUI should say so once if the file has comments frostroot did not write.</li>
+        <li>To fill the form, the GUI reads the recipe. A <code>frostroot edit --print-answers</code> (form.FromRecipe as JSON) keeps that mapping in one place.</li>
+    </ul>
+</aside>
+</body>
+</html>

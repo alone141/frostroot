@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: first run on Linux</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="1 · First run on a Linux desktop" data-prev="setup.html" data-next="home.html?ready">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot</header>
+    <section class="screen">
+        <h1>Get ready to build</h1>
+        <p class="lead">On Linux, frostroot builds directly on this computer. It needs one program from your distribution.</p>
+
+        <ul class="checklist">
+            <li>
+                <span class="mark bad"></span>
+                <div class="body">
+                    <div class="title">mmdebstrap and Ubuntu's signing keys</div>
+                    <div class="detail">The programs that build an Ubuntu root. Installing them asks for your password.</div>
+                </div>
+                <div class="side"><a class="button primary" href="home.html?ready">Install</a></div>
+            </li>
+            <li>
+                <span class="mark ok"></span>
+                <div class="body">
+                    <div class="title">Building as yourself</div>
+                    <div class="detail">This system lets frostroot build without root.</div>
+                </div>
+            </li>
+        </ul>
+
+        <details class="fold" style="margin-top:16px">
+            <summary>Install it yourself instead</summary>
+            <p class="small">In a terminal:</p>
+            <pre class="log">sudo apt install mmdebstrap ubuntu-keyring</pre>
+        </details>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>Install: pkexec apt-get install -y mmdebstrap ubuntu-keyring   (the desktop's own password prompt)
+The checks are build's own refusals, read before a build: ErrNoMmdebstrap, ErrNoKeyring,
+ErrUserNamespacesRestricted / ErrNoUserNamespaces (exit 1).</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>No QEMU and no guest on Linux; the checklist is shorter, the screen is the same shape.</li>
+        <li>The one command a person might type is folded, for those who prefer it; the button does it with the desktop's password prompt.</li>
+        <li>A Fedora recipe needs mkosi as well; the row appears only when an image is Fedora's.</li>
+        <li>Restricted user namespaces (Ubuntu 24.04's AppArmor) is a red row with README's fix, which needs root, behind a "How to fix" fold.</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>Is pkexec acceptable, or should the GUI only show the command? On a non-Debian desktop the package names differ.</li>
+        <li>Should Linux also be able to build in the guest (QEMU), for a desktop where user namespaces are locked?</li>
+    </ul>
+</aside>
+</body>
+</html>

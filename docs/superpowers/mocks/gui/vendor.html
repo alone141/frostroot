@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: making lab rebuildable offline</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="4 · Done" data-prev="done.html" data-next="vendor-done.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where"><a href="home.html">Images</a> › lab</span></header>
+    <section class="screen">
+        <h1>Making lab rebuildable offline</h1>
+        <p class="lead">Every package goes into the image's folder, checked against the versions written down at the build. If you stop, the next run picks up where this one stopped.</p>
+
+        <div class="progress" data-sim-bar><span></span></div>
+        <div class="progress-label"><span data-sim-label>Starting</span><span>451 packages</span></div>
+
+        <ul class="checklist" style="margin-top:14px" data-sim data-sim-ms="900" data-sim-next="vendor-done.html">
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body"><div class="title">Read frostroot.lock</div></div>
+            </li>
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body"><div class="title">Check the vendored files</div></div>
+            </li>
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body">
+                    <div class="title">Download packages</div>
+                    <ul class="substeps"><li>10%</li><li>40%</li><li>70%</li><li>100%</li></ul>
+                </div>
+            </li>
+        </ul>
+
+        <div class="actions">
+            <a class="button" href="done.html" data-stop="done.html">Stop</a>
+        </div>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>frostroot vendor --plain [--ca-bundle FILE]
+phases (builder): "Read frostroot.lock", "Check the vendored files", "Download packages", with
+"frostroot:   40%  …" lines; stdout ends "Vendored 451 packages (412 MB) into vendor/debs: …".
+Stop: one Ctrl-C; vendor keeps finished downloads (exit 130).</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>"Stop", not "Cancel": nothing is lost, and the sentence above the bar says so.</li>
+        <li>Runs on the Windows host, without the guest: it is only downloads.</li>
+        <li><code>--prune</code> is never shown. The GUI passes it on a rerun after an edit, so the folder holds only what the new lock names.</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>Does <code>vendor</code> run on Windows natively today, or only in the guest? The mock assumes natively.</li>
+        <li>Should the GUI pass <code>--prune</code> always? It removes a half-finished download too, which is what a user wants.</li>
+    </ul>
+</aside>
+</body>
+</html>

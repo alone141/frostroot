@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: get the guest image</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="1 · First run on Windows" data-prev="setup-qemu.html" data-next="guest-fetch.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where">Get ready · 2 of 2</span></header>
+    <section class="screen">
+        <div class="banner ok"><strong>QEMU 11.1.0 found.</strong></div>
+        <h1>Get the guest image</h1>
+        <p class="lead">
+            The guest image is the Linux machine frostroot builds in. It is
+            1.2 GB to download and takes 3 GB on this PC. It is checked
+            against the checksum this version of frostroot expects, so a
+            broken or altered download is never used.
+        </p>
+
+        <div class="actions">
+            <a class="button primary big" href="guest-fetch.html">Download it</a>
+        </div>
+
+        <h2>No internet on this PC?</h2>
+        <p class="small muted" style="margin:0 0 8px">
+            Download <span class="mono">frostroot-guest-ubuntu-24.04-amd64.img.gz</span> from frostroot's release page on another
+            computer, bring it over on a USB stick, and choose it here.
+        </p>
+        <a class="button" href="guest-from-file.html">Choose the file…</a>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>Download it:     frostroot guest fetch
+Choose the file: frostroot guest fetch --from FILE</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>Download is the one primary action; the offline way is offered on the same screen, not behind a question "Do you have internet?".</li>
+        <li>No certificate question here: it is asked only if the download fails on a re-signed connection (<a href="guest-cert.html">see</a>).</li>
+        <li>The file's name is the release's, so the user can match it on the release page. Where the image goes (<code>%LOCALAPPDATA%\frostroot\guest\</code>) is never shown.</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>Whether the GUI should show the release page's address (the guest's own release tag on GitHub) for the other computer, or a short link to it.</li>
+        <li>Should the GUI also look for that file in Downloads and on removable drives, and offer it without a picker?</li>
+    </ul>
+</aside>
+</body>
+</html>

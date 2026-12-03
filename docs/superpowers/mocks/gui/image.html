@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: lab, not built yet</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="2 · New image → 3 · Build" data-prev="new.html" data-next="build.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where"><a href="home.html">Images</a> › lab</span></header>
+    <section class="screen">
+        <h1>lab</h1>
+        <p class="lead">Not built yet.</p>
+
+        <dl class="summary-grid">
+            <dt>System</dt><dd>Ubuntu 26.04 LTS, for WSL</dd>
+            <dt>User</dt><dd>student, with passwordless sudo</dd>
+            <dt>Packages</dt><dd>build-essential, python3, git</dd>
+            <dt>Folder</dt><dd>Documents › frostroot › lab</dd>
+        </dl>
+
+        <div class="actions">
+            <a class="button primary big" href="build.html">Build</a>
+            <a class="button" href="edit.html">Change…</a>
+        </div>
+        <p class="small muted" style="margin-top:14px">A build takes 5 to 15 minutes and needs about 9 GB free on this PC while it runs.</p>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>nothing until Build. The summary is read from frostroot.toml.</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>One Build button. No "online/offline", no mirror, no certificate choice here: they are in the image, or remembered by the GUI.</li>
+        <li>The time and the free space are said before the button is pressed, so "not enough disk" is less of a surprise.</li>
+    </ul>
+</aside>
+</body>
+</html>

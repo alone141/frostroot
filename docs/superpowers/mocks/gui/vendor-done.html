@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: lab is rebuildable offline</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="4 · Done" data-prev="vendor.html" data-next="image-built.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where"><a href="home.html">Images</a> › lab</span></header>
+    <section class="screen">
+        <div class="banner ok">
+            <strong>lab can now be rebuilt without the network.</strong>
+            451 packages, 412 MB, are in the image's folder. Copy the whole
+            folder to another computer (or commit it) and it builds there the
+            same, byte for byte.
+        </div>
+        <div class="actions">
+            <a class="button primary" href="image-built.html">Back to lab</a>
+            <a class="button" href="#">Show in folder</a>
+        </div>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>nothing. Read from vendor's stdout ("Vendored 451 packages (412 MB) into vendor/debs: 451 downloaded.").
+Its hint "Rebuild the exact image without the archive: frostroot build --offline" becomes the
+"Rebuild exactly" button on the image page.</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>Says what the user can now do (carry the folder, build it later) instead of "vendored".</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>AGENTS.md says not to commit <code>vendor/</code> to frostroot's own repository, but a user's image repository might want to. Should the GUI say "commit it" at all, given its size?</li>
+    </ul>
+</aside>
+</body>
+</html>

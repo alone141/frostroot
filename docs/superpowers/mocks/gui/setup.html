@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: get ready to build</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="1 · First run on Windows" data-next="setup-qemu.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot</header>
+    <section class="screen">
+        <h1>Get ready to build</h1>
+        <p class="lead">
+            Windows can't make a Linux image by itself, so frostroot builds it
+            inside a small Linux machine on this PC. Two things are needed,
+            once. Neither needs an administrator.
+        </p>
+
+        <ul class="checklist">
+            <li>
+                <span class="mark bad"></span>
+                <div class="body">
+                    <div class="title">QEMU</div>
+                    <div class="detail">The free program that runs the Linux machine. Not found on this PC.</div>
+                </div>
+                <div class="side"><a class="button primary" href="setup-qemu.html">Set up QEMU</a></div>
+            </li>
+            <li>
+                <span class="mark wait"></span>
+                <div class="body">
+                    <div class="title">The guest image</div>
+                    <div class="detail">The Linux machine itself: 1.2 GB to download, 3 GB on disk. After QEMU.</div>
+                </div>
+            </li>
+            <li>
+                <span class="mark ok"></span>
+                <div class="body">
+                    <div class="title">frostroot for Linux</div>
+                    <div class="detail">Came with this program.</div>
+                </div>
+            </li>
+        </ul>
+
+        <p class="muted small" style="margin-top:16px">
+            You can answer the questions for an image now and build it once this is done.
+            <a href="home.html">Skip for now</a>
+        </p>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>nothing. The GUI looks, as build's first step does:
+  QEMU: FROSTROOT_QEMU, else PATH, else %ProgramFiles%\qemu, then the GUI's own remembered folder
+  guest image: %LOCALAPPDATA%\frostroot\guest\ holds the pinned image (checksum only when asked to build)
+  frostroot-linux-amd64 beside frostroot.exe</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>Shown only when something is missing. On a machine that is ready, the GUI opens on Home.</li>
+        <li>One primary button: the first thing missing. The guest waits for QEMU, because a guest without QEMU can't build anything.</li>
+        <li>"frostroot for Linux" is shown ticked so its failure (a broken unpack of the zip) has a place to show; normally it is never red.</li>
+        <li>No admin: said up front, because on a corporate PC that is the first worry.</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>Should <code>build</code> grow a <code>--check</code> (or <code>doctor</code>) that does build's first step alone, so the GUI does not repeat the finder's rules?</li>
+    </ul>
+</aside>
+</body>
+</html>

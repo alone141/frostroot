@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: downloading the guest image</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="1 · First run on Windows" data-prev="guest-get.html" data-next="home.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where">Get ready · 2 of 2</span></header>
+    <section class="screen">
+        <h1>Downloading the guest image</h1>
+        <p class="lead">You can keep using the PC. On a slow link this takes a while; nothing is kept if it stops halfway.</p>
+
+        <div class="progress" data-bar-total="1.2 GB" data-bar-label="#fetch-label" data-bar-next="home.html?ready"><span></span></div>
+        <div class="progress-label"><span id="fetch-label">0% of 1.2 GB</span><span>then checked and unpacked</span></div>
+
+        <div class="actions">
+            <a class="button" href="guest-get.html" data-stop="guest-get.html">Cancel</a>
+            <a class="link small" href="guest-cert.html">(mock: the download fails on a re-signed connection)</a>
+        </div>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>frostroot guest fetch
+reads stderr: "frostroot: 40% of 1.2 GB" (one line per tenth), and stdout's "Fetched the guest image, …" at the end.
+Cancel sends one Ctrl-C: "interrupted; nothing was written", exit 130.</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>The bar moves in tenths, because that is all <code>guest fetch</code> prints; the GUI does not invent finer progress.</li>
+        <li>An image already in place with the pinned checksum ("The guest image is already in place") skips straight to Home.</li>
+        <li>When it ends, Home opens with "Ready to build" and New image; no separate "all set" screen.</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>Ten lines over a 1.2 GB download on a slow link is a bar that sits still for minutes. Finer progress (or bytes and speed) would need a change to <code>guest fetch</code>, or a machine-readable progress mode.</li>
+        <li>Can a download resume after a cancel or a dropped link? Today it starts again.</li>
+    </ul>
+</aside>
+</body>
+</html>

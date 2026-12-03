@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: not enough disk</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="5 · When something goes wrong" data-prev="fail-guest.html" data-next="fail-mirror.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where"><a href="home.html">Images</a> › lab</span></header>
+    <section class="screen">
+        <div class="banner bad"><strong>The build didn't start: not enough free space on C:.</strong>Nothing was written.</div>
+        <h1>Free up about 5 GB on C:</h1>
+        <p class="lead">
+            A build needs 8.6 GB free on C: while it runs, and gives it back when
+            it ends. C: has 3.4 GB free. Empty the Recycle Bin, or remove large
+            files you don't need, then try again.
+        </p>
+        <div class="progress"><span style="width:40%"></span></div>
+        <div class="progress-label"><span>3.4 GB free</span><span>8.6 GB needed</span></div>
+        <div class="actions">
+            <a class="button primary" href="build.html">Try again</a>
+            <a class="button" href="#">Open Storage settings</a>
+        </div>
+        <details class="fold" style="margin-top:18px">
+            <summary>What frostroot said</summary>
+            <pre class="log">frostroot: not enough free disk for a build in the guest: 3.2 GiB free in C:\Users\you\AppData\Local\frostroot\vm, and a build needs 8.0 GiB there; free some, or point XDG_CACHE_HOME at a larger disk</pre>
+        </details>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>was: frostroot build --plain → exit 1, remote.ErrNoRoom. (On Linux: builder.ErrDiskTooSmall, the work directory is kept.)
+Open Storage settings: ms-settings:storagesense (Windows 10 1809 has it).
+The GUI also checks the free space before Build is pressed and says it under the button.</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>The headline is the drive and how much to free, in GB, not GiB: the numbers Explorer shows.</li>
+        <li>frostroot's "point XDG_CACHE_HOME at a larger disk" is not offered: it moves the guest image too, and the user has no idea what it is.</li>
+        <li>A gauge shows the gap, which is the whole problem at a glance.</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>Should the GUI offer "Build on another drive" (D:), which needs a setting that moves only the overlay (today XDG_CACHE_HOME moves the guest image with it)?</li>
+        <li>The 8 GiB and 16 GiB floors are provisional until measured; the GUI must read them from frostroot, not copy them.</li>
+    </ul>
+</aside>
+</body>
+</html>
