@@ -43,6 +43,33 @@ var guestDirPaths = map[GuestDir]string{
 // its SHA-256 is printed. Every value in it is a constant of this package.
 var installScript = fmt.Sprintf("set -e; umask 077; cat > %[1]s.part; chmod 0700 %[1]s.part; mv %[1]s.part %[1]s; sha256sum %[1]s", guestBinary)
 
+// commandPIDFile holds the process ID of the command the launcher runs in
+// the guest, one at a time. commandWrapper writes it and then becomes the
+// command, so that the ID is the command's own; interruptScript sends that
+// process SIGINT, as a Ctrl-C would on Linux. sshd sends no signal to a
+// root session (see Command.Interrupt), so this is how a Ctrl-C on Windows
+// reaches the build in the guest.
+const (
+	commandPIDFile  = "/run/frostroot-command.pid"
+	commandWrapper  = `echo $$ > ` + commandPIDFile + ` && exec "$@"`
+	interruptScript = `kill -INT "$(cat ` + commandPIDFile + `)"`
+)
+
+// interruptible returns args run so that interruptScript interrupts them.
+func interruptible(args []string) Command {
+	return Command{
+		Args:      append([]string{"sh", "-c", commandWrapper, "frostroot-command"}, args...),
+		Interrupt: []string{"sh", "-c", interruptScript},
+	}
+}
+
+// run runs args in the guest, interruptible, with the given streams.
+func (g *qemuGuest) run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
+	command := interruptible(args)
+	command.Stdin, command.Stdout, command.Stderr = stdin, stdout, stderr
+	return g.client.Run(ctx, command)
+}
+
 // maxChecksumOutputBytes bounds what is kept of sha256sum's output.
 const maxChecksumOutputBytes = 4 << 10
 
@@ -196,7 +223,7 @@ type qemuGuest struct {
 func (g *qemuGuest) InstallBinary(ctx context.Context, binary io.Reader) (string, error) {
 	stdout := newTail(maxChecksumOutputBytes)
 	stderr := newTail(maxGuestErrorBytes)
-	status, err := g.client.Run(ctx, Command{Args: []string{"sh", "-c", installScript}, Stdin: binary, Stdout: stdout, Stderr: stderr})
+	status, err := g.run(ctx, []string{"sh", "-c", installScript}, binary, stdout, stderr)
 	if err != nil {
 		return "", err
 	}
@@ -213,7 +240,7 @@ func (g *qemuGuest) SendFiles(ctx context.Context, into GuestDir, stream io.Read
 		return fmt.Errorf("no guest directory %d", into)
 	}
 	stderr := newTail(maxGuestErrorBytes)
-	status, err := g.client.Run(ctx, Command{Args: []string{guestBinary, "guest", "receive", directory}, Stdin: stream, Stderr: stderr})
+	status, err := g.run(ctx, []string{guestBinary, "guest", "receive", directory}, stream, nil, stderr)
 	if err != nil {
 		return err
 	}
@@ -234,7 +261,7 @@ func (g *qemuGuest) Build(ctx context.Context, args []string, environment []Vari
 	}
 	command = append(command, guestBinary)
 	command = append(command, args...)
-	return g.client.Run(ctx, Command{Args: command, Stdout: io.Discard, Stderr: stderr})
+	return g.run(ctx, command, nil, io.Discard, stderr)
 }
 
 func (g *qemuGuest) FetchOutputs(ctx context.Context, stream io.Writer) error {
@@ -248,7 +275,7 @@ func (g *qemuGuest) FetchLogs(ctx context.Context, stream io.Writer) error {
 // send runs guest send with argument, its standard output to stream.
 func (g *qemuGuest) send(ctx context.Context, stream io.Writer, argument string) error {
 	stderr := newTail(maxGuestErrorBytes)
-	status, err := g.client.Run(ctx, Command{Args: []string{guestBinary, "guest", "send", argument}, Stdout: stream, Stderr: stderr})
+	status, err := g.run(ctx, []string{guestBinary, "guest", "send", argument}, nil, stream, stderr)
 	if err != nil {
 		return err
 	}

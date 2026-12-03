@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"frostroot/internal/vm"
 )
@@ -106,6 +107,47 @@ func TestQEMUBackendCheckHost(t *testing.T) {
 	}
 }
 
+// wrapped is how every command of a qemuGuest starts: a shell that writes
+// its process ID where interruptScript reads it, and becomes the command.
+const wrapped = `'sh' '-c' 'echo $$ > /run/frostroot-command.pid && exec "$@"' 'frostroot-command'`
+
+// TestQEMUGuestInterruptsTheBuildInBand: sshd sends no signal to a root
+// session, so the real guest's build ignored a Ctrl-C for the whole grace.
+// A done context runs interruptScript in a session of its own, and the
+// build's exit status, 130, comes back long before the grace.
+func TestQEMUGuestInterruptsTheBuildInBand(t *testing.T) {
+	interrupted := make(chan struct{})
+	guest, server := startQEMUGuestSession(t, func(session *testSession) {
+		if strings.Contains(session.command, interruptScript) {
+			close(interrupted)
+			session.exit(0)
+			return
+		}
+		// Signals are refused, as sshd refuses them for root: only the
+		// interrupt command ends the build.
+		select {
+		case <-interrupted:
+			session.exit(130)
+		case <-session.ended:
+		}
+	})
+	guest.client.interruptGrace = time.Minute
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	began := time.Now()
+	status, err := guest.Build(ctx, []string{"build", "--plain"}, nil, io.Discard)
+	if err != nil || status != 130 {
+		t.Fatalf("Build = %d, %v; want 130", status, err)
+	}
+	if elapsed := time.Since(began); elapsed > 30*time.Second {
+		t.Errorf("the interrupt took %s, as long as a grace", elapsed)
+	}
+	<-server.commands // the build
+	if command := <-server.commands; command != `'sh' '-c' '`+interruptScript+`'` {
+		t.Errorf("the interrupt ran %q", command)
+	}
+}
+
 // startQEMUGuestSession returns a qemuGuest connected to a testGuest that
 // runs each command with run, without a machine.
 func startQEMUGuestSession(t *testing.T, run func(session *testSession)) (*qemuGuest, *testGuest) {
@@ -131,7 +173,7 @@ func TestQEMUGuestInstallBinary(t *testing.T) {
 	if checksum != hex.EncodeToString(digest[:]) {
 		t.Errorf("checksum %q, want the binary's", checksum)
 	}
-	if command := <-server.commands; command != "'sh' '-c' '"+installScript+"'" {
+	if command := <-server.commands; command != wrapped+" 'sh' '-c' '"+installScript+"'" {
 		t.Errorf("the guest ran %q", command)
 	}
 }
@@ -149,7 +191,7 @@ func TestQEMUGuestBuildPassesTheEnvironmentAsArguments(t *testing.T) {
 	if err != nil || status != 2 {
 		t.Fatalf("Build = %d, %v; want 2", status, err)
 	}
-	want := `'env' '-C' '/root/in/recipe' 'http_proxy=http://u:p'\''w@10.0.2.2:3128' '/root/frostroot' 'build' '--plain'`
+	want := wrapped + ` 'env' '-C' '/root/in/recipe' 'http_proxy=http://u:p'\''w@10.0.2.2:3128' '/root/frostroot' 'build' '--plain'`
 	if command := <-server.commands; command != want {
 		t.Errorf("the guest ran\n%s\nwant\n%s", command, want)
 	}
@@ -170,7 +212,7 @@ func TestQEMUGuestSendFilesSaysWhyTheGuestRefused(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "file not expected") {
 		t.Fatalf("SendFiles error = %v, want the guest's own words", err)
 	}
-	if command := <-server.commands; command != "'/root/frostroot' 'guest' 'receive' '/root/in/trust'" {
+	if command := <-server.commands; command != wrapped+" '/root/frostroot' 'guest' 'receive' '/root/in/trust'" {
 		t.Errorf("the guest ran %q", command)
 	}
 }
