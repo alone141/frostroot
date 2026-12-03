@@ -110,14 +110,17 @@ pinFile=$repo/internal/remote/guestpin.go
 # Guest literal or a constant, without quotes; gofmt aligns the literal, so
 # the spaces vary.
 pinValue() {
-	local value
-	value=$(sed -n -E "s/^[[:space:]]*(const[[:space:]]+)?$1[[:space:]]*[:=][[:space:]]*\"?([^\",[:space:]]+)\"?,?([[:space:]]*\/\/.*)?\$/\2/p" "$pinFile")
-	if [ -z "$value" ] || [ "$(printf '%s\n' "$value" | wc -l)" -ne 1 ]; then
+	local lines
+	# Each match is printed after "=", so that a value not measured yet, an
+	# empty string, still counts as the one line it is.
+	lines=$(sed -n -E "s/^[[:space:]]*(const[[:space:]]+)?$1[[:space:]]*[:=][[:space:]]*\"?([^\",[:space:]]*)\"?,?([[:space:]]*\/\/.*)?\$/=\2/p" "$pinFile")
+	if [ -z "$lines" ] || [ "$(printf '%s\n' "$lines" | wc -l)" -ne 1 ]; then
 		fail "$pinFile does not give $1 one value"
 	fi
-	echo "$value"
+	echo "${lines#=}"
 }
 fileName=$(pinValue guestImageFileName)
+[ -n "$fileName" ] || fail "$pinFile gives guestImageFileName no value"
 pinCompressedSize=$(pinValue CompressedSize)
 pinCompressedSHA256=$(pinValue CompressedSHA256)
 pinSize=$(pinValue Size)

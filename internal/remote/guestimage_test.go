@@ -260,7 +260,12 @@ func TestFetchGuestLeavesNothingOnFailure(t *testing.T) {
 			testPin.URL, _ = serveGuest(t, test.handle)
 			dir := filepath.Join(t.TempDir(), "guest")
 			options := testFetchOptions(dir)
-			options.StallTimeout = 200 * time.Millisecond
+			if errors.Is(test.wantErr, ErrGuestStalled) {
+				// Short only where a stall is the point: under -race on a
+				// loaded machine a healthy test server can pause longer
+				// than this, which turned the other cases into stalls.
+				options.StallTimeout = 200 * time.Millisecond
+			}
 			started := time.Now()
 			result, err := FetchGuest(context.Background(), testPin, options)
 			if err == nil {

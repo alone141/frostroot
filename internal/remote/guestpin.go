@@ -33,15 +33,15 @@ type GuestImage struct {
 // Guest is the guest image this frostroot runs its Windows builds in: the
 // offline build of guest/frostroot.lock, compressed with gzip -n -9.
 //
-// The image's sizes and checksums are not measured yet: they are empty
-// until scripts/guest-image.sh has run, and until then guest fetch refuses
-// with ErrGuestUnpinned rather than fetch anything.
+// The sizes and checksums are what scripts/guest-image.sh measured for
+// that lock, built by frostroot 0.16.0 and compressed by Ubuntu 24.04's
+// gzip 1.12, and got again from a second run.
 var Guest = GuestImage{
 	URL:              "https://github.com/alone141/frostroot/releases/download/" + guestReleaseTag + "/" + guestImageFileName + ".gz",
 	FileName:         guestImageFileName,
-	CompressedSize:   0,
-	CompressedSHA256: "",
-	Size:             0,
-	SHA256:           "",
+	CompressedSize:   1208380709,
+	CompressedSHA256: "13f25f8704a80edaa661df76d902d002b0a1be3021152eaeaa0b8e5b28ac23d6",
+	Size:             3038773248,
+	SHA256:           "ea1e701c7e9f2f15d5c3aa98d12490ec69ae9ec43d126fda8d793a28497d4a2d",
 	LockSHA256:       "c5cf66e45bac6b0cd7490d4bdb74b0ea4bb4912f196c1654c1c645bfcfc7209f",
 }
