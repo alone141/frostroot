@@ -54,10 +54,10 @@ reaches the image, the form in a real terminal. The scenarios in
 [scripts/e2e/](scripts/e2e/README.md) check those, each ending in a
 verdict.
 
-A fix comes with a test that fails without it. `scripts/mutate.sh` runs
-that check, by reverting the fix or breaking one line, and the commit body
-records what it found. [AGENTS.md](AGENTS.md) says how, and collects the
-rules that are easy to break without noticing.
+A fix comes with a test that fails without it. `scripts/mutate.sh` can
+show that, by reverting the fix or breaking one line; running it is a
+choice. [AGENTS.md](AGENTS.md) collects the rules that are easy to break
+without noticing.
 
 ## The base standard
 
@@ -131,8 +131,6 @@ the caller handles it immediately.
 - **No `panic`** for anything a user, a file or the host can cause. Panics are
   for broken invariants inside the program, and even then an error is usually
   better.
-- User-facing text is printed in exactly one place, the `cli` package. Library
-  packages return errors; they never print or exit.
 
 ## Design
 
@@ -216,7 +214,6 @@ with frostroot's own packages last (`goimports -local frostroot`).
   says what changed, in the imperative, lowercase, without a final period.
   The body says why.
 - One logical change per commit; every commit builds and passes the tests.
-- Pull requests merge into `master` only when CI is green.
 
 ## Coming from C++
 
