@@ -13,9 +13,10 @@ A Go command line that freezes an Ubuntu root filesystem for WSL. A recipe
 (`frostroot.toml`) becomes a lock (`frostroot.lock`) and a tarball. The
 tarball is built by driving [mmdebstrap], and `wsl --import` takes it as it
 is. `vendor` downloads everything the lock names. `build --offline` rebuilds
-from those files byte for byte. Builds need Linux. The module must still
-compile for Windows, where `import` registers a tarball on a Windows
-without `wsl --import`.
+from those files byte for byte. Builds need Linux: on Windows, `build`
+starts a pinned Linux guest under QEMU, runs the Linux build in it over
+SSH (`internal/remote`'s launcher) and brings the lock and the image back,
+and `import` registers a tarball on a Windows without `wsl --import`.
 
 The README's "Layout" section maps the packages.
 
@@ -65,7 +66,11 @@ GOOS=windows GOARCH=amd64 go test -c -o cli.test.exe ./internal/cli/
 ```
 
 then `wslapi.test.exe`, `cli.test.exe -test.run 'Import|WSLConf'` and the
-`import-boot` scenario. Every package's unit tests pass on Windows, each
+`import-boot` scenario. `build` on Windows needs the Linux binary beside
+the Windows one and its SHA-256 compiled in, as the README's "Building on
+Windows" shows: `CGO_ENABLED=0 GOOS=linux go build -o
+frostroot-linux-amd64 ./cmd/frostroot`, then the Windows build above with
+`-ldflags "-X frostroot/internal/cli.linuxBinarySHA256=<its sha256sum>"`. Every package's unit tests pass on Windows, each
 test binary run from its package's directory (`go test -c` for each
 package), and a test of something Windows lacks skips itself with the
 reason; a change to code Windows runs is checked so too. Windows 10

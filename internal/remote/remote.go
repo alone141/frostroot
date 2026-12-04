@@ -19,7 +19,10 @@
 //
 // The package also holds the pin of the guest image that guest boots, and
 // fetches it: FetchGuest and InstallGuest put the image in place only once
-// its bytes are the pinned ones.
+// its bytes are the pinned ones. And it holds the launcher, which runs one
+// build in a fresh guest: Launcher.Build takes its steps through a Backend
+// and a GuestSession, QEMUBackend in QEMU and over SSH, a fake in a test,
+// and places what comes back with export.Place.
 //
 // golang.org/x/crypto/ssh is imported here and nowhere else in frostroot.
 package remote

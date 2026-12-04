@@ -141,12 +141,14 @@ machine with the same mmdebstrap, produce the same bytes. See
 
 ## Install
 
-frostroot is a **Linux** program. On Windows, run it inside WSL. The images it
-builds are imported into WSL too, but they do not have to be built there.
-One command, `import`, runs on Windows itself: see
+frostroot is a **Linux** program. On Windows, run it inside WSL, or let the
+Windows binary run it for you: `frostroot.exe build` starts a Linux guest of
+frostroot's own under QEMU and builds in it, on a Windows with no WSL at
+all (see [Building on Windows](#building-on-windows)). The images it builds
+are imported into WSL, but they do not have to be built there. `import`
+runs on Windows itself too: see
 [On a Windows without `wsl --import`](#on-a-windows-without-wsl---import)
-below. `guest fetch` runs there too, and fetches what building on Windows
-is to need: see [The guest image](#the-guest-image).
+below.
 
 From a [release](https://github.com/alone141/frostroot/releases): download
 `frostroot-linux-amd64` and `SHA256SUMS`, then
@@ -241,11 +243,11 @@ GOOS=windows GOARCH=amd64 go build -o frostroot-windows-amd64.exe ./cmd/frostroo
 
 ### The guest image
 
-`build` on Windows is to run the Linux build in a virtual machine that
-boots a guest image of frostroot's own: an Ubuntu 24.04 disk image built
-from a recipe and lock in this repository, which each frostroot pins by
-size and SHA-256. This version does not build on Windows yet; it fetches
-and checks the image, and `build` will never download it itself.
+`build` on Windows runs the Linux build in a virtual machine that boots a
+guest image of frostroot's own: an Ubuntu 24.04 disk image built from a
+recipe and lock in this repository, which each frostroot pins by size and
+SHA-256. `guest fetch` fetches and checks the image; `build` never
+downloads it itself.
 
 ```sh
 frostroot guest fetch
@@ -274,6 +276,64 @@ frostroot guest fetch --from guest.img.gz
 with the same checks. It takes the compressed file only, not an unpacked
 image: that is the file the release publishes, and a third of the size to
 carry.
+
+### Building on Windows
+
+`frostroot.exe build`, in a recipe directory on a Windows machine, builds
+the recipe in a Linux guest under QEMU and writes `frostroot.lock` and
+`dist\<name>-<distro>-<release>-amd64.tar.gz` there, as a Linux build does;
+`build --offline` rebuilds from the lock and `vendor\`. It needs no WSL and
+no administrator, and finds, before it starts anything:
+
+- **QEMU 11.1.0 for Windows**, the one version it was measured with, from
+  [qemu.weilnetz.de](https://qemu.weilnetz.de/w64/), whose installer unpacks
+  without admin rights: in the directory `FROSTROOT_QEMU` names, else on
+  `PATH`, else in `%ProgramFiles%\qemu`.
+- **The guest image**, which `frostroot guest fetch` puts in place (see
+  [The guest image](#the-guest-image)).
+- **`frostroot-linux-amd64` beside `frostroot.exe`**, with the SHA-256 that
+  `frostroot.exe` was built with. The release's Windows zip is to carry both;
+  from source, build the Linux binary first and give its checksum to the
+  Windows one:
+
+  ```sh
+  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o frostroot-linux-amd64 ./cmd/frostroot
+  sum=$(sha256sum frostroot-linux-amd64 | cut -d' ' -f1)
+  CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags "-X frostroot/internal/cli.linuxBinarySHA256=$sum" -o frostroot.exe ./cmd/frostroot
+  ```
+
+- **Free disk** for the guest's overlay, which grows on NTFS as the guest
+  writes and never shrinks: 8 GiB for a tarball and 16 GiB for a disk image,
+  plus the files the build is sent, in `%LOCALAPPDATA%\frostroot\vm\`. These
+  floors are provisional until a single build of each target is measured.
+
+Each build boots a fresh overlay over the pinned image, which takes about 45
+seconds without the Windows Hypervisor Platform, puts the Linux frostroot in
+and checks its checksum there, sends only the files the build reads (the
+recipe, the lock, the keys and certificates it names, `--ca-bundle`'s file
+and offline the pool files the lock names), runs `frostroot build --plain`
+with your flags, prints its lines, and brings the lock and the image back,
+each checked against the SHA-256 the guest named. The lock is read as
+hostile input before anything is placed, and both are placed as on Linux:
+a failed or interrupted build writes no lock and no image and leaves the
+previous pair as it was. The guest and its overlay are removed afterwards
+on every path; `--keep-work` keeps the overlay and says where. A failed
+build's logs, and the guest's serial console, come back into
+`%LOCALAPPDATA%\frostroot\logs\`, in a directory the message names.
+
+The guest gets 2048 MiB and up to 4 processors, which `FROSTROOT_VM_MEMORY`
+(in MiB) and `FROSTROOT_VM_CPUS` change, and 10 minutes to answer, which
+`FROSTROOT_VM_BOOT_TIMEOUT` changes (`20m`). Nothing else of the Windows
+environment reaches the build but `SOURCE_DATE_EPOCH` and the proxy
+variables (`http_proxy`, `https_proxy`, `ftp_proxy`, `all_proxy`,
+`no_proxy`, in either case). The guest's own `127.0.0.1` is the guest, so a
+proxy at `127.0.0.1` or `localhost` is given to it at `10.0.2.2`, which is
+how QEMU's network reaches this machine's loopback; `build` says so, without
+the proxy's credentials. The first Ctrl-C interrupts the build in the guest,
+waits for it to clean up and brings its logs back; a second ends the guest
+at once. Without acceleration, on the machine it was measured on, an online
+build of a small recipe took about 14 minutes in the guest, Fedora 21 and a
+disk image 29.
 
 ## Quick start
 
@@ -415,7 +475,7 @@ does not read from the file. WSL 1 starts no systemd.
 | `frostroot edit [--plain] [--mirror URL] [--python-index URL] [--ca-bundle FILE] [--insecure] [--refresh-index]` | Opens the existing `frostroot.toml` in the same form, with its values preselected, and writes it back; fetches any missing source keys. The full-screen form can move the recipe to the other distribution, or to the other target. The file is regenerated from the template, so your own comments in it do not survive. The form's index comes from the recipe's `[archive]` mirror, or from `--mirror`, which names a mirror in its place. |
 | `frostroot capture [--root DIR] [--force] [--plain] [--mirror URL] [--python-index URL] [--ca-bundle FILE] [--insecure] [--refresh-index]` | Describes an installed Ubuntu system (this one, or one mounted at `DIR`) as a recipe: opens the form with what apt, the source files and the configuration say, starting with a page of what it found and what a recipe cannot carry, writes `frostroot.toml`, the signing keys of the third-party sources it could carry and the certificate authorities the machine added under `/usr/local/share/ca-certificates`, and writes `frostroot-capture.md`, a report of everything a recipe cannot carry. Copies nothing but those public keys and certificates; needs no root. On Windows it exits 1: run it inside the WSL distribution, or on the Linux machine, to capture. |
 | `frostroot validate` | Checks `frostroot.toml`, including that every source's key file is there and is a key, and prints every problem. No network, no root. |
-| `frostroot build [--mirror URL] [--ca-bundle FILE] [--insecure] [--keep-work] [--plain]` | Recipe to `frostroot.lock` plus `dist/<name>-<distro>-<release>-amd64.tar.gz`, such as `dist/lab-ubuntu-24.04-amd64.tar.gz`. A recipe with `[python]` also gets a virtual environment at `/opt/frostroot/venv`. Never prompts. Overwrites the previous lock and tarball. A disk recipe gets `dist/<name>-<distro>-<release>-amd64.img` instead, a raw GPT image that boots with Secure Boot on (see [Disk images](#disk-images)). With `[archive]`, installs from that mirror, unverified, with the pockets it has (see [Building from a mirror](#building-from-a-mirror)). |
+| `frostroot build [--mirror URL] [--ca-bundle FILE] [--insecure] [--keep-work] [--plain]` | Recipe to `frostroot.lock` plus `dist/<name>-<distro>-<release>-amd64.tar.gz`, such as `dist/lab-ubuntu-24.04-amd64.tar.gz`. A recipe with `[python]` also gets a virtual environment at `/opt/frostroot/venv`. Never prompts. Overwrites the previous lock and tarball. A disk recipe gets `dist/<name>-<distro>-<release>-amd64.img` instead, a raw GPT image that boots with Secure Boot on (see [Disk images](#disk-images)). With `[archive]`, installs from that mirror, unverified, with the pockets it has (see [Building from a mirror](#building-from-a-mirror)). On Windows, builds in a Linux guest under QEMU and brings the lock and the image back (see [Building on Windows](#building-on-windows)). |
 | `frostroot vendor [--mirror URL] [--ca-bundle FILE] [--insecure] [--prune] [--plain]` | Downloads every package `frostroot.lock` names into `vendor/debs/`, a disk image's tools tree's included, or `vendor/rpms/` for Fedora, and every wheel it names into `vendor/wheels/`, checked against the lock's checksums. Keeps what is already there and correct, so rerunning resumes. `--prune` removes files the lock does not name, including the partial download an abandoned run leaves behind. |
 | `frostroot build --offline [--keep-work] [--plain]` | Rebuilds the image from `frostroot.lock` and `vendor/debs/` or `vendor/rpms/`, without the network. Fails unless the result has exactly the lock's packages. The lock is read, not written. A disk recipe's rebuild makes the same image, byte for byte. |
 | `frostroot import NAME INSTALL-DIR TARBALL` | On Windows, as `frostroot-windows-amd64.exe`: registers `TARBALL` as the WSL distribution `NAME` with its file system in `INSTALL-DIR`, as `wsl --import` does, for a Windows without it (Windows 10 before version 1903, or a machine with only WSL 1). `INSTALL-DIR` must be new or empty. Registers a copy, written beside `INSTALL-DIR` and removed afterwards, without the pax records `SCHILY.xattr.system.posix_acl_*`, which WSL 1 refuses; runs a copy of itself from `INSTALL-DIR` while it does, since Windows puts the file system beside the program that registers it; then makes the user `/etc/wsl.conf` names in the image the default (root when it names none). Never prompts. A failed or interrupted import leaves nothing registered, and removes `INSTALL-DIR` if it made it. Off Windows it exits 1. |
@@ -431,7 +491,7 @@ without one replaces `http://archive.ubuntu.com/ubuntu` in all three
 pockets, for a faithful local or faster copy checked with Ubuntu's keyring;
 for `vendor` it replaces the mirror recorded in the lock. A Fedora
 build refuses it: Fedora's metalinks choose its mirrors.
-`--keep-work` keeps the work directory after a successful build (it is always
+`--keep-work` keeps the work directory after a successful build, and on Windows the guest's overlay (the work directory is always
 kept after a failure). `--ca-bundle` names a PEM file of certificate
 authorities to trust while fetching, for a network that inspects TLS; see
 [Networks that inspect TLS](#networks-that-inspect-tls). `--insecure` skips
@@ -452,9 +512,9 @@ before anything is fetched.
 | Exit code | Meaning |
 |---|---|
 | 0 | success |
-| 1 | something you can fix: invalid or missing recipe, not Linux, mmdebstrap or ubuntu-keyring missing, a mirror the recipe names that does not answer, lacks the release or answers otherwise than 200 or 404, a package no repository has (said after apt's output), a host without `mount` or one that cannot mount in the build, for Fedora mkosi or a program it runs missing, an mkosi frostroot does not know, or user namespaces restricted, or a package in its package cache twice with different contents (the work directory is kept), WSL 1, a kernel without user namespaces when building as yourself, for a disk image bubblewrap or uidmap missing or a `disk.size` too small for the image (the work directory is kept), unusable work directory, a `dist/` you cannot write to or a directory where the lock or the image goes, a source key or certificate file that cannot be read, an unusable `SOURCE_DATE_EPOCH`, another `build` or `vendor` of yours running in the same directory; for `vendor` and `--offline`, no lock, a lock that cannot be read or holds what no build writes, a lock without checksums, a recipe that changed since the lock, an incomplete `vendor/debs/` or `vendor/rpms/`, or a file in it that cannot be read; for `vendor`, a pool it cannot create, write or prune; for `init`, `edit` and `capture`, declining to write the recipe; for `capture`, Windows; for `import`, not Windows, a Windows without WSL, a name WSL cannot have or one already registered, a tarball that is missing, not a `.tar.gz` or not a tar archive it can read, an `INSTALL-DIR` that is not empty or whose directory does not exist; for `guest fetch`, a frostroot that pins no guest image, a `--from` file that is not the pinned compressed image, a guest directory that cannot be made or written, or a disk without room for the image |
-| 2 | the build failed: mmdebstrap or mkosi failed (mirror unreachable, a package dnf cannot find), provisioning failed, the tarball could not be placed, an offline build's packages differ from the lock; for `vendor`, a download failed or a file did not match its checksum; for `import`, Windows refused the tarball, or making the image's user the default failed, after which the distribution is unregistered again; for `guest fetch`, a download that failed, stalled or ran past its time, or was not the pinned image, which leaves nothing |
-| 130 | interrupted with Ctrl-C, at any step up to placing the image, or Ctrl-C or Esc in the form; nothing is written and the work directory is kept; `vendor` keeps finished downloads; `capture --plain` interrupted while it fetches signing keys keeps the recipe it wrote and its report, and names the keys still missing; `import` unregisters what it registered, once Windows has finished registering it; `guest fetch` leaves nothing. A build killed outright may leave a hidden `.tmp` file in the recipe directory or `dist/`; the next build there removes it |
+| 1 | something you can fix: invalid or missing recipe, not Linux, mmdebstrap or ubuntu-keyring missing, a mirror the recipe names that does not answer, lacks the release or answers otherwise than 200 or 404, a package no repository has (said after apt's output), a host without `mount` or one that cannot mount in the build, for Fedora mkosi or a program it runs missing, an mkosi frostroot does not know, or user namespaces restricted, or a package in its package cache twice with different contents (the work directory is kept), WSL 1, a kernel without user namespaces when building as yourself, for a disk image bubblewrap or uidmap missing or a `disk.size` too small for the image (the work directory is kept), unusable work directory, a `dist/` you cannot write to or a directory where the lock or the image goes, a source key or certificate file that cannot be read, an unusable `SOURCE_DATE_EPOCH`, another `build` or `vendor` of yours running in the same directory; for `vendor` and `--offline`, no lock, a lock that cannot be read or holds what no build writes, a lock without checksums, a recipe that changed since the lock, an incomplete `vendor/debs/` or `vendor/rpms/`, or a file in it that cannot be read; for `vendor`, a pool it cannot create, write or prune; for `init`, `edit` and `capture`, declining to write the recipe; for `capture`, Windows; for `import`, not Windows, a Windows without WSL, a name WSL cannot have or one already registered, a tarball that is missing, not a `.tar.gz` or not a tar archive it can read, an `INSTALL-DIR` that is not empty or whose directory does not exist; for `guest fetch`, a frostroot that pins no guest image, a `--from` file that is not the pinned compressed image, a guest directory that cannot be made or written, or a disk without room for the image; for `build` on Windows, no QEMU or one of another version, no guest image or not the pinned one, no `frostroot-linux-amd64` beside `frostroot.exe` or not the one it pins, less free disk than a build needs, an unusable `FROSTROOT_VM_MEMORY`, `FROSTROOT_VM_CPUS` or `FROSTROOT_VM_BOOT_TIMEOUT`, or the build in the guest exiting 1 |
+| 2 | the build failed: mmdebstrap or mkosi failed (mirror unreachable, a package dnf cannot find), provisioning failed, the tarball could not be placed, an offline build's packages differ from the lock; for `vendor`, a download failed or a file did not match its checksum; for `import`, Windows refused the tarball, or making the image's user the default failed, after which the distribution is unregistered again; for `guest fetch`, a download that failed, stalled or ran past its time, or was not the pinned image, which leaves nothing; for `build` on Windows, QEMU ended or the guest did not answer within the boot timeout, the connection to the guest was lost, a file crossed with another checksum than the guest named, the guest sent a lock this build cannot have written, or the build in the guest exiting 2 |
+| 130 | interrupted with Ctrl-C, at any step up to placing the image, or Ctrl-C or Esc in the form; nothing is written and the work directory is kept; `vendor` keeps finished downloads; `capture --plain` interrupted while it fetches signing keys keeps the recipe it wrote and its report, and names the keys still missing; `import` unregisters what it registered, once Windows has finished registering it; `guest fetch` leaves nothing; `build` on Windows interrupts the build in the guest and brings its logs back, and a second Ctrl-C ends the guest at once. A build killed outright may leave a hidden `.tmp` file in the recipe directory or `dist/`; the next build there removes it |
 
 ## The recipe
 
@@ -1485,17 +1545,18 @@ verify (v0.13), Ubuntu 26.04, which new recipes now start on (v0.14), and
 Fedora 44, built with mkosi, rebuilt offline byte for byte, and offered by
 the form beside Ubuntu (v0.15), and a raw disk image of Ubuntu 24.04 or
 26.04 that boots a PC or a VM (v0.15.1), `frostroot import`, which
-registers an image on a Windows without `wsl --import` (v0.16), and a
+registers an image on a Windows without `wsl --import` (v0.16), a
 mirror of Ubuntu's archive named once in the recipe and used as it is, for
-a network whose only archive is its own (not yet released).
+a network whose only archive is its own, and `build` on a Windows without
+WSL, in a Linux guest under QEMU (both not yet released).
 
 **Deliberately not yet:** families other than Ubuntu and Fedora · flat apt
 repositories, and unsigned ones in `[[sources]]` (the recipe's own mirror
 of Ubuntu's archive, in `[archive]`, may be unsigned: it is yours to trust)
 · a disk image built from the recipe's mirror · npm and cargo lockfiles ·
 Python source
-distributions · an ISO image, or a disk image of Fedora · building on
-Windows without WSL (the Windows binary only imports) · building inside
+distributions · an ISO image, or a disk image of Fedora · `capture` and
+the full-screen build screen on Windows · building inside
 WSL 1 · architectures other than amd64.
 
 Each exclusion has a door left open in the design. Fedora went in behind a

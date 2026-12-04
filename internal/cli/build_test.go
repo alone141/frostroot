@@ -767,16 +767,18 @@ func TestBuildDoesNotWarnOnSupportedRelease(t *testing.T) {
 	}
 }
 
-func TestBuildOutsideLinuxPointsAtWSL(t *testing.T) {
+// TestBuildOutsideLinuxAndWindowsIsRefused: Windows builds in a guest
+// (guestbuild_test.go); any other system is refused.
+func TestBuildOutsideLinuxAndWindowsIsRefused(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	bootstrapper := &fakeBootstrapper{}
 	app := newBuildApp(t, newRecipeDir(t, "valid.toml"), bootstrapper, &stdout, &stderr)
-	app.GOOS = "windows"
+	app.GOOS = "darwin"
 	if exitCode := app.Run([]string{"build"}); exitCode != exitUserError {
 		t.Fatalf("exit code = %d, want %d", exitCode, exitUserError)
 	}
-	if !strings.Contains(stderr.String(), "WSL") {
-		t.Errorf("message should point Windows users at WSL:\n%s", stderr.String())
+	if !strings.Contains(stderr.String(), "requires Linux, or Windows") {
+		t.Errorf("message should say where build runs:\n%s", stderr.String())
 	}
 	if bootstrapper.bootstrapRan() {
 		t.Error("the bootstrap must not run")

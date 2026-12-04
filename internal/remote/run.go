@@ -26,6 +26,13 @@ type Command struct {
 	// they come. Nil discards them.
 	Stdout io.Writer
 	Stderr io.Writer
+	// Interrupt, when set, is a command Run runs in a session of its own
+	// when ctx is done, besides sending SIGINT: one that interrupts this
+	// command in the guest. sshd delivers no signal to a session that
+	// logged in as root, since OpenSSH runs a root login's session without
+	// privilege separation and session signaling needs it, so a command
+	// run as root is interrupted only this way. It is quoted as Args are.
+	Interrupt []string
 }
 
 // SignalError is returned by Run when the command was ended by a signal
@@ -43,7 +50,8 @@ func (e *SignalError) Error() string {
 // to be written, and returns its exit status.
 //
 // When ctx is done first, Run sends the command SIGINT, which sshd delivers
-// to the command's process group, and keeps relaying its output while it
+// to the command's process group unless the session is root's, runs
+// command.Interrupt when it is set, and keeps relaying its output while it
 // exits. If it exits within the interrupt grace, Run returns its exit
 // status, 130 for a frostroot that was interrupted, with a nil error; the
 // caller knows it canceled ctx. If it does not, Run closes the whole
@@ -97,6 +105,9 @@ func (c *Client) Run(ctx context.Context, command Command) (int, error) {
 	// A refused or undelivered signal is not an error of its own: the
 	// grace below ends a command that did not get it.
 	_ = session.Signal(ssh.SIGINT)
+	if len(command.Interrupt) > 0 {
+		go c.interrupt(command.Interrupt)
+	}
 	grace := time.NewTimer(c.interruptGrace)
 	defer grace.Stop()
 	select {
@@ -114,6 +125,15 @@ func (c *Client) Run(ctx context.Context, command Command) (int, error) {
 	return -1, errors.Join(
 		fmt.Errorf("%w within %s: %w", ErrInterruptIgnored, c.interruptGrace, context.Cause(ctx)),
 		closeErr)
+}
+
+// interrupt runs args in a session of its own, for at most the interrupt
+// grace. What it did shows in the interrupted command's exit, or the
+// grace ends that command, so its own result is not reported.
+func (c *Client) interrupt(args []string) {
+	ctx, cancel := context.WithTimeout(context.Background(), c.interruptGrace)
+	defer cancel()
+	_, _ = c.Run(ctx, Command{Args: args})
 }
 
 // exitResult turns what Session.Wait returned into Run's results.

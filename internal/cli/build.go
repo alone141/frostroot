@@ -17,7 +17,9 @@ import (
 	"frostroot/internal/distro"
 	"frostroot/internal/pool"
 	"frostroot/internal/recipe"
+	"frostroot/internal/remote"
 	"frostroot/internal/tui"
+	"frostroot/internal/vm"
 )
 
 // archiveUnreachableMessages are apt and mmdebstrap messages meaning the
@@ -37,6 +39,24 @@ for Fedora mkosi 20.2, dnf, rpm, createrepo_c and bubblewrap, which make a
 Fedora tools tree that then makes the image. Never prompts.
 WSL 1 cannot build an image, even as root: build on Linux or in a WSL 2
 distribution, and bring the image here.
+
+On Windows, as frostroot.exe, build runs the Linux build in a guest under
+QEMU, which it never downloads: QEMU 11.1.0 for Windows, found where
+FROSTROOT_QEMU names, on PATH or in %ProgramFiles%\qemu; the guest image,
+which frostroot guest fetch puts in place; and frostroot-linux-amd64 beside
+frostroot.exe, as the release's zip holds them. Only the files the build
+reads cross into the guest, and the lock and the output come back, each
+checked against the SHA-256 the guest named. Progress is printed as lines.
+The guest gets 2048 MiB and up to 4 processors, which FROSTROOT_VM_MEMORY (in
+MiB) and FROSTROOT_VM_CPUS change, and 10 minutes to answer, which
+FROSTROOT_VM_BOOT_TIMEOUT changes. Of the environment only SOURCE_DATE_EPOCH
+and the proxy variables reach the build, and a proxy at 127.0.0.1 or
+localhost is given to the guest at 10.0.2.2, which says so without the
+proxy's credentials. A disk with less free space than a build needs is
+refused (exit 1) before QEMU starts. A failed build's logs and the guest's
+console come back to a directory the message names; --keep-work keeps the
+guest's overlay too. The first Ctrl-C interrupts the build in the guest and
+waits for it; a second ends the guest at once.
 mmdebstrap mounts /proc, /sys and /dev in the image as it installs, which takes
 mount and, as root, CAP_SYS_ADMIN: a container has it only when started with
 it. A host where it cannot is refused (exit 1) rather than given an incomplete
@@ -105,7 +125,7 @@ func (a *App) runBuild(args []string) int {
 	offline := flags.Bool("offline", false, "rebuild from frostroot.lock and vendor/, without the network")
 	caBundlePath := flags.String("ca-bundle", "", "PEM `FILE` of certificate authorities to trust while fetching, for a network that inspects TLS")
 	insecure := flags.Bool("insecure", false, insecureFlagUsage)
-	keepWork := flags.Bool("keep-work", false, "keep the work directory after a successful build")
+	keepWork := flags.Bool("keep-work", false, "keep the work directory after a successful build, and on Windows the guest's overlay")
 	plain := flags.Bool("plain", false, "print progress as lines instead of showing the full-screen build screen")
 	if exitCode, stop := a.parseFlags(flags, args); stop {
 		return exitCode
@@ -126,8 +146,14 @@ func (a *App) runBuild(args []string) int {
 			return exitUserError
 		}
 	}
+	if a.GOOS == "windows" {
+		return a.runBuildInGuest(guestBuildFlags{
+			mirrorURL: *mirrorURL, caBundlePath: *caBundlePath,
+			offline: *offline, keepWork: *keepWork, insecure: *insecure,
+		})
+	}
 	if a.GOOS != "linux" {
-		a.stderrf("frostroot: build requires Linux; on Windows, run frostroot inside WSL\n")
+		a.stderrf("frostroot: build requires Linux, or Windows with QEMU\n")
 		return exitUserError
 	}
 	imageRecipe, ok := a.loadRecipe()
@@ -385,7 +411,11 @@ func (a *App) reportBuildFailure(err error, interrupted bool, imageRecipe recipe
 		errors.Is(err, builder.ErrUnwritableOutput), errors.Is(err, builder.ErrNoLock), errors.Is(err, builder.ErrRecipeDirBusy),
 		errors.Is(err, builder.ErrLockMismatch), errors.Is(err, builder.ErrPoolIncomplete),
 		errors.Is(err, builder.ErrSourceKey), errors.Is(err, builder.ErrCertificate), errors.Is(err, builder.ErrBadSourceDateEpoch),
-		errors.Is(err, pool.ErrNoChecksums), errors.Is(err, pool.ErrBadLock), errors.Is(err, pool.ErrPoolRead):
+		errors.Is(err, pool.ErrNoChecksums), errors.Is(err, pool.ErrBadLock), errors.Is(err, pool.ErrPoolRead),
+		// On Windows, what the host lacks for a build in the guest.
+		errors.Is(err, vm.ErrNoQEMU), errors.Is(err, vm.ErrQEMUVersion), errors.Is(err, remote.ErrNoGuest),
+		errors.Is(err, remote.ErrNoLinuxBinary), errors.Is(err, remote.ErrNoRoom), errors.Is(err, remote.ErrVMSetting),
+		errors.Is(err, remote.ErrProxyValue), errors.Is(err, remote.ErrOutputInTheWay), errors.Is(err, remote.ErrMissingInput):
 		a.stderrf("frostroot: %v\n", err)
 		return exitUserError
 	default:
@@ -492,7 +522,12 @@ func (a *App) reportBuildSuccess(imageRecipe recipe.Recipe, result builder.Resul
 		a.stdoutf("The first boot asks for the password of %s on the screen, then grows the root to fill the disk.\n", imageRecipe.User.Name)
 	} else {
 		a.stdoutf("\nImport it on Windows:\n  wsl --import %s <install-dir> %s\n", imageName, relativeOutputPath)
-		if windowsPath, err := a.WSLPath(outputPath); err == nil && windowsPath != "" {
+		windowsPath, err := a.WSLPath(outputPath)
+		if a.GOOS == "windows" {
+			// Built on Windows, the path is a Windows path already.
+			windowsPath, err = filepath.Abs(outputPath)
+		}
+		if err == nil && windowsPath != "" {
 			// PowerShell single quotes are literal; an embedded quote is doubled.
 			a.stdoutf("or from any directory in PowerShell:\n  wsl --import %s <install-dir> '%s'\n",
 				imageName, strings.ReplaceAll(windowsPath, "'", "''"))
