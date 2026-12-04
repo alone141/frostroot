@@ -1,0 +1,369 @@
+# frostroot: a GUI for someone who has never opened a terminal
+
+Date: 2026-12-04
+Status: **the owner's four answers are given** (below); no code is
+written and no spike has run. The parts marked **assumed** need the
+spike listed in "What stays assumed" before the plan's tasks are final.
+Every statement says how it is known: **verified** (run for this spec on
+2026-12-04, on Windows 10 Enterprise LTSC 2019, build 17763), **read**
+(in this repository's code at `origin/master`, `4b881d4`, which has
+#192, the Windows guest build), or **assumed** (neither).
+Built from: the clickable mocks in
+[`../mocks/gui/`](../mocks/gui/README.md) (33 screens, `477b3d6`), which
+are the screens this spec promises; where the two differ, this spec wins
+and the mocks are updated.
+Extends: [`2026-11-16-frostroot-wsl1.md`](2026-11-16-frostroot-wsl1.md)
+(`import`) and the Windows builder (#192: `build` on Windows in the
+Linux guest).
+
+## The owner's answers, 2026-12-04
+
+1. Native window or local page:
+
+   > "local page it can work in different scenarios"
+
+2. How the GUI finds frostroot: **part of frostroot.exe**, as
+   `frostroot gui`.
+3. Defaults that differ from `init`: **all three**. New images start with
+   build-essential, python3 and git ticked. The timezone comes from
+   Windows. Images live outside Documents, so OneDrive never syncs them.
+4. Next: this spec, written from the mocks.
+
+## Goal
+
+A person who has never opened a terminal gets frostroot's whole
+everyday path from one icon:
+
+1. Set the machine up.
+2. Answer the questions.
+3. Build.
+4. Import into WSL.
+5. Make the image rebuildable offline.
+6. Change it later and rebuild it exactly.
+
+Every step uses frostroot's own rules, words and outputs, and Windows 10
+1809 without administrator rights is the hardest case it has to
+handle.
+
+## Non-goals
+
+- A second implementation of anything. The GUI asks `internal/form`'s
+  questions and runs the same code as `init`, `edit`, `build`, `vendor`,
+  `guest fetch` and `import`. It adds no recipe field, no lock field and
+  no build behaviour of its own.
+- Listening beyond loopback. A headless Linux machine is reached through
+  `ssh -L` (see "Where it runs").
+- Internet Explorer 11 (see "The browser").
+- `capture`. It is Linux-only and reads the machine it runs on, which
+  isn't what someone at a Windows desktop means.
+- An installer, an auto-update, a tray icon or a Start menu entry.
+  The release zip stays as it is, and the binary is the GUI.
+- Several people on one machine sharing one GUI. Each user runs their own.
+
+## The shape
+
+### One binary, one command
+
+`frostroot gui` starts a small HTTP server on `127.0.0.1` at a random
+port, opens the default browser at it, and serves the screens. The
+screens are embedded in the binary with `go:embed`. There is no
+second executable, so the GUI and the CLI are always the same version.
+
+**Double-clicking** `frostroot.exe` today prints the usage into a console
+that Windows closes at once (**read**: `Run` with no arguments writes
+`usageText` to stderr and returns 1). With no arguments, frostroot will run
+`gui` when it is the only process attached to its console, which is the
+case when Explorer started it (`GetConsoleProcessList` returns 1). It
+then detaches from that console, so no black window stays open
+(**assumed**: spike item 1). In a terminal, no arguments still prints
+the usage and exits 1, as now. On Linux, `frostroot gui` is typed, or
+started from a `.desktop` file the README shows.
+
+### In the process, not through a pipe
+
+The GUI calls frostroot's code in the same process. It does not run
+`frostroot build --plain` and read its stderr. That settles five of the
+mocks' twelve contract questions without adding anything to the CLI:
+
+| Mocks' question | Settled by |
+|---|---|
+| Answers piped in order (6) | The page gets `form.FieldsFor` as JSON and sends back `form.Values`; `form.ToRecipe` writes the recipe. The questions come from the code at run time, not a copy. |
+| Progress parsed from words (7) | The page gets `builder.ProgressEvent` and `remote.Step` as they happen. |
+| Search (8) | The same package index the full-screen form searches (`packageindex.go`), served as JSON. |
+| Ctrl-C on Windows (10) | Cancel ends the build's `context.Context`, which is what the first Ctrl-C does now (**read**: `guestInterrupts` calls `cancel()` on the first interrupt). There is no console event to forge and no second interrupt. |
+| Errors by kind (12) | The `errors.Is` list in `reportBuildFailure` becomes a classifier that returns a kind. The CLI turns the kind into an exit code and the GUI turns it into a fix screen, so a new error the user can fix reaches both. |
+
+`edit --answers FILE`, `--print-answers` and `--progress=json` are
+therefore **not** part of this spec. They stay ideas for scripting, not
+something the GUI needs.
+
+The same in-process design lets the GUI change an image's family or
+target, which `edit --plain` cannot: `form.ToRecipe` already carries every
+answer across the switch (AGENTS.md, "A new recipe field …").
+
+### The packages
+
+- **`internal/gui`** (new): the HTTP server, the embedded pages, the
+  session token, and the state of the one running job. It imports `form`
+  and the standard library, and nothing else from frostroot.
+  - It defines a `Commands` interface: init, edit, build, vendor, guest
+    fetch, import, readiness, search.
+  - It defines its own event and error-kind types.
+  - It never prints and never exits.
+- **`internal/cli/gui.go`** (new): `runGui` and the type that implements
+  `gui.Commands` by calling what `runInit`, `runEdit`, `runBuild`,
+  `runVendor`, `runGuestFetch` and `runImport` call. The work is pulling
+  each command's body out of its flag parsing and its printing, so that
+  the CLI and the GUI share the body. Only `cli` prints or exits, as now.
+- The Charm libraries stay in `tui`. `gui` imports no Charm, no go-toml
+  (`form` does the recipe), no zstd or xz, and no `x/crypto/ssh`. The
+  package-boundary rules in AGENTS.md gain one line for `gui`.
+
+### One job at a time
+
+The server runs at most one job (build, vendor, guest fetch, import),
+since a Windows build takes the guest's memory and a whole CPU budget.
+A second Build while a job runs is refused with a screen that names the
+running job. `holdRoot` already refuses two builds of one recipe
+directory (**read**). The GUI keeps that and adds the global limit of
+its own.
+
+## The process's lifetime
+
+- The server keeps running while a job runs, whatever happens to the
+  page. Closing the tab doesn't stop a 15-minute build: the server keeps
+  it, and opening the GUI again shows it running.
+- A second `frostroot gui`, or a second double-click, finds the running
+  server and opens the browser at it. The server records its address and
+  token in `%LOCALAPPDATA%\frostroot\gui.json` (on Linux,
+  `$XDG_RUNTIME_DIR/frostroot-gui.json`), written as every output is:
+  to a temporary file, then renamed. There is no `chmod`.
+- With no job running and no page connected for 10 minutes, the server
+  exits. The page has a Quit link that does the same at once.
+- When a job ends with a page open, the page shows a browser notification,
+  if the user allowed it. With no page open, the result waits on Home:
+  the lock and the tarball are on disk, and the server keeps the last
+  job's outcome.
+
+## Where it runs ("it can work in different scenarios")
+
+| Scenario | How | Build runs |
+|---|---|---|
+| Windows 10 1809 or newer, no admin | double-click `frostroot.exe` | in the Linux guest under QEMU (#192) |
+| Windows with a WSL distribution that has frostroot | `frostroot gui` inside WSL, browser on Windows at `localhost` | in WSL, as `build` does there; `/mnt` is still refused |
+| Linux desktop | `frostroot gui`, or the `.desktop` file | natively |
+| Headless Linux build machine | `ssh -L 8765:127.0.0.1:8765 host frostroot gui --port 8765 --no-browser`, browser on the laptop | on that machine |
+
+The WSL row needs the Windows browser to reach a server inside WSL at
+`localhost`. WSL 1 shares the loopback, and WSL 2 forwards it by default
+(**assumed**: spike item 4). `--port` and `--no-browser` are the only flags
+`gui` has, and the command prints the address on stdout when it can't open
+a browser.
+
+"Show in folder" opens Explorer (`explorer.exe /select,PATH`) or the
+Linux file manager (`xdg-open DIR`) on the machine the server runs on.
+Over `ssh -L`, that machine is the remote one. The page hides the button
+unless the server was started without `--no-browser`.
+
+## The local server's security
+
+A page on loopback can still be reached by any other site the user
+visits, so:
+
+- **Token.** The opened URL carries a 256-bit random token once. The server
+  swaps it for an `HttpOnly`, `SameSite=Strict` cookie and redirects to a
+  URL without it. Every request without the cookie gets 403.
+- **Host check.** A request whose `Host` is not `127.0.0.1:PORT` or
+  `localhost:PORT` gets 403, which defeats DNS rebinding.
+- **Origin check.** Every state-changing request is a `POST` whose
+  `Origin` must be the server's own. No CORS headers are sent, ever.
+- **Content Security Policy:** `Content-Security-Policy: default-src
+  'self'` on every page.
+- **Embedded assets only.** No asset comes from the network: no fonts,
+  no CDN.
+- **No paths from the browser.** A path the user picks is checked by the
+  same rules as the CLI's. The recipe's relative paths stay inside the
+  recipe directory, as `recipe.Validate` already holds them.
+- **No credentials in the log.** The server's log and its error pages
+  quote no credentials, as the CLI's messages already don't (AGENTS.md,
+  Trust).
+
+## The browser
+
+- **Supported browsers:** the pages target current Chrome, Edge and
+  Firefox. They are plain HTML, the mocks' CSS custom properties, and
+  JavaScript without a framework or a build step. `fetch` carries JSON,
+  and `EventSource` (server-sent events) carries a job's progress.
+- **Windows 10 LTSC 2019 has no Edge.** It ships Internet Explorer 11,
+  which has neither CSS custom properties nor `EventSource` (**assumed**).
+  On the machine this spec was written on, a 1809 LTSC, the default
+  browser is Firefox and Chrome is installed, but Edge isn't (**verified**:
+  the `http` ProgId is `FirefoxURL-…`; `msedge.exe` is absent and
+  `chrome.exe` present). The WebView2 runtime is present (**verified**:
+  `…\Microsoft\EdgeWebView\Application`), which keeps a native window
+  open as a later option without changing the pages.
+- **If the default browser is Internet Explorer** (the ProgId is
+  `IE.HTTP`), frostroot does not open it. It shows a Windows message
+  box: "frostroot needs Chrome, Edge or Firefox. Open this address in
+  one of them:" followed by the URL (**assumed**: spike item 2). Every
+  page also starts with a short block that IE renders and a modern
+  browser hides, saying the same thing.
+
+## The screens
+
+The mocks are the screens; `../mocks/gui/README.md` lists them by flow.
+The mocks' design rules become requirements:
+
+- One primary button per screen.
+- No flag, and no path the user didn't choose.
+- Nothing is asked up front that a failure can detect.
+- Exit 1's kinds get a fix button. Exit 2 gets the first error, Show log,
+  Try again and Save the log. A cancelled job says nothing was written.
+- frostroot's own words.
+
+What changes from the mocks:
+
+- **The note under each mock** says "Runs `frostroot …`". In the GUI it
+  is the function the screen calls. The README gains a table of screen
+  and CLI command, so a reader can do by hand what the GUI does.
+- **Picking a file or folder.** A browser gives a page a file's contents
+  but not its path. A folder for an image, the guest's `--from` file and
+  a `--ca-bundle` file are therefore chosen with a server-side picker:
+  the server lists the folders, starting in the user's profile and
+  showing the drives. A certificate for `[certificates]` is copied into
+  the recipe directory, as the recipe requires, whichever way it was
+  picked.
+- **The questions are rendered from `form.FieldsFor`** at run time. The
+  order, titles, help text and defaults are the form's. The GUI's own
+  layout only decides which `Field.Key`s are visible (name, user,
+  packages) and which are folded under a summary. A field the GUI
+  doesn't know lands in a fold called "More", so a new recipe field
+  shows up in the GUI without a GUI change.
+
+## The GUI's defaults (the owner's answer 3)
+
+These apply only to an image made with the GUI's New image. `init`'s
+defaults don't change, except that `form` learns the Windows timezone,
+which `init` then also uses (open question 1).
+
+- **Packages.** build-essential, python3 and git start ticked. The GUI
+  adds them to `form.Defaults`'s values before the first screen, and the
+  user can untick each one.
+- **Timezone from Windows.** The Windows zone name (the registry's
+  `TimeZoneKeyName` under
+  `HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation`, readable
+  without admin, **assumed**) is mapped to an IANA zone by CLDR's
+  `windowsZones.xml`. The table is embedded the way `zone1970.tab` is,
+  and its licence is recorded beside it. An unmapped zone falls back to
+  UTC, as `HostTimezone` does now.
+  - **read:** `form.HostTimezone` reads `/etc/timezone` and answers UTC on
+    Windows.
+  - **Change:** `form.Host` gains the Windows source, with a test that
+    injects the registry value.
+- **Where images live.**
+  - On Windows: `%LOCALAPPDATA%\frostroot\images\<name>`. It is never
+    synced to OneDrive, needs no admin, and the user never sees the path
+    except through Show in folder.
+  - On Linux: `$XDG_DATA_HOME/frostroot/images/<name>`, which defaults to
+    `~/.local/share/…`.
+  - An existing folder can be opened from Home ("Open an image folder"),
+    so a recipe made with `init` anywhere works in the GUI too.
+- **WSL install folders.** `%LOCALAPPDATA%\frostroot\wsl\<name>`, as in
+  the mocks.
+
+## Readiness and the first run
+
+Home asks the server whether the machine is ready, without running a
+build. The server answers from the checks `build` makes first on Windows
+(**read**: `remote.StepCheckHost`):
+
+- QEMU found, and its version;
+- the guest image present and the pinned one;
+- `frostroot-linux-amd64` beside the binary;
+- the free disk against `remote`'s floors.
+
+On Linux it reports whether `mmdebstrap` is present instead. The
+checks are pulled out of `runBuildInGuest` into one function that both
+callers use, so the floors and the pin are never written into the GUI.
+The mocks' setup checklist shows exactly the missing items.
+
+The QEMU step can't be done for the user without admin, since the
+QEMU installer asks for it (**assumed**). The GUI:
+
+- opens QEMU's download page;
+- suggests installing to `%LOCALAPPDATA%\Programs\qemu`;
+- notices QEMU there by itself.
+
+For that, `vm.Finder` also looks in `%LOCALAPPDATA%\Programs\qemu`. Today
+it looks only in `FROSTROOT_QEMU`, `PATH` and `%ProgramFiles%\qemu`
+(**read**: `internal/vm/vm.go:128`). That lookup is a CLI change too, and
+the README says so.
+
+## What follows
+
+1. The spike ("What stays assumed").
+2. The plan, `docs/superpowers/plans/2026-12-04-frostroot-gui.md`, with
+   these tasks, roughly in this order:
+   1. pull the command bodies out of `cli`'s flag parsing and printing,
+      with no behaviour change, so the existing tests prove it;
+   2. the error classifier;
+   3. the readiness check;
+   4. `internal/gui`'s server, security and job;
+   5. the pages from the mocks;
+   6. the Windows timezone;
+   7. the QEMU folder;
+   8. double-click detection;
+   9. the README, the usage text and the `gui` line in AGENTS.md.
+3. Testing:
+   - **Unit:** the handler is tested with `httptest` and a fake
+     `Commands` in the test file: token, host and origin refusals, one
+     job at a time, the event stream, and every error kind's screen.
+     `TestGuiRendersEveryField` holds the "More" fold to every
+     `form.Field`.
+   - **End to end:** a new e2e scenario `gui` starts `frostroot gui
+     --no-browser`, drives a real build through the HTTP API with
+     `curl`, and checks the lock and the tarball against a CLI build of
+     the same recipe.
+   - **By hand, for `docs/VERIFICATION.md`:** the whole path on a Windows
+     10 1809 without admin, and in Firefox and Chrome.
+
+## What stays assumed (the spike)
+
+1. With no arguments and `GetConsoleProcessList() == 1`, `FreeConsole`
+   makes the console window go away, and the server keeps running.
+   Started from `cmd`, the count is 2 or more, so no arguments still
+   prints the usage.
+2. `MessageBoxW` from a console binary that has freed its console shows
+   the IE fallback.
+3. A bare LTSC 2019 opens `http://` in Internet Explorer 11.
+4. On WSL 2, a server on `127.0.0.1` inside the distribution is reached
+   from Windows at `localhost`.
+5. Running `build`'s body twice in one process, one build after another,
+   leaves nothing behind that changes the second: no signal handler, no
+   working directory, no umask, no environment. A test builds twice
+   with a fake bootstrapper and compares the results.
+6. `TimeZoneKeyName` is readable without admin on 1809.
+
+## Open questions for the owner
+
+1. **Timezone for `init` too?** Once `form` can read Windows' zone, should
+   `init` on Windows use it, instead of answering UTC? The spec assumes
+   yes: it is a fix, and the plain interface asks the same question in the
+   same order with only a different default.
+2. **QEMU in the release zip?** QEMU 11.1.0 is GPL-2.0 and would need its
+   source offer. Shipping it removes the only setup step that needs a
+   browser trip. The spec assumes no and adds the `%LOCALAPPDATA%` folder
+   instead.
+3. **The proxy's certificate.** Should the GUI export the proxy's root
+   from the Windows certificate store when a fetch fails on a re-signed
+   connection, rather than asking for a file? On a domain PC the root
+   is usually there. The spec assumes it asks for a file, as the mocks
+   do.
+4. **Import.** Should the GUI use `frostroot import` on every Windows, so
+   there is one path, or `wsl --import` where it exists? The mocks do the
+   second. The spec takes the first, because the GUI then never has to
+   test what `wsl.exe` supports, and `import` already works on 1903 and
+   later (**assumed**: `import-boot` has run only on 1809).
+5. **Disk space on another drive.** Should there be a setting that moves
+   only the guest's overlay, given that `XDG_CACHE_HOME` today moves the
+   guest image with it? The spec leaves it out of the first version.

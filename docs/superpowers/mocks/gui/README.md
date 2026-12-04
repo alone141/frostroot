@@ -121,6 +121,10 @@ said".
 
 ## Choices to confirm (GUI defaults that are not init's)
 
+The owner chose all three on 2026-12-04; the folder is
+`%LOCALAPPDATA%rostroot\images\<name>`, not Documents. See
+[the spec](../../specs/2026-12-04-frostroot-gui.md).
+
 - New image starts with build-essential, python3 and git ticked; init starts
   with none.
 - The timezone is mapped from Windows' zone; init on Windows answers UTC,
@@ -131,6 +135,11 @@ said".
 - The WSL install folder is under `%LOCALAPPDATA%\frostroot\wsl\<name>`.
 
 ## Questions the spec has to answer
+
+Answered or carried on in
+[`2026-12-04-frostroot-gui.md`](../../specs/2026-12-04-frostroot-gui.md):
+a local page served by `frostroot gui`, in the same process, so 1-3, 6-8,
+10-12 are settled there; the rest are its open questions or non-goals.
 
 **Shape and packaging**
 
