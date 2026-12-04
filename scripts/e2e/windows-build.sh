@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # proves: frostroot.exe builds in its Linux guest on Windows: an online build, vendor, two offline builds of one SHA-256 that leave the lock as it was, a build of a package that does not exist that writes nothing and brings its log back, and a build interrupted by a real console Ctrl-C that exits 130, says so once and writes nothing; no guest, overlay or temporary file outlives a build, and the online build's overlay and output fit the free-disk floor; for Ubuntu, Fedora with E2E_DISTRO=fedora, or a disk image with E2E_TARGET=disk
 # needs: Windows: Git Bash, E2E_FROSTROOT naming frostroot.exe with frostroot-linux-amd64 beside it, FROSTROOT_QEMU or QEMU 11.1.0 where frostroot.exe looks, the guest image frostroot guest fetch installs, FROSTROOT_E2E_ROOT, the network
-# takes: about 45 minutes without the Windows Hypervisor Platform, 70 for Fedora, 100 for a disk: an online build, vendor, two offline builds, a failed build and an interrupted one, each in a fresh guest
+# takes: about 40 minutes without the Windows Hypervisor Platform, 80 for Fedora, 120 for a disk: an online build, vendor, two offline builds, a failed build and an interrupted one, each in a fresh guest
 #
 # Run it in Git Bash on the Windows machine, as AGENTS.md says when:
 #
@@ -34,7 +34,7 @@
 source "$(dirname "$0")/lib.sh"
 
 # The floors internal/remote holds, in bytes: keep them equal.
-floorTarball=$((8 << 30))
+floorTarball=$((4 << 30))
 floorDisk=$((16 << 30))
 
 e2e_begin windows-build

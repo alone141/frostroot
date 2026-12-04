@@ -69,19 +69,25 @@ func (e *GuestExitError) Error() string {
 }
 
 // The free disk a build needs where the guest's overlay goes, before the
-// files it is sent, by target. PROVISIONAL, NOT MEASURED: the plan asks for
-// the largest overlay of a single online build of each target, measured
-// with the real guest, plus the outputs, and spike 5 measured only nine
-// builds of three targets into one overlay, which reached 20 GB. These
-// numbers are a guess above what one build should take (a tarball of 137
-// to 157 MB from a root of about 1 GB, and for a disk the tools tree, the
-// tarball and a raw image of 2.4 GB, each held a while beside the others)
-// and below what the spike's whole run took. Measure each with a single
-// online build of the harness recipe in a fresh guest, read the overlay's
-// size on NTFS when the build has finished, and set them to that plus the
-// output; the windows-build scenario of task 33 checks them.
+// files it is sent, by target: the largest overlay a single online build
+// of each target made, plus its output, with room for a recipe of more
+// packages than the one measured. The windows-build scenario measured them
+// on 2026-12-04, with a recipe of git alone and the guest pinned then,
+// sampling the guest's work directory every five seconds through one
+// online build in a fresh guest:
+//
+//   - Ubuntu 24.04 for WSL: 1,404,306,779 bytes of overlay at its largest
+//     (1,392,510,170 in an earlier run), and a tarball of 143,021,352;
+//   - Fedora 44 for WSL: 2,227,766,250 bytes, and a tarball of 164,937,184;
+//   - Ubuntu 24.04 as a disk: 8,232,043,666 bytes, and a raw image of
+//     2,552,233,984 bytes as its size says (it is sparse).
+//
+// So 2.4 GB for a tarball's build and 10.8 GB for a disk's. A tarball's
+// floor is 4 GiB, a disk's 16 GiB, about one and a half times each; an
+// overlay on NTFS grows as the guest writes and never shrinks, so what a
+// build can take is what it must find. The scenario checks them still.
 const (
-	minFreeBytesTarball int64 = 8 << 30
+	minFreeBytesTarball int64 = 4 << 30
 	minFreeBytesDisk    int64 = 16 << 30
 )
 

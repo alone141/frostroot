@@ -303,9 +303,10 @@ no administrator, and finds, before it starts anything:
   ```
 
 - **Free disk** for the guest's overlay, which grows on NTFS as the guest
-  writes and never shrinks: 8 GiB for a tarball and 16 GiB for a disk image,
-  plus the files the build is sent, in `%LOCALAPPDATA%\frostroot\vm\`. These
-  floors are provisional until a single build of each target is measured.
+  writes and never shrinks: 4 GiB for a tarball and 16 GiB for a disk image,
+  plus the files the build is sent, in `%LOCALAPPDATA%\frostroot\vm\`. An
+  online build of a small recipe took up to 2.4 GB there with its tarball
+  (Fedora), and 10.8 GB with its disk image.
 
 Each build boots a fresh overlay over the pinned image, which takes about 45
 seconds without the Windows Hypervisor Platform, puts the Linux frostroot in
