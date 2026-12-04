@@ -1,8 +1,9 @@
 # frostroot: a GUI for someone who has never opened a terminal
 
 Date: 2026-12-04
-Status: **the owner's four answers are given** (below); no code is
-written and no spike has run. The parts marked **assumed** need the
+Status: **the owner has answered eight questions** (below), four on
+the mocks and four on this spec's first draft. Two questions are still
+open, no code is written, and no spike has run. The parts marked **assumed** need the
 spike listed in "What stays assumed" before the plan's tasks are final.
 Every statement says how it is known: **verified** (run for this spec on
 2026-12-04, on Windows 10 Enterprise LTSC 2019, build 17763), **read**
@@ -28,6 +29,15 @@ Linux guest).
    build-essential, python3 and git ticked. The timezone comes from
    Windows. Images live outside Documents, so OneDrive never syncs them.
 4. Next: this spec, written from the mocks.
+
+On the first draft's open questions, the same day:
+
+5. `init` on Windows also takes the timezone from Windows: **yes, init
+   too**.
+6. QEMU: **ship it in the release zip** (see "QEMU in the release").
+7. A proxy's certificate: **the Windows certificate store first, then a
+   file**.
+8. Import: **`frostroot import` on every Windows**, never `wsl --import`.
 
 ## Goal
 
@@ -233,6 +243,13 @@ What changes from the mocks:
   showing the drives. A certificate for `[certificates]` is copied into
   the recipe directory, as the recipe requires, whichever way it was
   picked.
+- **Import** is `frostroot import` on every Windows (the owner's
+  answer 8). `import.html` and `import-old.html` become one screen, and
+  "a taken name is caught before the press" uses the same check `import`
+  makes.
+- **Setup** has no QEMU step on a complete zip (the owner's answer 6).
+- **The certificate screen** first offers the root Windows already
+  trusts (the owner's answer 7), and only then asks for a file.
 - **The questions are rendered from `form.FieldsFor`** at run time. The
   order, titles, help text and defaults are the form's. The GUI's own
   layout only decides which `Field.Key`s are visible (name, user,
@@ -242,9 +259,11 @@ What changes from the mocks:
 
 ## The GUI's defaults (the owner's answer 3)
 
-These apply only to an image made with the GUI's New image. `init`'s
-defaults don't change, except that `form` learns the Windows timezone,
-which `init` then also uses (open question 1).
+The packages and the folder apply only to an image made with the GUI's
+New image. The timezone is `form`'s, so `init` on Windows uses it too
+(the owner's answer 5). The plain interface asks the same question in the
+same order; only its default changes, and the README and `init`'s usage
+say so.
 
 - **Packages.** build-essential, python3 and git start ticked. The GUI
   adds them to `form.Defaults`'s values before the first screen, and the
@@ -287,17 +306,78 @@ checks are pulled out of `runBuildInGuest` into one function that both
 callers use, so the floors and the pin are never written into the GUI.
 The mocks' setup checklist shows exactly the missing items.
 
-The QEMU step can't be done for the user without admin, since the
-QEMU installer asks for it (**assumed**). The GUI:
+With QEMU in the release zip (next section), a machine that unzipped
+the release has QEMU, and setup is only the guest image. The mocks'
+`setup-qemu.html` and `fail-qemu.html` stay for a zip whose `qemu`
+folder was deleted, or quarantined by security software. Their fix
+becomes "Unzip frostroot again", not a trip to QEMU's site.
 
-- opens QEMU's download page;
-- suggests installing to `%LOCALAPPDATA%\Programs\qemu`;
-- notices QEMU there by itself.
+## QEMU in the release (the owner's answer 6)
 
-For that, `vm.Finder` also looks in `%LOCALAPPDATA%\Programs\qemu`. Today
-it looks only in `FROSTROOT_QEMU`, `PATH` and `%ProgramFiles%\qemu`
-(**read**: `internal/vm/vm.go:128`). That lookup is a CLI change too, and
-the README says so.
+- **The zip.** The Windows release zip holds a `qemu\` folder beside
+  `frostroot-windows-amd64.exe`. It contains only what `vm` runs:
+  `qemu-system-x86_64.exe`, its DLLs, the edk2 firmware under `share\`,
+  and the licences. No tools, no other targets.
+- **Where it comes from.** QEMU's project publishes no Windows binaries of
+  its own (**assumed**). The release takes one pinned build of QEMU
+  11.1.0. Its URL and SHA-256 are recorded in a pin, the way the guest
+  image's are (`internal/remote/guestpin.go`), and `release.yml` refuses
+  an archive whose checksum differs. Which build is pinned is open
+  question 2.
+- **Licence.** QEMU is GPL-2.0. The same GitHub release carries the
+  exact source tarball of the pinned build, and the zip's `qemu\COPYING`
+  and `qemu\SOURCE.txt` say where that source is.
+- **Finding it.** `vm.Finder` looks, in order:
+  1. `FROSTROOT_QEMU`;
+  2. `qemu\` beside the running binary;
+  3. `PATH`;
+  4. `%ProgramFiles%\qemu`.
+
+  Today it looks at `FROSTROOT_QEMU`, `PATH` and `%ProgramFiles%\qemu`
+  (**read**: `internal/vm/vm.go:128`). A user's `FROSTROOT_QEMU` still
+  wins. The bundled QEMU comes before `PATH`, so that frostroot runs the
+  version it was tested with. `ErrQEMUVersion` stays, for a
+  `FROSTROOT_QEMU` or `PATH` copy that is too old.
+- **Size.** The zip grows by the QEMU folder (**assumed**: well under
+  200 MB; the spike measures it). The guest image is still fetched by
+  `guest fetch`, not bundled.
+- **The CLI too.** A command-line user of the zip no longer installs QEMU
+  either. The README's Windows section, `vm`'s tests and the scenarios'
+  setup change with it.
+- **Security software.** A quarantined DLL shows up as `ErrNoQEMU`, or as
+  QEMU failing to start. The fix screen says the zip's `qemu` folder is
+  incomplete and names security software as the likely cause.
+
+## A proxy's certificate (the owner's answer 7)
+
+On a network that re-signs HTTPS, frostroot on Windows already trusts
+the Windows certificate store for what it fetches itself, because Go
+verifies with Windows' chain engine (**assumed**: spike item 7). So
+`guest fetch` succeeds, and it is the build inside the Linux guest that
+fails, since the guest knows only Ubuntu's roots. `build` on Windows
+already passes `--ca-bundle` into the guest (**read**:
+`guestbuild.go:71,109`).
+
+When a build in the guest fails on a certificate, the GUI:
+
+1. Connects once, from Windows, to the host that failed, and takes the
+   chain it is shown.
+2. Looks for that chain's root in the user's and the machine's `ROOT`
+   stores. Reading them needs no admin (**assumed**).
+3. If the root is there, it asks: "Your network re-signs secure
+   connections with a certificate called *SUBJECT*, which this PC
+   already trusts. Use it for frostroot too?", with one button, Use it.
+   The certificate is written as PEM to the recipe directory's `certs/`
+   and named in `[certificates]`, so the image trusts it too. The mocks'
+   Network section keeps the choice to use it for the build only, as
+   `--ca-bundle`.
+4. If it isn't there, it asks for a file, as the mocks'
+   `guest-cert.html` does, and accepts PEM or DER (`.cer`), converting DER
+   to PEM.
+
+No certificate is taken until the user presses Use it, and only a root
+that Windows itself trusts is offered. The code that reads the store
+lives in `pki`, Windows-only, with no policy; `cli` decides when to ask.
 
 ## What follows
 
@@ -310,10 +390,14 @@ the README says so.
    3. the readiness check;
    4. `internal/gui`'s server, security and job;
    5. the pages from the mocks;
-   6. the Windows timezone;
-   7. the QEMU folder;
-   8. double-click detection;
-   9. the README, the usage text and the `gui` line in AGENTS.md.
+   6. the Windows timezone, in `form`, and so for `init` too;
+   7. QEMU in the release: the pin, `release.yml`, the source tarball,
+      and `vm.Finder`'s new order;
+   8. the certificate from the Windows store;
+   9. `import` on every Windows: its usage text and the README stop
+      saying it is only for a Windows without `wsl --import`;
+   10. double-click detection;
+   11. the README, the usage text and the `gui` line in AGENTS.md.
 3. Testing:
    - **Unit:** the handler is tested with `httptest` and a fake
      `Commands` in the test file: token, host and origin refusals, one
@@ -343,27 +427,23 @@ the README says so.
    working directory, no umask, no environment. A test builds twice
    with a fake bootstrapper and compares the results.
 6. `TimeZoneKeyName` is readable without admin on 1809.
+7. On a network that re-signs HTTPS with a root in the Windows store,
+   `guest fetch` succeeds and a build in the guest fails on the
+   certificate. The user's and the machine's `ROOT` stores are readable
+   without admin.
+8. The pinned QEMU build runs from an unzipped folder, with no install
+   and no admin, on 1809; and how big it is.
+9. `frostroot import` works on a Windows that has `wsl --import` (Windows
+   10 22H2, Windows 11): `import-boot` there, for 24.04 and 26.04. Also,
+   which WSL version the distribution gets: `WslRegisterDistribution`
+   takes the machine's default (**assumed**). If that is what `wsl
+   --import` would give, nothing changes for the user. If not, answer 8
+   goes back to the owner.
 
 ## Open questions for the owner
 
-1. **Timezone for `init` too?** Once `form` can read Windows' zone, should
-   `init` on Windows use it, instead of answering UTC? The spec assumes
-   yes: it is a fix, and the plain interface asks the same question in the
-   same order with only a different default.
-2. **QEMU in the release zip?** QEMU 11.1.0 is GPL-2.0 and would need its
-   source offer. Shipping it removes the only setup step that needs a
-   browser trip. The spec assumes no and adds the `%LOCALAPPDATA%` folder
-   instead.
-3. **The proxy's certificate.** Should the GUI export the proxy's root
-   from the Windows certificate store when a fetch fails on a re-signed
-   connection, rather than asking for a file? On a domain PC the root
-   is usually there. The spec assumes it asks for a file, as the mocks
-   do.
-4. **Import.** Should the GUI use `frostroot import` on every Windows, so
-   there is one path, or `wsl --import` where it exists? The mocks do the
-   second. The spec takes the first, because the GUI then never has to
-   test what `wsl.exe` supports, and `import` already works on 1903 and
-   later (**assumed**: `import-boot` has run only on 1809).
-5. **Disk space on another drive.** Should there be a setting that moves
+1. **Disk space on another drive.** Should there be a setting that moves
    only the guest's overlay, given that `XDG_CACHE_HOME` today moves the
    guest image with it? The spec leaves it out of the first version.
+2. **Which QEMU build to pin** (answer 6), once the spike has measured
+   the candidates.
