@@ -405,6 +405,34 @@ func TestBuildOnWindowsRefusesWhatTheLinuxBuildRefuses(t *testing.T) {
 	}
 }
 
+// TestBuildOnWindowsSaysInterruptedOnce: the guest's frostroot says the
+// build was interrupted, and frostroot.exe, which relays that line, does
+// not say it again; when the guest said nothing, frostroot.exe says it.
+func TestBuildOnWindowsSaysInterruptedOnce(t *testing.T) {
+	for name, lines := range map[string][]string{
+		"the guest says it":                     {"frostroot: build interrupted; no lock or tarball was written"},
+		"the guest says mmdebstrap cleans up":   {"frostroot: build interrupted; mmdebstrap is finishing its cleanup on its own, and the work directory is kept"},
+		"the guest says nothing of it":          nil,
+		"the guest says something else instead": {"frostroot: waiting for mmdebstrap to clean up"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			build := newWindowsBuild(t, "valid.toml")
+			build.guest.status = exitInterrupted
+			build.guest.lines = lines
+			if exitCode := build.app.Run([]string{"build"}); exitCode != exitInterrupted {
+				t.Fatalf("exit code = %d, want %d; stderr:\n%s", exitCode, exitInterrupted, build.stderr.String())
+			}
+			if count := strings.Count(build.stderr.String(), "build interrupted"); count != 1 {
+				t.Errorf("\"build interrupted\" said %d times, want once:\n%s", count, build.stderr.String())
+			}
+			if !strings.Contains(build.stderr.String(), "the build's logs and the guest's console are in ") {
+				t.Errorf("where the logs are was not said:\n%s", build.stderr.String())
+			}
+			assertNoLock(t, build.recipeDir)
+		})
+	}
+}
+
 // newOfflineWindowsBuild returns a Windows build of valid.toml whose
 // recipe directory holds a lock, written by an online build on Linux, and
 // the pool vendor would leave for it.
