@@ -320,6 +320,10 @@ previous pair as it was. The guest and its overlay are removed afterwards
 on every path; `--keep-work` keeps the overlay and says where. A failed
 build's logs, and the guest's serial console, come back into
 `%LOCALAPPDATA%\frostroot\logs\`, in a directory the message names.
+`build --offline` checks every pool file against the lock, by size and
+SHA-256, before the guest starts, as the build in the guest checks them
+again: a file `vendor` has not fetched, or one changed since, is named and
+refused with exit 1 before anything boots.
 
 The guest gets 2048 MiB and up to 4 processors, which `FROSTROOT_VM_MEMORY`
 (in MiB) and `FROSTROOT_VM_CPUS` change, and 10 minutes to answer, which

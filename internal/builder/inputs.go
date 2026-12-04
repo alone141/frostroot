@@ -1,6 +1,7 @@
 package builder
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -30,7 +31,7 @@ const RecipeFileName = "frostroot.toml"
 // as far as the recipe directory, and offline the lock is read as hostile
 // input and compared with the recipe, so a file name the lock gives can
 // neither leave the pool directory nor be absolute. The error is the one
-// Build would return. Whether the pool holds the files is for pool.Verify.
+// Build would return. Whether the pool holds the files is for VerifyPool.
 //
 // --ca-bundle's file is not among them: it is the host's, outside the
 // recipe directory, and whoever passes the flag on names it.
@@ -43,33 +44,25 @@ func InputFiles(recipeDir string, imageRecipe recipe.Recipe, offline bool) ([]st
 		return nil, err
 	}
 	var plan *offlinePlan
-	if family == distro.Fedora {
-		release, err := distro.LookupFedora(imageRecipe.Image.Release, imageRecipe.Image.Arch)
-		if err != nil {
+	switch {
+	case offline:
+		// planOffline reads the keys and the certificates too.
+		if plan, err = planOfflineOf(recipeDir, imageRecipe, family); err != nil {
 			return nil, err
 		}
-		if offline {
-			if plan, err = planFedoraOffline(recipeDir, imageRecipe, release); err != nil {
-				return nil, err
-			}
-		}
-	} else {
-		release, err := distro.Lookup(imageRecipe.Image.Release, imageRecipe.Image.Arch)
-		if err != nil {
+	case family == distro.Fedora:
+		if _, err := distro.LookupFedora(imageRecipe.Image.Release, imageRecipe.Image.Arch); err != nil {
 			return nil, err
 		}
-		if offline {
-			// planOffline reads the keys and the certificates too.
-			if plan, err = planOffline(recipeDir, imageRecipe, release); err != nil {
-				return nil, err
-			}
-		} else {
-			if _, err := readSourceKeys(recipeDir, imageRecipe.Sources); err != nil {
-				return nil, err
-			}
-			if _, err := ReadCertificates(recipeDir, imageRecipe.CertificatePaths()); err != nil {
-				return nil, err
-			}
+	default:
+		if _, err := distro.Lookup(imageRecipe.Image.Release, imageRecipe.Image.Arch); err != nil {
+			return nil, err
+		}
+		if _, err := readSourceKeys(recipeDir, imageRecipe.Sources); err != nil {
+			return nil, err
+		}
+		if _, err := ReadCertificates(recipeDir, imageRecipe.CertificatePaths()); err != nil {
+			return nil, err
 		}
 	}
 
@@ -114,6 +107,46 @@ func InputFiles(recipeDir string, imageRecipe recipe.Recipe, offline bool) ([]st
 		}
 	}
 	return names, nil
+}
+
+// VerifyPool checks, for an offline build of imageRecipe in recipeDir, that
+// the pool holds every file the lock names, with its size and SHA-256, as
+// Build checks it before any work, by the same function: a file missing or
+// changed is ErrPoolIncomplete, naming it and frostroot vendor. It is for
+// a build that runs elsewhere, as on Windows in a guest, which then finds
+// such a pool before anything starts rather than once it has. The recipe
+// and the lock are checked first, as InputFiles checks them. A canceled ctx
+// stops it between two files.
+func VerifyPool(ctx context.Context, recipeDir string, imageRecipe recipe.Recipe) error {
+	family, err := distro.FamilyOf(imageRecipe.Image.Distro)
+	if err != nil {
+		return err
+	}
+	if err := checkFamilyTarget(family, imageRecipe); err != nil {
+		return err
+	}
+	plan, err := planOfflineOf(recipeDir, imageRecipe, family)
+	if err != nil {
+		return err
+	}
+	return verifyPool(ctx, plan, discardProgress{})
+}
+
+// planOfflineOf plans the offline build of imageRecipe, of family, in
+// recipeDir.
+func planOfflineOf(recipeDir string, imageRecipe recipe.Recipe, family distro.Family) (*offlinePlan, error) {
+	if family == distro.Fedora {
+		release, err := distro.LookupFedora(imageRecipe.Image.Release, imageRecipe.Image.Arch)
+		if err != nil {
+			return nil, err
+		}
+		return planFedoraOffline(recipeDir, imageRecipe, release)
+	}
+	release, err := distro.Lookup(imageRecipe.Image.Release, imageRecipe.Image.Arch)
+	if err != nil {
+		return nil, err
+	}
+	return planOffline(recipeDir, imageRecipe, release)
 }
 
 // lockPresent reports whether recipeDir holds a lock, which an online build

@@ -99,6 +99,16 @@ func (a *App) runBuildInGuest(flags guestBuildFlags) int {
 
 	ctx, abandoned, stopSignalHandling := a.guestInterrupts()
 	defer stopSignalHandling()
+	if flags.offline {
+		// The pool is checked here as the build checks it there, so that
+		// a file vendor has not fetched, or one changed since, is found
+		// before a guest starts and the pool crosses into it, not minutes
+		// after.
+		a.stderrf("frostroot: checking the vendored files against %s\n", builder.LockFileName)
+		if err := builder.VerifyPool(ctx, a.RecipeDir, imageRecipe); err != nil {
+			return a.reportGuestBuildFailure(err, ctx.Err() != nil, imageRecipe, outputNoun, remote.Result{})
+		}
+	}
 	pin := a.linuxBinaryPin
 	if pin == "" {
 		pin = linuxBinarySHA256

@@ -1,10 +1,12 @@
 package builder
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -396,5 +398,88 @@ func TestInputFilesRefuseADirectoryWhereTheLockGoes(t *testing.T) {
 	files, err := InputFiles(recipeDir, sampleRecipe(), false)
 	if !errors.Is(err, ErrUnwritableOutput) || files != nil {
 		t.Errorf("InputFiles = %q, %v, want no files and ErrUnwritableOutput", files, err)
+	}
+}
+
+// fillMatchingPool writes a file into recipeDir's pool for each package
+// and wheel of lock, and records each one's size and SHA-256 in lock.
+func fillMatchingPool(t *testing.T, recipeDir string, lock *recipe.Lockfile) {
+	t.Helper()
+	poolDirName := pool.DirName(*lock)
+	fill := func(poolFile string) (int64, string) {
+		content := []byte("package " + poolFile + "\n")
+		writeRecipeFile(t, recipeDir, poolFile, content)
+		digest := sha256.Sum256(content)
+		return int64(len(content)), hex.EncodeToString(digest[:])
+	}
+	for _, packages := range [][]recipe.LockPackage{lock.Packages, lock.DiskTools, lock.Tools} {
+		for index := range packages {
+			packages[index].Size, packages[index].SHA256 = fill(path.Join(poolDirName, path.Base(packages[index].Filename)))
+		}
+	}
+	for index := range lock.PyPI {
+		lock.PyPI[index].Size, lock.PyPI[index].SHA256 = fill(path.Join(pool.WheelsDirName, lock.PyPI[index].Filename))
+	}
+}
+
+// TestVerifyPool: an offline build that runs elsewhere, as on Windows in
+// the guest, finds a pool file missing or changed before it starts, as
+// Build would there, named with frostroot vendor; a pool as vendor left it
+// passes. Each family, a disk's tools tree and the wheels.
+func TestVerifyPool(t *testing.T) {
+	pythonRecipe := sampleRecipe()
+	pythonRecipe.Python = &recipe.Python{Include: []string{"requests"}}
+	diskRecipe := sampleRecipe()
+	diskRecipe.Image.Target = recipe.TargetDisk
+	recipes := map[string]recipe.Recipe{"ubuntu with wheels": pythonRecipe, "disk": diskRecipe, "fedora": sampleFedoraRecipe()}
+	for name, imageRecipe := range recipes {
+		t.Run(name, func(t *testing.T) {
+			recipeDir := writeInputsRecipeDir(t, []byte("# the recipe\n"), imageRecipe)
+			lock, poolFiles := matchingLock(t, recipeDir, imageRecipe)
+			fillMatchingPool(t, recipeDir, &lock)
+			saveInputsLock(t, recipeDir, lock)
+			if err := VerifyPool(t.Context(), recipeDir, imageRecipe); err != nil {
+				t.Fatalf("VerifyPool of a pool as vendor left it: %v", err)
+			}
+			for _, poolFile := range poolFiles {
+				poolPath := filepath.Join(recipeDir, filepath.FromSlash(poolFile))
+				content, err := os.ReadFile(poolPath)
+				if err != nil {
+					t.Fatal(err)
+				}
+				changed := slices.Clone(content)
+				changed[0] ^= 0xff
+				writeRecipeFile(t, recipeDir, poolFile, changed)
+				err = VerifyPool(t.Context(), recipeDir, imageRecipe)
+				if !errors.Is(err, ErrPoolIncomplete) || !strings.Contains(err.Error(), path.Base(poolFile)+" (wrong size or checksum)") || !strings.Contains(err.Error(), "run frostroot vendor") {
+					t.Errorf("%s changed: VerifyPool = %v, want ErrPoolIncomplete naming it and frostroot vendor", poolFile, err)
+				}
+				if err := os.Remove(poolPath); err != nil {
+					t.Fatal(err)
+				}
+				err = VerifyPool(t.Context(), recipeDir, imageRecipe)
+				if !errors.Is(err, ErrPoolIncomplete) || !strings.Contains(err.Error(), path.Base(poolFile)+" (missing)") || !strings.Contains(err.Error(), "run frostroot vendor") {
+					t.Errorf("%s missing: VerifyPool = %v, want ErrPoolIncomplete naming it and frostroot vendor", poolFile, err)
+				}
+				writeRecipeFile(t, recipeDir, poolFile, content)
+			}
+		})
+	}
+}
+
+// TestVerifyPoolChecksTheLockFirst: without a lock there is no pool to
+// check, and a canceled context stops the check.
+func TestVerifyPoolChecksTheLockFirst(t *testing.T) {
+	recipeDir := writeInputsRecipeDir(t, []byte("# the recipe\n"), sampleRecipe())
+	if err := VerifyPool(t.Context(), recipeDir, sampleRecipe()); !errors.Is(err, ErrNoLock) {
+		t.Errorf("VerifyPool without a lock = %v, want ErrNoLock", err)
+	}
+	lock, _ := matchingLock(t, recipeDir, sampleRecipe())
+	fillMatchingPool(t, recipeDir, &lock)
+	saveInputsLock(t, recipeDir, lock)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := VerifyPool(ctx, recipeDir, sampleRecipe()); !errors.Is(err, context.Canceled) {
+		t.Errorf("VerifyPool with a canceled context = %v, want context.Canceled", err)
 	}
 }

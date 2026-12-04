@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -63,6 +64,8 @@ type fakeBuildGuest struct {
 	args        []string
 	environment []remote.Variable
 	stops       []remote.StopOptions
+	// received is every file sent into the guest, as it was named.
+	received []string
 }
 
 func (g *fakeBuildGuest) recipeDir() string { return filepath.Join(g.dir, "recipe") }
@@ -96,7 +99,10 @@ func (g *fakeBuildGuest) SendFiles(ctx context.Context, into remote.GuestDir, st
 		}
 		names = append(names, strings.TrimSuffix(line, "\n"))
 	}
-	_, err := transfer.Receive(ctx, input, transfer.ReceiveOptions{Directory: directory, Names: names, MaxFileSize: 1 << 20, MaxTotalSize: 1 << 20})
+	landed, err := transfer.Receive(ctx, input, transfer.ReceiveOptions{Directory: directory, Names: names, MaxFileSize: 1 << 20, MaxTotalSize: 1 << 20})
+	for _, file := range landed {
+		g.received = append(g.received, file.Name)
+	}
 	return err
 }
 
@@ -108,8 +114,11 @@ func (g *fakeBuildGuest) Build(_ context.Context, args []string, environment []r
 	if g.status != 0 {
 		return g.status, nil
 	}
-	if err := recipe.SaveLock(filepath.Join(g.recipeDir(), g.lockName), g.lock); err != nil {
-		return -1, err
+	// An offline build reads the lock it was sent and writes none.
+	if !slices.Contains(args, "--offline") {
+		if err := recipe.SaveLock(filepath.Join(g.recipeDir(), g.lockName), g.lock); err != nil {
+			return -1, err
+		}
 	}
 	output := filepath.Join(g.recipeDir(), filepath.FromSlash(g.outputName))
 	if err := os.MkdirAll(filepath.Dir(output), 0o755); err != nil {
@@ -393,5 +402,118 @@ func TestBuildOnWindowsRefusesWhatTheLinuxBuildRefuses(t *testing.T) {
 	}
 	if build.backend.started {
 		t.Error("a guest started for a recipe the build refuses")
+	}
+}
+
+// newOfflineWindowsBuild returns a Windows build of valid.toml whose
+// recipe directory holds a lock, written by an online build on Linux, and
+// the pool vendor would leave for it.
+func newOfflineWindowsBuild(t *testing.T) *windowsBuild {
+	t.Helper()
+	build := newWindowsBuild(t, "valid.toml")
+	var stdout, stderr bytes.Buffer
+	if exitCode := newBuildApp(t, build.recipeDir, &fakeBootstrapper{}, &stdout, &stderr).Run([]string{"build"}); exitCode != exitSuccess {
+		t.Fatalf("online build: exit code = %d, stderr %s", exitCode, stderr.String())
+	}
+	vendorFakePool(t, build.recipeDir)
+	if err := os.RemoveAll(filepath.Join(build.recipeDir, "dist")); err != nil {
+		t.Fatal(err)
+	}
+	return build
+}
+
+// poolFiles returns the files of build's pool, slash-separated and
+// relative to its recipe directory.
+func (b *windowsBuild) poolFiles(t *testing.T) []string {
+	t.Helper()
+	entries, err := os.ReadDir(filepath.Join(b.recipeDir, "vendor", "debs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, entry := range entries {
+		names = append(names, "vendor/debs/"+entry.Name())
+	}
+	if len(names) == 0 {
+		t.Fatal("the pool is empty")
+	}
+	return names
+}
+
+// TestBuildOnWindowsOfflineSendsThePool: an offline build sends the lock
+// and every file of the pool it names into the guest, which builds with
+// --offline, and the lock stays as it was.
+func TestBuildOnWindowsOfflineSendsThePool(t *testing.T) {
+	build := newOfflineWindowsBuild(t)
+	lockBefore, err := os.ReadFile(filepath.Join(build.recipeDir, "frostroot.lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exitCode := build.app.Run([]string{"build", "--offline"}); exitCode != exitSuccess {
+		t.Fatalf("exit code = %d, stderr:\n%s", exitCode, build.stderr.String())
+	}
+	for _, want := range append([]string{"frostroot.toml", "frostroot.lock"}, build.poolFiles(t)...) {
+		if !slices.Contains(build.guest.received, want) {
+			t.Errorf("the guest was not sent %s; it got %q", want, build.guest.received)
+		}
+	}
+	if !slices.Contains(build.guest.args, "--offline") {
+		t.Errorf("the guest's build was not given --offline: %q", build.guest.args)
+	}
+	if !strings.Contains(build.stderr.String(), "frostroot: checking the vendored files against frostroot.lock\n") {
+		t.Errorf("stderr:\n%s", build.stderr.String())
+	}
+	lockAfter, err := os.ReadFile(filepath.Join(build.recipeDir, "frostroot.lock"))
+	if err != nil || !bytes.Equal(lockAfter, lockBefore) {
+		t.Errorf("the lock changed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(build.recipeDir, "dist", "cpp-lab-ubuntu-22.04-amd64.tar.gz")); err != nil {
+		t.Error(err)
+	}
+}
+
+// TestBuildOnWindowsOfflineRefusesAPoolFileChangedOrMissing before the
+// guest starts: exit 1, naming the file and frostroot vendor, and nothing
+// written. The guest's build would refuse it too, but only after the boot
+// and the pool's journey into it.
+func TestBuildOnWindowsOfflineRefusesAPoolFileChangedOrMissing(t *testing.T) {
+	for name, spoil := range map[string]func(t *testing.T, poolFile string){
+		"changed": func(t *testing.T, poolFile string) {
+			t.Helper()
+			content, err := os.ReadFile(poolFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			content[len(content)-1] ^= 0xff
+			if err := os.WriteFile(poolFile, content, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"missing": func(t *testing.T, poolFile string) {
+			t.Helper()
+			if err := os.Remove(poolFile); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			build := newOfflineWindowsBuild(t)
+			poolFile := build.poolFiles(t)[0]
+			spoil(t, filepath.Join(build.recipeDir, filepath.FromSlash(poolFile)))
+			if exitCode := build.app.Run([]string{"build", "--offline"}); exitCode != exitUserError {
+				t.Fatalf("exit code = %d, want %d; stderr:\n%s", exitCode, exitUserError, build.stderr.String())
+			}
+			if build.backend.started {
+				t.Error("a guest started for a pool the build refuses")
+			}
+			for _, want := range []string{path.Base(poolFile), "run frostroot vendor"} {
+				if !strings.Contains(build.stderr.String(), want) {
+					t.Errorf("stderr lacks %q:\n%s", want, build.stderr.String())
+				}
+			}
+			if _, err := os.Stat(filepath.Join(build.recipeDir, "dist")); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("dist/ is there: %v", err)
+			}
+		})
 	}
 }
