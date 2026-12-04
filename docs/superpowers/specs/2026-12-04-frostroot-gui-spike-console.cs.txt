@@ -1,0 +1,36 @@
+// Spike: does GetConsoleProcessList tell a double-click from a terminal,
+// and does a console process survive FreeConsole?
+using System;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+static class Spike
+{
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern uint GetConsoleProcessList(uint[] ids, uint count);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool FreeConsole();
+
+    [DllImport("kernel32.dll")]
+    static extern IntPtr GetConsoleWindow();
+
+    static void Main(string[] args)
+    {
+        var ids = new uint[16];
+        uint count = GetConsoleProcessList(ids, 16);
+        using (var report = new StreamWriter(args[0]))
+        {
+            report.WriteLine("processes on console: " + count);
+            if (count == 1)
+            {
+                report.WriteLine("FreeConsole: " + FreeConsole());
+                report.WriteLine("console window after: " + GetConsoleWindow());
+            }
+            report.Flush();
+            Thread.Sleep(3000);
+            report.WriteLine("alive after 3s");
+        }
+    }
+}

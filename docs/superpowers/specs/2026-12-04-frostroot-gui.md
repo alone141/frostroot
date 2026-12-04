@@ -3,7 +3,10 @@
 Date: 2026-12-04
 Status: **the owner has answered eight questions** (below), four on
 the mocks and four on this spec's first draft. Two questions are still
-open, no code is written, and no spike has run. The parts marked **assumed** need the
+open and no code is written. The spike's items that a Windows 10 1809
+machine can answer ran on 2026-12-04 ("The spike, first part"); the rest
+need other machines and are pull request 0 of the plan,
+[`2026-12-04-frostroot-gui.md`](../plans/2026-12-04-frostroot-gui.md). The parts marked **assumed** need the
 spike listed in "What stays assumed" before the plan's tasks are final.
 Every statement says how it is known: **verified** (run for this spec on
 2026-12-04, on Windows 10 Enterprise LTSC 2019, build 17763), **read**
@@ -34,7 +37,7 @@ On the first draft's open questions, the same day:
 
 5. `init` on Windows also takes the timezone from Windows: **yes, init
    too**.
-6. QEMU: **ship it in the release zip** (see "QEMU in the release").
+6. QEMU: **ship it in a Windows release zip** (see "QEMU in the release").
 7. A proxy's certificate: **the Windows certificate store first, then a
    file**.
 8. Import: **`frostroot import` on every Windows**, never `wsl --import`.
@@ -67,7 +70,7 @@ handle.
 - `capture`. It is Linux-only and reads the machine it runs on, which
   isn't what someone at a Windows desktop means.
 - An installer, an auto-update, a tray icon or a Start menu entry.
-  The release zip stays as it is, and the binary is the GUI.
+  The binary is the GUI.
 - Several people on one machine sharing one GUI. Each user runs their own.
 
 ## The shape
@@ -314,8 +317,14 @@ becomes "Unzip frostroot again", not a trip to QEMU's site.
 
 ## QEMU in the release (the owner's answer 6)
 
-- **The zip.** The Windows release zip holds a `qemu\` folder beside
-  `frostroot-windows-amd64.exe`. It contains only what `vm` runs:
+- **The zip.** Today a release is three loose files:
+  `frostroot-linux-amd64`, `frostroot-windows-amd64.exe` and `SHA256SUMS`
+  (**read**: `release.yml:46-73`). A Windows user must already fetch two
+  of them, since `build` on Windows needs `frostroot-linux-amd64` beside
+  the `.exe`. The release gains `frostroot-windows-amd64.zip`, holding
+  both binaries and a `qemu\` folder, and named in `SHA256SUMS`. The
+  loose binaries stay for scripts and for Linux. The README's Windows
+  section tells people to download the zip. It contains only what `vm` runs:
   `qemu-system-x86_64.exe`, its DLLs, the edk2 firmware under `share\`,
   and the licences. No tools, no other targets.
 - **Where it comes from.** QEMU's project publishes no Windows binaries of
@@ -411,12 +420,45 @@ lives in `pki`, Windows-only, with no policy; `cli` decides when to ask.
    - **By hand, for `docs/VERIFICATION.md`:** the whole path on a Windows
      10 1809 without admin, and in Firefox and Chrome.
 
+## The spike, first part (2026-12-04)
+
+Run on Windows 10 Enterprise LTSC 2019, build 17763, as an ordinary user
+with no elevated token (**verified**: `WindowsPrincipal.IsInRole
+(Administrator)` is false). No Go toolchain was reachable there: the
+default WSL distribution's folder had been deleted, and the other, Ubuntu
+20.04, has no Go. So item 1 ran as a .NET Framework console program built
+with the `csc` that Windows ships. The console calls are Windows', not the
+language's, so the result carries over to a Go console binary. The program is
+[`2026-12-04-frostroot-gui-spike-console.cs.txt`](2026-12-04-frostroot-gui-spike-console.cs.txt). It is
+still re-run with the Go binary in pull request 0.
+
+- **Item 1, double-click: verified.**
+  - A console program started on its own console, by `Start-Process`,
+    which is ShellExecute, as Explorer's double-click is, saw 1 process
+    on its console. `FreeConsole` returned true, `GetConsoleWindow` then
+    returned 0, and the process was still running 3 seconds later.
+  - The same program started from `cmd /c` saw 2 processes and kept its
+    console.
+  - What is not yet seen: whether the console window flashes before
+    `FreeConsole`. It is expected to show for a moment.
+- **Item 6, the timezone: verified.** `TimeZoneKeyName` reads `Turkey
+  Standard Time` without elevation. CLDR's `windowsZones.xml` maps that
+  zone to `Europe/Istanbul` (**read**, CLDR).
+- **Item 7, the certificate stores, in part: verified.** `Cert:\CurrentUser\Root`
+  and `Cert:\LocalMachine\Root` both list without elevation, 61
+  certificates each. 14 of the machine's roots are not from a public CA,
+  which is what a domain's Group Policy puts there. Whether a fetch by Go
+  on Windows trusts them, and whether a build in the guest then fails, needs
+  a network that re-signs HTTPS, and is pull request 0's.
+- **The browser: verified, for this machine.** Recorded under "The
+  browser".
+
 ## What stays assumed (the spike)
 
-1. With no arguments and `GetConsoleProcessList() == 1`, `FreeConsole`
-   makes the console window go away, and the server keeps running.
-   Started from `cmd`, the count is 2 or more, so no arguments still
-   prints the usage.
+1. ~~With no arguments and `GetConsoleProcessList() == 1`, `FreeConsole`
+   makes the console window go away, and the server keeps running.~~
+   Verified in the first part; re-run with the Go binary, from Explorer,
+   and from PowerShell and Git Bash, where the count must be 2 or more.
 2. `MessageBoxW` from a console binary that has freed its console shows
    the IE fallback.
 3. A bare LTSC 2019 opens `http://` in Internet Explorer 11.
@@ -426,7 +468,8 @@ lives in `pki`, Windows-only, with no policy; `cli` decides when to ask.
    leaves nothing behind that changes the second: no signal handler, no
    working directory, no umask, no environment. A test builds twice
    with a fake bootstrapper and compares the results.
-6. `TimeZoneKeyName` is readable without admin on 1809.
+6. ~~`TimeZoneKeyName` is readable without admin on 1809.~~ Verified in
+   the first part.
 7. On a network that re-signs HTTPS with a root in the Windows store,
    `guest fetch` succeeds and a build in the guest fails on the
    certificate. The user's and the machine's `ROOT` stores are readable
