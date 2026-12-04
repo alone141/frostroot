@@ -120,6 +120,18 @@ Hand-typed alternatives break in ways that are easy to miss:
     tarball's pax records hold: `import-boot`, in Git Bash on a Windows
     without `wsl --import`, with a tarball built elsewhere and the Windows
     binary cross-compiled from the change, for 24.04 and for 26.04
+  - anything of the launcher (`internal/remote`, `internal/vm`,
+    `build` on Windows in `internal/cli`), the guest image or
+    `internal/transfer`: `windows-build`, in Git Bash on the Windows
+    machine with `E2E_FROSTROOT` naming the `frostroot.exe` cross-compiled
+    from the change, the Linux binary beside it; with `E2E_DISTRO=fedora`
+    and `E2E_TARGET=disk` too when the change can reach them
+  - the launcher, the guest image, the guest's lock, or `internal/builder`,
+    and every release: `cross-host-identical`, both halves, the Linux
+    half in Linux and the Windows half on Windows, for Ubuntu, Fedora and
+    a disk; the pull request names both checksums of each. A target that
+    fails it is a finding to report, not something to make pass by
+    changing the builder's output
   - a new Ubuntu release: every one of them with `E2E_RELEASE` naming it,
     after a spike like the one in
     `docs/superpowers/specs/2026-09-28-frostroot-resolute.md`
