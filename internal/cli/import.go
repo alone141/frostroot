@@ -142,102 +142,160 @@ func (a *App) runImport(args []string) int {
 		a.stderrf("frostroot: import registers a WSL distribution, which only Windows does: run the Windows binary, %s, on the Windows machine\n", windowsBinaryName)
 		return exitUserError
 	}
-	job, exitCode := a.checkImport(flags.Arg(0), flags.Arg(1), flags.Arg(2))
-	if exitCode != exitSuccess {
-		return exitCode
-	}
 	ctx, stopSignalHandling := a.notifyInterrupt()
 	defer stopSignalHandling()
-	exitCode = a.importFromInstalledCopy(ctx, &job)
-	a.cleanUpImport(job, exitCode == exitSuccess)
+	options := importOptions{name: flags.Arg(0), installDir: flags.Arg(1), tarball: flags.Arg(2)}
+	outcome, err := a.importTarball(ctx, options, a.lines())
+	exitCode := exitSuccess
+	if err != nil {
+		exitCode = a.reportImportFailure(err)
+	}
+	for _, line := range outcome.leftovers {
+		a.stderrf("%s", line)
+	}
 	return exitCode
 }
 
+// importOptions are import's arguments.
+type importOptions struct {
+	name, installDir, tarball string
+}
+
+// importOutcome is what an import has to say once it has said how it
+// ended: what of its own it could not remove again, one line each, with
+// its line break.
+type importOutcome struct {
+	leftovers []string
+}
+
+// importError is an import that failed: the exit code it ends with, and
+// what is said of it, or nil when the second stage, run from the copy of
+// frostroot, said it already.
+type importError struct {
+	code int
+	err  error
+}
+
+func (e *importError) Error() string {
+	if e.err == nil {
+		return fmt.Sprintf("import's second stage exited %d", e.code)
+	}
+	return e.err.Error()
+}
+
+func (e *importError) Unwrap() error { return e.err }
+
+// failImport returns an import failure that exits code.
+func failImport(code int, err error) error {
+	return &importError{code: code, err: err}
+}
+
+// errImportInterrupted is an import Ctrl-C stopped before it registered
+// anything.
+var errImportInterrupted = errors.New("import interrupted; nothing was registered")
+
+// reportImportFailure says how an import failed and returns its exit code.
+func (a *App) reportImportFailure(err error) int {
+	var failure *importError
+	if !errors.As(err, &failure) { // unreachable: importTarball fails with one
+		a.stderrf("frostroot import: %v\n", err)
+		return exitBuildFailed
+	}
+	switch {
+	case failure.err == nil:
+	case errors.Is(failure.err, errImportInterrupted):
+		a.stderrf("frostroot: %v\n", failure.err)
+	default:
+		a.stderrf("frostroot import: %v\n", failure.err)
+	}
+	return failure.code
+}
+
+// importTarball registers the tarball as a WSL distribution, as import does:
+// it checks everything it can first, then runs import's second stage from a
+// copy of frostroot in the install directory, and removes what it made. It
+// tells out what it is doing, and prints nothing; the second stage prints
+// on the App's own streams. A done ctx interrupts it before the second
+// stage, which sees Ctrl-C itself. Its error is an *importError.
+func (a *App) importTarball(ctx context.Context, options importOptions, out sink) (importOutcome, error) {
+	job, err := a.checkImport(options.name, options.installDir, options.tarball)
+	if err != nil {
+		return importOutcome{}, err
+	}
+	err = a.importFromInstalledCopy(ctx, &job, out)
+	return importOutcome{leftovers: cleanUpImport(job, err == nil)}, err
+}
+
 // checkImport checks everything it can before import touches anything,
-// and returns the job, or the exit code to stop with.
-func (a *App) checkImport(name, installDirArg, tarballArg string) (importJob, int) {
+// and returns the job.
+func (a *App) checkImport(name, installDirArg, tarballArg string) (importJob, error) {
 	if err := recipe.CheckImageName(name); err != nil {
-		a.stderrf("frostroot import: NAME: %v\n", err)
-		return importJob{}, exitUserError
+		return importJob{}, failImport(exitUserError, fmt.Errorf("NAME: %w", err))
 	}
 	tarballPath, err := filepath.Abs(tarballArg)
 	if err != nil {
-		a.stderrf("frostroot import: TARBALL: %v\n", err)
-		return importJob{}, exitUserError
+		return importJob{}, failImport(exitUserError, fmt.Errorf("TARBALL: %w", err))
 	}
 	if !strings.HasSuffix(strings.ToLower(tarballPath), ".tar.gz") {
-		a.stderrf("frostroot import: %s is not a .tar.gz: import takes the tarball frostroot build wrote\n", tarballPath)
-		return importJob{}, exitUserError
+		return importJob{}, failImport(exitUserError, fmt.Errorf("%s is not a .tar.gz: import takes the tarball frostroot build wrote", tarballPath))
 	}
 	tarballInfo, err := os.Stat(tarballPath)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
-		a.stderrf("frostroot import: %s does not exist\n", tarballPath)
-		return importJob{}, exitUserError
+		return importJob{}, failImport(exitUserError, fmt.Errorf("%s does not exist", tarballPath))
 	case err != nil:
-		a.stderrf("frostroot import: TARBALL: %v\n", err)
-		return importJob{}, exitUserError
+		return importJob{}, failImport(exitUserError, fmt.Errorf("TARBALL: %w", err))
 	case !tarballInfo.Mode().IsRegular():
-		a.stderrf("frostroot import: %s is not a file\n", tarballPath)
-		return importJob{}, exitUserError
+		return importJob{}, failImport(exitUserError, fmt.Errorf("%s is not a file", tarballPath))
 	}
 	job := importJob{name: name, tarballPath: tarballPath}
-	if !a.checkInstallDir(installDirArg, &job) {
-		return importJob{}, exitUserError
+	if err := checkInstallDir(installDirArg, &job); err != nil {
+		return importJob{}, failImport(exitUserError, err)
 	}
 	registered, err := a.wsl.IsRegistered(name)
 	if err != nil {
-		a.stderrf("frostroot import: %v\n", err)
-		return importJob{}, importExitCode(err)
+		return importJob{}, failImport(importExitCode(err), err)
 	}
 	if registered {
-		a.stderrf("frostroot import: a distribution named %s is already registered; choose another name, or unregister it first with: wslconfig /unregister %s\n", name, name)
-		return importJob{}, exitUserError
+		return importJob{}, failImport(exitUserError, fmt.Errorf("a distribution named %s is already registered; choose another name, or unregister it first with: wslconfig /unregister %s", name, name))
 	}
-	return job, exitSuccess
+	return job, nil
 }
 
 // checkInstallDir checks that the install directory is absent or empty, in
 // a directory that exists, and fills it into job. Absent or empty, whatever
 // is in it after a failure is this import's, so the import can remove it.
-func (a *App) checkInstallDir(installDirArg string, job *importJob) bool {
+func checkInstallDir(installDirArg string, job *importJob) error {
 	installDir, err := filepath.Abs(installDirArg)
 	if err != nil {
-		a.stderrf("frostroot import: INSTALL-DIR: %v\n", err)
-		return false
+		return fmt.Errorf("INSTALL-DIR: %w", err)
 	}
 	parentDir := filepath.Dir(installDir)
 	if parentDir == installDir {
-		a.stderrf("frostroot import: INSTALL-DIR cannot be %s, the top of a drive\n", installDir)
-		return false
+		return fmt.Errorf("INSTALL-DIR cannot be %s, the top of a drive", installDir)
 	}
 	if parentInfo, err := os.Stat(parentDir); err != nil || !parentInfo.IsDir() {
-		a.stderrf("frostroot import: %s, the directory INSTALL-DIR goes in, does not exist\n", parentDir)
-		return false
+		return fmt.Errorf("%s, the directory INSTALL-DIR goes in, does not exist", parentDir)
 	}
 	job.installDir = installDir
 	installDirInfo, err := os.Lstat(installDir)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		job.createInstallDir = true
-		return true
+		return nil
 	case err != nil:
-		a.stderrf("frostroot import: INSTALL-DIR: %v\n", err)
-		return false
+		return fmt.Errorf("INSTALL-DIR: %w", err)
 	case !installDirInfo.IsDir():
-		a.stderrf("frostroot import: %s exists and is not a directory\n", installDir)
-		return false
+		return fmt.Errorf("%s exists and is not a directory", installDir)
 	}
 	empty, err := isEmptyDirectory(installDir)
 	if err != nil {
-		a.stderrf("frostroot import: INSTALL-DIR: %v\n", err)
-		return false
+		return fmt.Errorf("INSTALL-DIR: %w", err)
 	}
 	if !empty {
-		a.stderrf("frostroot import: %s is not empty: import needs a new or empty directory, so that a failed import removes only what it made\n", installDir)
-		return false
+		return fmt.Errorf("%s is not empty: import needs a new or empty directory, so that a failed import removes only what it made", installDir)
 	}
-	return true
+	return nil
 }
 
 // isEmptyDirectory reports whether the directory at path holds nothing,
@@ -258,48 +316,49 @@ func isEmptyDirectory(path string) (bool, error) {
 
 // importFromInstalledCopy makes the install directory, the copy of the
 // tarball and the copy of frostroot, and runs the second stage from that
-// copy. It returns the exit code; cleanUpImport removes what it made.
-func (a *App) importFromInstalledCopy(ctx context.Context, job *importJob) int {
+// copy. cleanUpImport removes what it made.
+func (a *App) importFromInstalledCopy(ctx context.Context, job *importJob, out sink) error {
 	if job.createInstallDir {
 		if err := os.Mkdir(job.installDir, 0o755); err != nil {
-			a.stderrf("frostroot import: %v\n", err)
-			return exitUserError
+			return failImport(exitUserError, err)
 		}
 		job.createdInstallDir = true
 	}
-	if exitCode := a.writeStrippedCopy(ctx, job); exitCode != exitSuccess {
-		return exitCode
+	if err := writeStrippedCopy(ctx, job, out); err != nil {
+		return err
 	}
 	if ctx.Err() != nil {
-		return a.reportImportInterrupted()
+		return failImport(exitInterrupted, errImportInterrupted)
 	}
 	executablePath, err := a.executable()
 	if err != nil {
-		a.stderrf("frostroot import: finding this program's own file: %v\n", err)
-		return exitBuildFailed
+		return failImport(exitBuildFailed, fmt.Errorf("finding this program's own file: %w", err))
 	}
 	installedCopyPath := filepath.Join(job.installDir, installedCopyName)
 	err = copyExecutable(ctx, executablePath, installedCopyPath, func() { job.installedCopyPath = installedCopyPath })
 	// The second stage starts a signal handling of its own, which a Ctrl-C
 	// before it does not reach.
 	if ctx.Err() != nil {
-		return a.reportImportInterrupted()
+		return failImport(exitInterrupted, errImportInterrupted)
 	}
 	if err != nil {
-		a.stderrf("frostroot import: copying %s into %s: %v\n", executablePath, job.installDir, err)
-		return exitBuildFailed
+		return failImport(exitBuildFailed, fmt.Errorf("copying %s into %s: %w", executablePath, job.installDir, err))
 	}
 	// The second stage sees Ctrl-C itself, on the same console, and must
 	// finish undoing a registration, so it is waited for, not stopped.
 	childExitCode, err := a.runInstalledCopy(ctx, installedCopyPath, []string{"import", importSecondStageFlag, job.name, job.installDir, job.strippedPath})
 	if err != nil {
-		a.stderrf("frostroot import: running %s: %v\n", installedCopyPath, err)
-		return exitBuildFailed
+		return failImport(exitBuildFailed, fmt.Errorf("running %s: %w", installedCopyPath, err))
 	}
+	exitCode := installedCopyExitCode(ctx.Err(), childExitCode)
 	if !slices.Contains(frostrootExitCodes, childExitCode) {
-		a.stderrf("frostroot import: %s exited %d, which is no exit code of frostroot's: Windows ended it\n", installedCopyPath, childExitCode)
+		return failImport(exitCode, fmt.Errorf("%s exited %d, which is no exit code of frostroot's: Windows ended it", installedCopyPath, childExitCode))
 	}
-	return installedCopyExitCode(ctx.Err(), childExitCode)
+	if exitCode != exitSuccess {
+		// The second stage said why.
+		return failImport(exitCode, nil)
+	}
+	return nil
 }
 
 // frostrootExitCodes are the exit codes frostroot exits with.
@@ -326,41 +385,36 @@ func installedCopyExitCode(ctxErr error, childExitCode int) int {
 
 // writeStrippedCopy writes the copy of the tarball import registers, beside
 // the install directory, without the records WSL 1 refuses.
-func (a *App) writeStrippedCopy(ctx context.Context, job *importJob) int {
-	a.stderrf("frostroot: copying %s without the pax records WSL 1 refuses (%s*)\n", job.tarballPath, paxstrip.DroppedKeyPrefix)
+func writeStrippedCopy(ctx context.Context, job *importJob, out sink) error {
+	out.Note(fmt.Sprintf("frostroot: copying %s without the pax records WSL 1 refuses (%s*)\n", job.tarballPath, paxstrip.DroppedKeyPrefix))
 	source, err := os.Open(job.tarballPath)
 	if err != nil {
-		a.stderrf("frostroot import: %v\n", err)
-		return exitUserError
+		return failImport(exitUserError, err)
 	}
 	defer func() { _ = source.Close() }() // read-only: closing cannot lose data
 	stripped, err := os.CreateTemp(filepath.Dir(job.installDir), strippedCopyPattern)
 	if err != nil {
-		a.stderrf("frostroot import: %v\n", err)
-		return exitUserError
+		return failImport(exitUserError, err)
 	}
 	job.strippedPath = stripped.Name()
 	dropped, err := paxstrip.Copy(stripped, contextReader{ctx: ctx, reader: source})
 	closeErr := stripped.Close()
 	switch {
 	case ctx.Err() != nil:
-		return a.reportImportInterrupted()
+		return failImport(exitInterrupted, errImportInterrupted)
 	case errors.Is(err, paxstrip.ErrNotTarball):
-		a.stderrf("frostroot import: %s: %v\n", job.tarballPath, err)
-		return exitUserError
+		return failImport(exitUserError, fmt.Errorf("%s: %w", job.tarballPath, err))
 	case err != nil:
-		a.stderrf("frostroot import: copying %s: %v\n", job.tarballPath, err)
-		return exitBuildFailed
+		return failImport(exitBuildFailed, fmt.Errorf("copying %s: %w", job.tarballPath, err))
 	case closeErr != nil:
-		a.stderrf("frostroot import: writing %s: %v\n", job.strippedPath, closeErr)
-		return exitBuildFailed
+		return failImport(exitBuildFailed, fmt.Errorf("writing %s: %w", job.strippedPath, closeErr))
 	}
 	if dropped == 0 {
-		a.stderrf("frostroot: the tarball holds no such record, so the copy is the same archive\n")
+		out.Note("frostroot: the tarball holds no such record, so the copy is the same archive\n")
 	} else {
-		a.stderrf("frostroot: left out %d such records\n", dropped)
+		out.Note(fmt.Sprintf("frostroot: left out %d such records\n", dropped))
 	}
-	return exitSuccess
+	return nil
 }
 
 // contextReader stops reading once ctx ends, so that Ctrl-C stops the copy
@@ -419,31 +473,33 @@ func (a *App) startInstalledCopy(_ context.Context, executablePath string, args 
 // tarball and the copy of frostroot always, and after a failure what it can
 // of the install directory. Only by names it knows and with os.Remove,
 // which takes an empty directory only: Go code never deletes a root file
-// system, so a rootfs Windows left keeps the directory, and the message
-// says so.
-func (a *App) cleanUpImport(job importJob, succeeded bool) {
+// system, so a rootfs Windows left keeps the directory, and the lines it
+// returns, for what it could not remove, say so.
+func cleanUpImport(job importJob, succeeded bool) []string {
+	var leftovers []string
 	for _, path := range []string{job.strippedPath, job.installedCopyPath} {
 		if path == "" {
 			continue
 		}
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-			a.stderrf("warning: could not remove %s: %v\n", path, err)
+			leftovers = append(leftovers, fmt.Sprintf("warning: could not remove %s: %v\n", path, err))
 		}
 	}
 	if succeeded || job.installDir == "" {
-		return
+		return leftovers
 	}
 	// The directory was empty or absent before, so a temp directory in it
 	// is the one Windows left.
 	if err := os.Remove(filepath.Join(job.installDir, windowsTempDirName)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		a.stderrf("warning: could not remove %s: %v\n", filepath.Join(job.installDir, windowsTempDirName), err)
+		leftovers = append(leftovers, fmt.Sprintf("warning: could not remove %s: %v\n", filepath.Join(job.installDir, windowsTempDirName), err))
 	}
 	if !job.createdInstallDir {
-		return
+		return leftovers
 	}
 	if err := os.Remove(job.installDir); err != nil && !errors.Is(err, os.ErrNotExist) {
-		a.stderrf("frostroot import: %s is left in place, since it still holds files: %v\n", job.installDir, err)
+		leftovers = append(leftovers, fmt.Sprintf("frostroot import: %s is left in place, since it still holds files: %v\n", job.installDir, err))
 	}
+	return leftovers
 }
 
 // runImportSecondStage is import's second stage, run from the copy of
@@ -630,13 +686,6 @@ func (a *App) undoRegistration(name string, exitCode int) int {
 		a.stderrf("frostroot import: could not unregister %s: %v; remove it with: wslconfig /unregister %s\n", name, err, name)
 	}
 	return exitCode
-}
-
-// reportImportInterrupted says that import stopped at Ctrl-C before it
-// registered anything, and returns the exit code for that.
-func (a *App) reportImportInterrupted() int {
-	a.stderrf("frostroot: import interrupted; nothing was registered\n")
-	return exitInterrupted
 }
 
 // importExitCode is the exit code of a failure of the WSL API: 1 for what
