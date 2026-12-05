@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -134,24 +135,73 @@ func (a *App) runRecipeForm(ctx context.Context, commandName string, initial for
 		}
 	}
 
-	if err := writeRecipe(recipePath, imageRecipe, replace); err != nil {
+	answers := recipeAnswers{command: commandName, values: values, recipePath: recipePath, replace: replace, providedKeys: providedKeys, indexes: indexes}
+	wrote, err = a.writeAnswers(ctx, answers, a.lines())
+	if err != nil {
 		a.stderrf("frostroot %s: %v\n", commandName, err)
-		return exitUserError, false
+		var keysErr *keysMissingError
+		if errors.As(err, &keysErr) && keysErr.interrupted {
+			return exitInterrupted, wrote
+		}
+		return exitUserError, wrote
 	}
-	a.stdoutf("\nWrote %s.\n", recipeFileName)
-	a.trustWrittenCertificates(imageRecipe.CertificatePaths(), indexes)
-	if exitCode := a.fetchMissingKeys(ctx, commandName, imageRecipe.Sources, providedKeys, indexes.insecureTLS(), imageRecipe.Archive != nil); exitCode != exitSuccess {
-		return exitCode, true
+	return exitSuccess, true
+}
+
+// recipeAnswers are the answers to the recipe questions that init, edit
+// and capture write, with what writing them needs.
+type recipeAnswers struct {
+	command    string // the command that writes them, which its messages name
+	values     form.Values
+	recipePath string
+	// replace says whether a recipe already at recipePath may be replaced;
+	// see runRecipeForm.
+	replace bool
+	// providedKeys are armored signing keys by source name that the caller
+	// already has; other missing keys are fetched.
+	providedKeys map[string][]byte
+	// indexes are the run's package indexes, whose trust the key fetch
+	// shares; nil trusts the host's authorities alone.
+	indexes *packageIndexes
+}
+
+// writeAnswers writes the recipe the answers make, which must validate,
+// and then the signing key of every source whose key file is not there.
+// wrote says whether the recipe was written, which it can be when the
+// error says that a key is missing: a *keysMissingError. It tells out what
+// it wrote, and prints nothing. A done ctx stops the key fetch.
+func (a *App) writeAnswers(ctx context.Context, answers recipeAnswers, out sink) (wrote bool, err error) {
+	imageRecipe := form.ToRecipe(answers.values)
+	if problems := recipe.Validate(imageRecipe); len(problems) > 0 {
+		return false, &recipeError{dir: filepath.Dir(answers.recipePath), problems: problems}
 	}
-	a.stdoutf("Next: frostroot validate, then frostroot build.\n")
+	if err := writeRecipe(answers.recipePath, imageRecipe, answers.replace); err != nil {
+		return false, err
+	}
+	out.Result(fmt.Sprintf("\nWrote %s.\n", recipeFileName))
+	a.trustWrittenCertificates(out, imageRecipe.CertificatePaths(), answers.indexes)
+	if err := a.fetchMissingKeys(ctx, out, answers.command, imageRecipe.Sources, answers.providedKeys, answers.indexes.insecureTLS(), imageRecipe.Archive != nil); err != nil {
+		return true, err
+	}
+	out.Result("Next: frostroot validate, then frostroot build.\n")
 	// The recipe was validated before it was written, so the release is
 	// known; were it not, there would be nothing to say about its Python.
 	release, err := distro.Lookup(imageRecipe.Image.Release, imageRecipe.Image.Arch)
 	if err == nil && release.ExternallyManagedPython && slices.Contains(imageRecipe.Packages.Include, "python3-pip") {
-		a.stdoutf("Note: Ubuntu %s enforces PEP 668, so pip install outside a virtual environment fails by design. Use: python3 -m venv .venv\n", imageRecipe.Image.Release)
+		out.Result(fmt.Sprintf("Note: Ubuntu %s enforces PEP 668, so pip install outside a virtual environment fails by design. Use: python3 -m venv .venv\n", imageRecipe.Image.Release))
 	}
-	return exitSuccess, true
+	return true, nil
 }
+
+// keysMissingError is a recipe written without the signing key of a source
+// or more: one that could not be fetched or saved, or whose fetch an
+// interrupt stopped.
+type keysMissingError struct {
+	text        string // what is said of it, after the command's name
+	interrupted bool
+}
+
+func (e *keysMissingError) Error() string { return e.text }
 
 // declineToWrite reports that the recipe was not written. Declining to
 // rewrite a file that would not change is not an error: nothing was asked
@@ -272,18 +322,19 @@ func hasOwnComments(current, rendered string) bool {
 
 // fetchMissingKeys writes the signing key of every source whose key file is
 // not there yet: from providedKeys when the caller has it, otherwise fetched
-// and checked. Keys already present are left alone. Every source is tried;
-// any failure ends in exitUserError with the recipe already written, so
-// that fixing the network or saving a key by hand is all that is left to do.
-// insecure is --insecure: a key whose fingerprint was discovered over such a
-// connection is saved with a word on where to check it. When ctx ends, the
-// fetch in flight stops and no other key is fetched: the result is
-// exitInterrupted, with the keys still missing named. mirrorNamed is a
+// and checked, telling out each. Keys already present are left alone. Every
+// source is tried; any failure ends in a *keysMissingError with the recipe
+// already written, so that fixing the network or saving a key by hand is
+// all that is left to do. insecure is --insecure: a key whose fingerprint
+// was discovered over such a connection is saved with a word on where to
+// check it. When ctx ends, the fetch in flight stops and no other key is
+// fetched: the error is an interrupted one, with the keys still missing
+// named. commandName is the command whose lines name it. mirrorNamed is a
 // recipe that names its own mirror of Ubuntu, which says the network has no
 // route to the public hosts a key comes from: nothing is fetched, and each
 // missing key is named for the person to save, as a hand-written source's
 // always is.
-func (a *App) fetchMissingKeys(ctx context.Context, commandName string, recipeSources []recipe.Source, providedKeys map[string][]byte, insecure, mirrorNamed bool) int {
+func (a *App) fetchMissingKeys(ctx context.Context, out sink, commandName string, recipeSources []recipe.Source, providedKeys map[string][]byte, insecure, mirrorNamed bool) error {
 	failed := false
 	var missing []string
 	for _, source := range recipeSources {
@@ -295,7 +346,7 @@ func (a *App) fetchMissingKeys(ctx context.Context, commandName string, recipeSo
 		origin := "the machine"
 		discovered := false
 		if !provided && mirrorNamed {
-			a.stderrf("frostroot %s: save %s's signing key as %s\n", commandName, source.Name, source.Key)
+			out.Note(fmt.Sprintf("frostroot %s: save %s's signing key as %s\n", commandName, source.Name, source.Key))
 			missing = append(missing, source.Name)
 			failed = true
 			continue
@@ -311,7 +362,7 @@ func (a *App) fetchMissingKeys(ctx context.Context, commandName string, recipeSo
 				// A fetch the interrupt ended did not fail on its own; the
 				// line after the loop says what happened.
 				if ctx.Err() == nil {
-					a.stderrf("frostroot %s: %v\n", commandName, err)
+					out.Note(fmt.Sprintf("frostroot %s: %v\n", commandName, err))
 					failed = true
 				}
 				continue
@@ -320,7 +371,7 @@ func (a *App) fetchMissingKeys(ctx context.Context, commandName string, recipeSo
 		}
 		key, err := pgp.ParsePublicKey(armored)
 		if err != nil {
-			a.stderrf("frostroot %s: key of %s: %v\n", commandName, source.Name, err)
+			out.Note(fmt.Sprintf("frostroot %s: key of %s: %v\n", commandName, source.Name, err))
 			missing = append(missing, source.Name)
 			failed = true
 			continue
@@ -329,18 +380,18 @@ func (a *App) fetchMissingKeys(ctx context.Context, commandName string, recipeSo
 		// key rather than saving it wherever the link leads.
 		writePath, err := recipe.PrepareFilePath(a.RecipeDir, source.Key)
 		if err != nil {
-			a.stderrf("frostroot %s: writing %s: %v\n", commandName, source.Key, err)
+			out.Note(fmt.Sprintf("frostroot %s: writing %s: %v\n", commandName, source.Key, err))
 			missing = append(missing, source.Name)
 			failed = true
 			continue
 		}
 		if err := writeFileAtomically(writePath, string(armored)); err != nil {
-			a.stderrf("frostroot %s: writing %s: %v\n", commandName, source.Key, err)
+			out.Note(fmt.Sprintf("frostroot %s: writing %s: %v\n", commandName, source.Key, err))
 			missing = append(missing, source.Name)
 			failed = true
 			continue
 		}
-		a.stdoutf("Saved the signing key of %s from %s into %s (%s)\n", source.Name, origin, source.Key, describeFingerprints(key.Fingerprints))
+		out.Result(fmt.Sprintf("Saved the signing key of %s from %s into %s (%s)\n", source.Name, origin, source.Key, describeFingerprints(key.Fingerprints)))
 		// A catalog key is checked against a fingerprint compiled into
 		// frostroot, whatever the connection. A PPA's fingerprint is
 		// Launchpad's answer over that same connection, so with --insecure
@@ -348,23 +399,20 @@ func (a *App) fetchMissingKeys(ctx context.Context, commandName string, recipeSo
 		// and the file is trusted by every build from now on.
 		if insecure && discovered {
 			if owner, name, isPPA := sources.PPAOf(source.URL); isPPA {
-				a.stderrf("warning: the fingerprint of %s came from Launchpad over an unverified connection, and so did the key; compare it with %s before building.\n", source.Name, sources.PPAPageURL(owner, name))
+				out.Note(fmt.Sprintf("warning: the fingerprint of %s came from Launchpad over an unverified connection, and so did the key; compare it with %s before building.\n", source.Name, sources.PPAPageURL(owner, name)))
 			}
 		}
 	}
 	if ctx.Err() != nil && len(missing) > 0 {
-		a.stderrf("frostroot %s: interrupted; %s is written without the keys of %s, so frostroot validate will refuse it until every key is in place; frostroot edit fetches them again\n", commandName, recipeFileName, strings.Join(missing, ", "))
-		return exitInterrupted
+		return &keysMissingError{text: fmt.Sprintf("interrupted; %s is written without the keys of %s, so frostroot validate will refuse it until every key is in place; frostroot edit fetches them again", recipeFileName, strings.Join(missing, ", ")), interrupted: true}
 	}
 	if failed && mirrorNamed {
-		a.stderrf("frostroot %s: %s is written, but frostroot validate will refuse it until every key is in place\n", commandName, recipeFileName)
-		return exitUserError
+		return &keysMissingError{text: fmt.Sprintf("%s is written, but frostroot validate will refuse it until every key is in place", recipeFileName)}
 	}
 	if failed {
-		a.stderrf("frostroot %s: %s is written, but frostroot validate will refuse it until every key is in place; frostroot edit fetches them again\n", commandName, recipeFileName)
-		return exitUserError
+		return &keysMissingError{text: fmt.Sprintf("%s is written, but frostroot validate will refuse it until every key is in place; frostroot edit fetches them again", recipeFileName)}
 	}
-	return exitSuccess
+	return nil
 }
 
 // describeFingerprints names the primary keys of a saved key file, for the
