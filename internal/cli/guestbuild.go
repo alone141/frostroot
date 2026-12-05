@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -34,94 +35,105 @@ const linuxBinaryName = "frostroot-linux-amd64"
 // mmdebstrap is still cleaning up.
 const interruptedLinePrefix = "frostroot: build interrupted"
 
-// guestBuildFlags are the build command's flags a build in the guest
-// passes on.
-type guestBuildFlags struct {
-	mirrorURL, caBundlePath     string
-	offline, keepWork, insecure bool
-}
-
 // runBuildInGuest builds on Windows: the recipe's files go into a Linux
 // guest under QEMU, the Linux frostroot builds there, and the lock and the
 // output come back into this recipe directory. It prints as --plain does,
 // and exits as the build in the guest did.
-func (a *App) runBuildInGuest(flags guestBuildFlags) int {
-	imageRecipe, ok := a.loadRecipe()
-	if !ok {
-		return exitUserError
+func (a *App) runBuildInGuest(options buildOptions) int {
+	ctx, abandoned, stopSignalHandling := a.guestInterrupts()
+	defer stopSignalHandling()
+	options.abandoned = abandoned
+	outcome, err := a.build(ctx, options, a.lines())
+	if err != nil {
+		var exitErr *remote.GuestExitError
+		if errors.As(err, &exitErr) && exitErr.Code == exitInterrupted && outcome.guestSaidInterrupted {
+			// The guest's frostroot said so in the lines relayed above.
+			a.reportGuestLogs(outcome.guest)
+			return exitInterrupted
+		}
+		return a.reportGuestBuildFailure(err, outcome.started && ctx.Err() != nil, outcome.imageRecipe, outcome.outputNoun, outcome.guest)
 	}
+	a.reportBuildSuccess(outcome.imageRecipe, outcome.result)
+	if outcome.guest.KeptWorkspace != "" {
+		a.stderrf("frostroot: the guest's overlay is kept at %s\n", outcome.guest.KeptWorkspace)
+	}
+	return exitSuccess
+}
+
+// buildInGuest is build on Windows.
+func (a *App) buildInGuest(ctx context.Context, options buildOptions, out sink) (buildOutcome, error) {
+	outcome := buildOutcome{inGuest: true}
+	imageRecipe, err := a.readRecipe(true)
+	if err != nil {
+		return outcome, err
+	}
+	outcome.imageRecipe = imageRecipe
 	family, err := distro.FamilyOf(imageRecipe.Image.Distro)
 	if err != nil { // unreachable after validation, but never ignore an error
-		a.stderrf("frostroot: %v\n", err)
-		return exitUserError
+		return outcome, fixable(err)
 	}
-	if family == distro.Fedora && flags.mirrorURL != "" {
-		a.stderrf("frostroot: --mirror replaces Ubuntu's archive; a Fedora build finds Fedora's mirrors through its metalinks\n")
-		return exitUserError
+	if family == distro.Fedora && options.mirrorURL != "" {
+		return outcome, fixable(errFedoraMirror)
 	}
 	outputNames, err := guestOutputNames(imageRecipe)
 	if err != nil { // unreachable after validation, but never ignore an error
-		a.stderrf("frostroot: %v\n", err)
-		return exitUserError
+		return outcome, fixable(err)
 	}
 	disk := imageRecipe.Target() == recipe.TargetDisk
-	outputNoun := "tarball"
+	outcome.outputNoun = "tarball"
 	if disk {
-		outputNoun = "image"
+		outcome.outputNoun = "image"
 	}
 	// What the guest is sent is checked here as the build checks it there,
 	// so that a recipe the build would refuse never starts a guest.
-	inputs, err := builder.InputFiles(a.RecipeDir, imageRecipe, flags.offline)
+	inputs, err := builder.InputFiles(a.RecipeDir, imageRecipe, options.offline)
 	if err != nil {
-		return a.reportGuestBuildFailure(err, false, imageRecipe, outputNoun, remote.Result{})
+		return outcome, err
 	}
-	caBundle, ok := a.readCABundle(flags.caBundlePath)
-	if !ok {
-		return exitUserError
+	caBundle, err := readCABundle(options.caBundlePath)
+	if err != nil {
+		return outcome, err
 	}
 	environment, rewrites, err := remote.GuestEnvironment(a.Getenv)
 	if err != nil {
-		return a.reportGuestBuildFailure(err, false, imageRecipe, outputNoun, remote.Result{})
+		return outcome, err
 	}
 	resources, err := remote.GuestResources(a.Getenv, 0)
 	if err != nil {
-		return a.reportGuestBuildFailure(err, false, imageRecipe, outputNoun, remote.Result{})
+		return outcome, err
 	}
 	linuxBinary, err := a.linuxBinaryPath()
 	if err != nil {
-		a.stderrf("frostroot: %v\n", err)
-		return exitUserError
+		return outcome, fixable(err)
 	}
 	for _, rewrite := range rewrites {
-		a.stderrf("frostroot: %s names this machine's loopback, which the guest reaches at %s; the build there uses that\n", rewrite.Name, rewrite.Address)
+		out.Note(fmt.Sprintf("frostroot: %s names this machine's loopback, which the guest reaches at %s; the build there uses that\n", rewrite.Name, rewrite.Address))
 	}
 
 	// From here until the outputs are placed, no other build or vendor of
 	// this user runs in the recipe directory, as on Linux.
 	hold, err := builder.HoldRecipeDir(a.Getenv, a.holdRoot, a.RecipeDir, "build")
 	if err != nil {
-		return a.reportGuestBuildFailure(err, false, imageRecipe, outputNoun, remote.Result{})
+		return outcome, err
 	}
 	defer hold.Release()
 
-	ctx, abandoned, stopSignalHandling := a.guestInterrupts()
-	defer stopSignalHandling()
-	if flags.offline {
+	outcome.started = true
+	if options.offline {
 		// The pool is checked here as the build checks it there, so that
 		// a file vendor has not fetched, or one changed since, is found
 		// before a guest starts and the pool crosses into it, not minutes
 		// after.
-		a.stderrf("frostroot: checking the vendored files against %s\n", builder.LockFileName)
+		out.Note(fmt.Sprintf("frostroot: checking the vendored files against %s\n", builder.LockFileName))
 		if err := builder.VerifyPool(ctx, a.RecipeDir, imageRecipe); err != nil {
-			return a.reportGuestBuildFailure(err, ctx.Err() != nil, imageRecipe, outputNoun, remote.Result{})
+			return outcome, err
 		}
 	}
 	pin := a.linuxBinaryPin
 	if pin == "" {
 		pin = linuxBinarySHA256
 	}
-	// Whether the guest's own frostroot said the build was interrupted,
-	// which this one then does not say again.
+	// Whether the guest's own frostroot said the build was interrupted.
 	var guestSaidInterrupted atomic.Bool
 	request := remote.Request{
 		RecipeDir:         a.RecipeDir,
@@ -129,59 +141,52 @@ func (a *App) runBuildInGuest(flags guestBuildFlags) int {
 		CABundle:          caBundle,
 		LockName:          outputNames[0],
 		OutputName:        outputNames[1],
-		OutputNoun:        outputNoun,
+		OutputNoun:        outcome.outputNoun,
 		Disk:              disk,
 		Lock:              remote.LockIdentity{Distro: string(family), Release: imageRecipe.Image.Release, Arch: imageRecipe.Image.Arch},
 		LogNames:          builder.LogNames(),
 		LogRoot:           remote.GuestLogRoot(a.Getenv, a.GOOS),
-		Offline:           flags.offline,
-		Insecure:          flags.insecure,
-		KeepWork:          flags.keepWork,
-		MirrorURL:         flags.mirrorURL,
+		Offline:           options.offline,
+		Insecure:          options.insecure,
+		KeepWork:          options.keepWork,
+		MirrorURL:         options.mirrorURL,
 		Environment:       environment,
 		LinuxBinary:       linuxBinary,
 		LinuxBinarySHA256: pin,
-		Abandoned:         abandoned,
-		OnStep:            func(step remote.Step) { a.reportGuestStep(step, len(inputs), outputNoun) },
+		Abandoned:         options.abandoned,
+		OnStep: func(step remote.Step) {
+			out.GuestStep(guestStep{step: step, inputCount: len(inputs), outputNoun: outcome.outputNoun})
+		},
 		OnGuestLine: func(line string) {
 			if strings.HasPrefix(line, interruptedLinePrefix) {
 				guestSaidInterrupted.Store(true)
 			}
-			a.stderrf("%s\n", line)
+			out.Note(line + "\n")
 		},
 	}
-	a.stderrf("frostroot: building %s in a Linux guest under QEMU\n", imageRecipe.Image.Name)
+	out.Note(fmt.Sprintf("frostroot: building %s in a Linux guest under QEMU\n", imageRecipe.Image.Name))
 	launcher := remote.Launcher{Backend: a.guestBuildBackend(resources)}
 	result, err := launcher.Build(ctx, request)
+	outcome.guest = result
+	outcome.guestSaidInterrupted = guestSaidInterrupted.Load()
 	if err != nil {
-		var exitErr *remote.GuestExitError
-		if errors.As(err, &exitErr) && exitErr.Code == exitInterrupted && guestSaidInterrupted.Load() {
-			// The guest's frostroot said so in the lines relayed above.
-			a.reportGuestLogs(result)
-			return exitInterrupted
-		}
-		return a.reportGuestBuildFailure(err, ctx.Err() != nil, imageRecipe, outputNoun, result)
+		return outcome, err
 	}
-	reproducible := flags.offline && result.Lock.SourceDateEpoch != 0
-	buildResult := builder.Result{
+	outcome.result = builder.Result{
 		LockPath:              result.LockPath,
 		InstalledPackageCount: len(result.Lock.Packages),
-		Offline:               flags.offline,
+		Offline:               options.offline,
 		PythonPackageCount:    len(result.Lock.PyPI),
 		SourceDateEpoch:       result.Lock.SourceDateEpoch,
-		Reproducible:          reproducible,
+		Reproducible:          options.offline && result.Lock.SourceDateEpoch != 0,
 		CleanupErr:            result.CleanupErr,
 	}
 	if disk {
-		buildResult.ImagePath = result.OutputPath
+		outcome.result.ImagePath = result.OutputPath
 	} else {
-		buildResult.TarballPath = result.OutputPath
+		outcome.result.TarballPath = result.OutputPath
 	}
-	a.reportBuildSuccess(imageRecipe, buildResult)
-	if result.KeptWorkspace != "" {
-		a.stderrf("frostroot: the guest's overlay is kept at %s\n", result.KeptWorkspace)
-	}
-	return exitSuccess
+	return outcome, nil
 }
 
 // guestBuildBackend returns what the guest runs in: QEMU on this machine,
@@ -255,26 +260,28 @@ func (a *App) guestInterrupts() (context.Context, <-chan struct{}, func()) {
 	}
 }
 
-// reportGuestStep prints the step of a build in the guest that starts.
-func (a *App) reportGuestStep(step remote.Step, inputCount int, outputNoun string) {
-	switch step {
+// guestStepLine is the line that says a step of a build in the guest
+// starts, or "" for a step it does not know.
+func guestStepLine(step guestStep) string {
+	switch step.step {
 	case remote.StepCheckHost:
-		a.stderrf("frostroot: checking QEMU, the guest image and the free disk\n")
+		return "frostroot: checking QEMU, the guest image and the free disk\n"
 	case remote.StepStartGuest:
-		a.stderrf("frostroot: starting the guest; without the Windows Hypervisor Platform that takes about a minute\n")
+		return "frostroot: starting the guest; without the Windows Hypervisor Platform that takes about a minute\n"
 	case remote.StepInstallBinary:
-		a.stderrf("frostroot: putting the Linux frostroot into the guest\n")
+		return "frostroot: putting the Linux frostroot into the guest\n"
 	case remote.StepSendFiles:
-		a.stderrf("frostroot: sending the build's %s into the guest\n", fileCount(inputCount))
+		return fmt.Sprintf("frostroot: sending the build's %s into the guest\n", fileCount(step.inputCount))
 	case remote.StepBuild:
-		a.stderrf("frostroot: building in the guest\n")
+		return "frostroot: building in the guest\n"
 	case remote.StepFetchOutputs:
-		a.stderrf("frostroot: bringing %s and the %s back\n", builder.LockFileName, outputNoun)
+		return fmt.Sprintf("frostroot: bringing %s and the %s back\n", builder.LockFileName, step.outputNoun)
 	case remote.StepPlace:
-		a.stderrf("frostroot: placing the %s\n", outputNoun)
+		return fmt.Sprintf("frostroot: placing the %s\n", step.outputNoun)
 	case remote.StepFetchLogs:
-		a.stderrf("frostroot: bringing the build's logs back\n")
+		return "frostroot: bringing the build's logs back\n"
 	}
+	return ""
 }
 
 // fileCount renders "1 file" or "N files".

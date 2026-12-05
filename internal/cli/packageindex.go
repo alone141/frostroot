@@ -183,14 +183,14 @@ func pythonIndexFor(flagValue string, imageRecipe recipe.Recipe) string {
 // cannot be honored, which has been reported.
 func (a *App) packageIndexes(parsed *indexFlags) (*packageIndexes, bool) {
 	options := index.Options{Mirror: parsed.mirror, CacheDir: index.CacheDir(a.Getenv), Refresh: parsed.refresh, Client: a.IndexClient, Insecure: parsed.insecure}
-	rootCAs, ok := a.trustPool(a.formCertificates(parsed.certificates), parsed.caBundle)
+	rootCAs, ok := a.printedTrustPool(a.formCertificates(parsed.certificates), parsed.caBundle)
 	if !ok {
 		return nil, false
 	}
 	options.RootCAs = rootCAs
 	a.ensureKeyClient(rootCAs, parsed.insecure)
 	if parsed.insecure {
-		a.warnInsecure(insecureFormDetail)
+		warnInsecure(a.lines(), insecureFormDetail)
 	}
 	pypiOptions := options
 	// --mirror is an apt mirror and says nothing about PyPI, which has its
@@ -234,7 +234,7 @@ func (a *App) trustWrittenCertificates(paths []string, indexes *packageIndexes) 
 	}
 	// The bundle was read once already, so only a certificate can fail,
 	// and formCertificates has said so.
-	if rootCAs, ok := a.trustPool(a.formCertificates(paths), indexes.caBundle); ok {
+	if rootCAs, ok := a.printedTrustPool(a.formCertificates(paths), indexes.caBundle); ok {
 		a.ensureKeyClient(rootCAs, indexes.insecure)
 	}
 }

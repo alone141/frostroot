@@ -125,19 +125,17 @@ func describeStatus(status int) string {
 
 // askMirror asks the mirror at mirrorURL, which the recipe's [archive]
 // names or --mirror for this build, which pockets it has, trusting what the
-// build will trust, and returns them, or the exit code of a mirror the build
-// cannot use, which it has explained. A missing -security is said and is
-// no failure.
-func (a *App) askMirror(ctx context.Context, imageRecipe recipe.Recipe, release distro.Release, mirrorURL string, fromFlag bool, extraTrust []byte, insecure bool) ([]string, int) {
+// build will trust, and returns them. A mirror the build cannot use is a
+// *mirrorError, and an interrupt ctx's error. A missing -security is said
+// and is no failure.
+func (a *App) askMirror(ctx context.Context, out sink, imageRecipe recipe.Recipe, release distro.Release, mirrorURL string, fromFlag bool, extraTrust []byte, insecure bool) ([]string, error) {
 	certificates, err := builder.ReadCertificates(a.RecipeDir, imageRecipe.CertificatePaths())
 	if err != nil {
-		a.stderrf("frostroot: %v\n", err)
-		return nil, exitUserError
+		return nil, fixable(err)
 	}
 	client, err := a.mirrorClient(slices.Concat(certificates.PEM, extraTrust), insecure)
 	if err != nil {
-		a.stderrf("frostroot: %v\n", err)
-		return nil, exitUserError
+		return nil, fixable(err)
 	}
 	question := mirrorQuestion{client: client, mirrorURL: mirrorURL, namedBy: recipeFileName + " names it under [archive]"}
 	if fromFlag {
@@ -146,16 +144,14 @@ func (a *App) askMirror(ctx context.Context, imageRecipe recipe.Recipe, release 
 	pockets, notes, err := question.pockets(ctx, release)
 	if err != nil {
 		if ctx.Err() != nil {
-			a.stderrf("frostroot: build interrupted; no lock or tarball was written\n")
-			return nil, exitInterrupted
+			return nil, ctx.Err()
 		}
-		a.stderrf("frostroot: %v.\n", err)
-		return nil, exitUserError
+		return nil, &mirrorError{err: err}
 	}
 	for _, note := range notes {
-		a.stderrf("frostroot: %s\n", note)
+		out.Note(fmt.Sprintf("frostroot: %s\n", note))
 	}
-	return pockets, exitSuccess
+	return pockets, nil
 }
 
 // mirrorClient is the client the question goes through: the one tests

@@ -119,9 +119,9 @@ func (a *App) runVendor(args []string) int {
 		return exitUserError
 	}
 	if *insecure {
-		a.warnInsecure(insecureVendorDetail)
+		warnInsecure(a.lines(), insecureVendorDetail)
 	}
-	a.warnIfUnverified(lock)
+	warnIfUnverified(a.lines(), lock)
 	run := &vendorRun{
 		poolName:      poolName,
 		poolDir:       filepath.Join(a.RecipeDir, filepath.FromSlash(poolName)),
@@ -497,5 +497,5 @@ func (a *App) vendorTrustPool(lock recipe.Lockfile, caBundlePath string) (*x509.
 		a.stderrf("frostroot: %v\n", err)
 		return nil, false
 	}
-	return a.trustPool(certificates.PEM, caBundlePath)
+	return a.printedTrustPool(certificates.PEM, caBundlePath)
 }

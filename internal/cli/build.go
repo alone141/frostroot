@@ -152,256 +152,275 @@ func (a *App) runBuild(args []string) int {
 			return exitUserError
 		}
 	}
+	options := buildOptions{
+		mirrorURL: *mirrorURL, caBundlePath: *caBundlePath,
+		offline: *offline, keepWork: *keepWork, insecure: *insecure,
+	}
 	if a.GOOS == "windows" {
-		return a.runBuildInGuest(guestBuildFlags{
-			mirrorURL: *mirrorURL, caBundlePath: *caBundlePath,
-			offline: *offline, keepWork: *keepWork, insecure: *insecure,
-		})
+		return a.runBuildInGuest(options)
 	}
-	if a.GOOS != "linux" {
-		a.stderrf("frostroot: build requires Linux, or Windows with QEMU\n")
-		return exitUserError
+	// SIGHUP too: mmdebstrap runs in its own process group, so a closed
+	// terminal no longer reaches it directly and frostroot must pass the
+	// interrupt on instead of leaving an orphan bootstrapping for minutes.
+	ctx, stopSignalHandling := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stopSignalHandling()
+	if a.useFullScreen(*plain) {
+		return a.runBuildFullScreen(ctx, options)
 	}
-	imageRecipe, ok := a.loadRecipe()
-	if !ok {
-		return exitUserError
+	return a.runBuildPlain(ctx, stopSignalHandling, options)
+}
+
+// buildOptions are build's flags, parsed.
+type buildOptions struct {
+	mirrorURL, caBundlePath     string
+	offline, keepWork, insecure bool
+	// abandoned is closed at a second Ctrl-C on Windows, which ends the
+	// guest at once; nil for none.
+	abandoned <-chan struct{}
+}
+
+// buildOutcome is what a build did, finished or not: what reports it
+// reads.
+type buildOutcome struct {
+	imageRecipe recipe.Recipe
+	// started is true once the build itself began, after the checks that
+	// come before it: an interrupt from then on interrupts the build.
+	started bool
+	// result is what the build made; its WorkDir is kept after a failure.
+	result builder.Result
+	// archiveURL is where a build on Linux installs from, as its screen
+	// shows it: vendorDebsDisplayName offline, and "" for Fedora.
+	archiveURL string
+	// inGuest is a build on Windows, in the guest; outputNoun, guest and
+	// guestSaidInterrupted are its.
+	inGuest    bool
+	outputNoun string
+	guest      remote.Result
+	// guestSaidInterrupted is true when the guest's own frostroot said the
+	// build was interrupted, which this one then does not say again.
+	guestSaidInterrupted bool
+}
+
+// build builds the recipe in a.RecipeDir and returns what it did: on
+// Linux with mmdebstrap, or mkosi for Fedora, and on Windows in a Linux
+// guest under QEMU. It tells out what it is doing, and prints nothing. A
+// done ctx interrupts it.
+func (a *App) build(ctx context.Context, options buildOptions, out sink) (buildOutcome, error) {
+	switch a.GOOS {
+	case "windows":
+		return a.buildInGuest(ctx, options, out)
+	case "linux":
+		return a.buildOnLinux(ctx, options, out)
 	}
+	return buildOutcome{}, fixable(errBuildNeedsLinux)
+}
+
+// buildOnLinux is build on Linux.
+func (a *App) buildOnLinux(ctx context.Context, options buildOptions, out sink) (buildOutcome, error) {
+	imageRecipe, err := a.readRecipe(true)
+	if err != nil {
+		return buildOutcome{}, err
+	}
+	outcome := buildOutcome{imageRecipe: imageRecipe}
 	family, err := distro.FamilyOf(imageRecipe.Image.Distro)
 	if err != nil { // unreachable after validation, but never ignore an error
-		a.stderrf("frostroot: %v\n", err)
-		return exitUserError
+		return outcome, fixable(err)
 	}
 	if family == distro.Fedora {
-		return a.runFedoraBuild(imageRecipe, fedoraBuildFlags{
-			mirrorURL: *mirrorURL, offline: *offline, keepWork: *keepWork, plain: *plain,
-			insecure: *insecure, caBundlePath: *caBundlePath,
-		})
+		return a.buildFedora(ctx, outcome, options, out)
 	}
 	release, err := distro.Lookup(imageRecipe.Image.Release, imageRecipe.Image.Arch)
 	if err != nil { // unreachable after validation, but never ignore an error
-		a.stderrf("frostroot: %v\n", err)
-		return exitUserError
+		return outcome, fixable(err)
 	}
 	// The mirror the recipe names, which --mirror replaces for this build.
 	archiveURL := release.ArchiveURL
 	if recipeMirror := imageRecipe.ArchiveURL(); recipeMirror != "" {
 		archiveURL = recipeMirror
 	}
-	if *mirrorURL != "" {
-		archiveURL = *mirrorURL
+	if options.mirrorURL != "" {
+		archiveURL = options.mirrorURL
 	}
 	if imageRecipe.Archive != nil {
 		// Information, every time, offline too: the lock says the same.
 		mirrorUsed := archiveURL
-		if *offline {
+		if options.offline {
 			mirrorUsed = imageRecipe.ArchiveURL()
 		}
-		a.stderrf("frostroot: archive: %s, used unverified (%s names no key for it)\n", mirrorUsed, recipeFileName)
+		out.Note(fmt.Sprintf("frostroot: archive: %s, used unverified (%s names no key for it)\n", mirrorUsed, recipeFileName))
 	}
-	if *offline {
+	if options.offline {
 		archiveURL = vendorDebsDisplayName
 	}
+	outcome.archiveURL = archiveURL
 	if release.EndOfLife {
-		a.stderrf("warning: Ubuntu %s is past the end of standard support. The image will contain packages\n"+
+		out.Note(fmt.Sprintf("warning: Ubuntu %s is past the end of standard support. The image will contain packages\n"+
 			"with known, unfixed security vulnerabilities: security fixes are only published to Ubuntu Pro.\n"+
-			"Prefer %s unless you specifically need %s.\n", imageRecipe.Image.Release, orList(distro.VersionsInStandardSupport(distro.Ubuntu)), imageRecipe.Image.Release)
+			"Prefer %s unless you specifically need %s.\n", imageRecipe.Image.Release, orList(distro.VersionsInStandardSupport(distro.Ubuntu)), imageRecipe.Image.Release))
 	}
 	hasPython := len(imageRecipe.PythonPackages()) > 0
 	switch {
-	case *insecure && hasPython:
-		a.warnInsecure(insecureBuildDetail, insecurePythonDetail)
-	case *insecure:
-		a.warnInsecure(insecureBuildDetail)
-	case *offline:
+	case options.insecure && hasPython:
+		warnInsecure(out, insecureBuildDetail, insecurePythonDetail)
+	case options.insecure:
+		warnInsecure(out, insecureBuildDetail)
+	case options.offline:
 		// The lock is about to be rebuilt from; what it says about how it
 		// was resolved is worth reading before the minutes the build takes.
-		a.warnIfLockUnverified()
+		a.warnIfLockUnverified(out)
 	}
 
-	// SIGHUP too: mmdebstrap runs in its own process group, so a closed
-	// terminal no longer reaches it directly and frostroot must pass the
-	// interrupt on instead of leaving an orphan bootstrapping for minutes.
-	ctx, stopSignalHandling := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
-	defer stopSignalHandling()
-	extraTrust, ok := a.readCABundle(*caBundlePath)
-	if !ok {
-		return exitUserError
+	extraTrust, err := readCABundle(options.caBundlePath)
+	if err != nil {
+		return outcome, err
 	}
 	// The mirror the recipe names is asked which pockets it has before any
 	// work is done; Ubuntu's archive and --mirror's copy of it are not.
 	var pockets []string
-	if imageRecipe.Archive != nil && !*offline {
-		var exitCode int
-		if pockets, exitCode = a.askMirror(ctx, imageRecipe, release, archiveURL, *mirrorURL != "", extraTrust, *insecure); exitCode != exitSuccess {
-			return exitCode
+	if imageRecipe.Archive != nil && !options.offline {
+		if pockets, err = a.askMirror(ctx, out, imageRecipe, release, archiveURL, options.mirrorURL != "", extraTrust, options.insecure); err != nil {
+			return outcome, err
 		}
 	}
-	options := builder.Options{
+	builderOptions := builder.Options{
 		RecipeDir:      a.RecipeDir,
-		MirrorURL:      *mirrorURL,
+		MirrorURL:      options.mirrorURL,
 		ArchivePockets: pockets,
-		KeepWork:       *keepWork,
+		KeepWork:       options.keepWork,
 		GOOS:           a.GOOS,
 		Getenv:         a.Getenv,
 		HoldRoot:       a.holdRoot,
-		Offline:        *offline,
+		Offline:        options.offline,
 		ExtraTrustPEM:  extraTrust,
-		Insecure:       *insecure,
+		Insecure:       options.insecure,
 	}
 	phases := builder.Phases(hasPython)
-	if *offline {
+	if options.offline {
 		phases = builder.OfflinePhases(hasPython)
 	}
 	if imageRecipe.Target() == recipe.TargetDisk {
-		phases = builder.DiskPhases(hasPython, *offline)
+		phases = builder.DiskPhases(hasPython, options.offline)
 	}
 	screen := tui.BuildScreen(imageRecipe.Image.Name, imageRecipe.Image.Release, release.Suite, imageRecipe.Image.Arch, archiveURL, phases)
-	if a.useFullScreen(*plain) {
-		return a.runBuildFullScreen(ctx, imageRecipe, options, screen, archiveURL)
-	}
-	return a.runBuildPlain(ctx, stopSignalHandling, imageRecipe, options, screen, archiveURL)
+	return a.runBuilder(ctx, outcome, builderOptions, screen, out)
 }
 
-// fedoraBuildFlags are the build command's flags a Fedora build reads.
-type fedoraBuildFlags struct {
-	mirrorURL, caBundlePath string
-	offline, keepWork       bool
-	plain, insecure         bool
-}
-
-// runFedoraBuild builds a Fedora recipe: mkosi instead of mmdebstrap, and
+// buildFedora builds a Fedora recipe: mkosi instead of mmdebstrap, and
 // Fedora's mirrors, found through its metalinks, instead of an archive URL;
-// or offline, vendor/rpms.
-func (a *App) runFedoraBuild(imageRecipe recipe.Recipe, flags fedoraBuildFlags) int {
-	if flags.mirrorURL != "" {
-		a.stderrf("frostroot: --mirror replaces Ubuntu's archive; a Fedora build finds Fedora's mirrors through its metalinks\n")
-		return exitUserError
+// or offline, vendor/rpms. It has no archive URL: the hint about an
+// unreachable archive and --mirror is Ubuntu's.
+func (a *App) buildFedora(ctx context.Context, outcome buildOutcome, options buildOptions, out sink) (buildOutcome, error) {
+	if options.mirrorURL != "" {
+		return outcome, fixable(errFedoraMirror)
 	}
-	if flags.insecure {
-		a.warnInsecure(insecureFedoraBuildDetail)
+	if options.insecure {
+		warnInsecure(out, insecureFedoraBuildDetail)
 	}
-	ctx, stopSignalHandling := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
-	defer stopSignalHandling()
-	extraTrust, ok := a.readCABundle(flags.caBundlePath)
-	if !ok {
-		return exitUserError
+	extraTrust, err := readCABundle(options.caBundlePath)
+	if err != nil {
+		return outcome, err
 	}
-	options := builder.Options{
+	builderOptions := builder.Options{
 		RecipeDir:     a.RecipeDir,
-		KeepWork:      flags.keepWork,
+		KeepWork:      options.keepWork,
 		GOOS:          a.GOOS,
 		Getenv:        a.Getenv,
 		HoldRoot:      a.holdRoot,
-		Offline:       flags.offline,
+		Offline:       options.offline,
 		ExtraTrustPEM: extraTrust,
-		Insecure:      flags.insecure,
+		Insecure:      options.insecure,
 	}
 	source := fedoraMirrorsDisplayName
-	if flags.offline {
+	if options.offline {
 		source = pool.RPMsDirName
 	}
-	screen := tui.FedoraBuildScreen(imageRecipe.Image.Name, imageRecipe.Image.Release, imageRecipe.Image.Arch, source, builder.FedoraPhases(flags.offline))
-	// No archive URL: the hint about an unreachable archive and --mirror is
-	// Ubuntu's.
-	if a.useFullScreen(flags.plain) {
-		return a.runBuildFullScreen(ctx, imageRecipe, options, screen, "")
-	}
-	return a.runBuildPlain(ctx, stopSignalHandling, imageRecipe, options, screen, "")
+	imageRecipe := outcome.imageRecipe
+	screen := tui.FedoraBuildScreen(imageRecipe.Image.Name, imageRecipe.Image.Release, imageRecipe.Image.Arch, source, builder.FedoraPhases(options.offline))
+	return a.runBuilder(ctx, outcome, builderOptions, screen, out)
+}
+
+// runBuilder starts the build that screen shows and runs it to its end.
+func (a *App) runBuilder(ctx context.Context, outcome buildOutcome, options builder.Options, screen tui.Screen, out sink) (buildOutcome, error) {
+	out.Start(workStart{screen: screen, line: "frostroot: building " + screen.Subtitle + "\n"})
+	outcome.started = true
+	options.Progress = out
+	result, err := a.Builder.Build(ctx, outcome.imageRecipe, options)
+	outcome.result = result
+	return outcome, err
 }
 
 // runBuildPlain runs the build with progress as lines on standard error.
-func (a *App) runBuildPlain(ctx context.Context, stopSignalHandling func(), imageRecipe recipe.Recipe, options builder.Options, screen tui.Screen, archiveURL string) int {
-	a.stderrf("frostroot: building %s\n", screen.Subtitle)
+func (a *App) runBuildPlain(ctx context.Context, stopSignalHandling func(), options buildOptions) int {
 	var buildFinished atomic.Bool
-	go func() {
-		<-ctx.Done()
-		if buildFinished.Load() {
-			return
-		}
-		// Restore default signal handling, so that a second Ctrl-C ends
-		// frostroot at once. mmdebstrap runs in its own process group and
-		// finishes its cleanup either way; it must never be killed in the
-		// middle of it.
-		stopSignalHandling()
-		a.stderrf("\nfrostroot: interrupted; waiting for mmdebstrap to clean up (Ctrl-C again to stop waiting)\n")
-	}()
-	options.Progress = newPlainProgress(a.Stderr)
-	result, err := a.Builder.Build(ctx, imageRecipe, options)
-	interrupted := ctx.Err() != nil
+	out := a.lines()
+	out.started = func() {
+		go func() {
+			<-ctx.Done()
+			if buildFinished.Load() {
+				return
+			}
+			// Restore default signal handling, so that a second Ctrl-C ends
+			// frostroot at once. mmdebstrap runs in its own process group and
+			// finishes its cleanup either way; it must never be killed in the
+			// middle of it.
+			stopSignalHandling()
+			a.stderrf("\nfrostroot: interrupted; waiting for mmdebstrap to clean up (Ctrl-C again to stop waiting)\n")
+		}()
+	}
+	outcome, err := a.build(ctx, options, out)
+	interrupted := outcome.started && ctx.Err() != nil
 	buildFinished.Store(true)
 
 	if err != nil {
-		return a.reportBuildFailure(err, interrupted, imageRecipe, archiveURL, result.WorkDir)
+		return a.reportBuildFailure(err, interrupted, outcome.imageRecipe, outcome.archiveURL, outcome.result.WorkDir)
 	}
-	a.reportBuildSuccess(imageRecipe, result)
+	a.reportBuildSuccess(outcome.imageRecipe, outcome.result)
 	return exitSuccess
 }
 
-// runBuildFullScreen runs the build behind the progress screen. In the raw
-// terminal Ctrl-C is a key, not a signal: the screen cancels the build on the
-// first press and stays up until mmdebstrap has cleaned up; a second press
-// closes the screen and leaves mmdebstrap to finish on its own. SIGTERM and
-// SIGHUP still cancel the build through ctx.
-func (a *App) runBuildFullScreen(ctx context.Context, imageRecipe recipe.Recipe, options builder.Options, screen tui.Screen, archiveURL string) int {
-	buildCtx, cancelBuild := context.WithCancel(ctx)
-	defer cancelBuild()
-	events := make(chan builder.ProgressEvent, progressEventBuffer)
-	options.Progress = builder.ProgressFunc(func(event builder.ProgressEvent) { events <- event })
-	done := make(chan error, 1)
-	var result builder.Result
-	var buildErr error
-	go func() {
-		result, buildErr = a.Builder.Build(buildCtx, imageRecipe, options)
-		// Closing events is what publishes result and buildErr to whoever
-		// drains the channel; done is the screen's.
-		close(events)
-		done <- buildErr
-	}()
-
-	outcome, err := tui.RunProgress(screen, events, done, cancelBuild, a.Stdin, a.Stdout)
-	if err != nil {
-		// The screen failed; the build did not. Follow it as the plain
-		// interface would, and report as it would. Not by reading done: a
-		// screen that failed leaves its own goroutine waiting on done,
-		// which takes the one result the build sends.
-		a.stderrf("frostroot: %v; waiting for the build without it\n", err)
-		a.followWithoutScreen(events)
-		outcome = tui.Outcome{Err: buildErr, Interrupted: ctx.Err() != nil}
-	}
-	if outcome.Abandoned {
+// runBuildFullScreen runs the build behind the progress screen; see
+// runBehindScreen for how Ctrl-C works there.
+func (a *App) runBuildFullScreen(ctx context.Context, options buildOptions) int {
+	var outcome buildOutcome
+	screenOutcome, shown := a.runBehindScreen(ctx, func(ctx context.Context, out sink) error {
+		var err error
+		outcome, err = a.build(ctx, options, out)
+		return err
+	}, "waiting for the build without it")
+	if screenOutcome.Abandoned {
 		a.stderrf("frostroot: build interrupted; mmdebstrap is finishing its cleanup on its own, and the work directory is kept\n")
 		return exitInterrupted
 	}
-	// done has delivered, so result is complete and no longer written to.
-	if outcome.Err != nil {
-		return a.reportBuildFailure(outcome.Err, outcome.Interrupted || ctx.Err() != nil, imageRecipe, archiveURL, result.WorkDir)
+	// The build has returned, so outcome is complete and no longer written
+	// to.
+	if screenOutcome.Err != nil {
+		interrupted := shown && (screenOutcome.Interrupted || ctx.Err() != nil)
+		return a.reportBuildFailure(screenOutcome.Err, interrupted, outcome.imageRecipe, outcome.archiveURL, outcome.result.WorkDir)
 	}
-	a.reportBuildSuccess(imageRecipe, result)
+	a.reportBuildSuccess(outcome.imageRecipe, outcome.result)
 	return exitSuccess
-}
-
-// followWithoutScreen stands in for a progress screen that failed: it
-// prints the events the work goes on sending as plain lines, the way
-// --plain would, until the work closes the channel, which it does once its
-// result is written. Waiting for the result alone hung frostroot for good:
-// the work filled the channel's buffer, blocked in its progress callback,
-// never reached its result, and never saw a signal, so only SIGKILL ended
-// it, with mmdebstrap still running.
-func (a *App) followWithoutScreen(events <-chan builder.ProgressEvent) {
-	plain := newPlainProgress(a.Stderr)
-	for event := range events {
-		plain.Report(event)
-	}
 }
 
 // reportBuildFailure explains a failed build of imageRecipe, which installed
 // from archiveURL, and returns its exit code.
 func (a *App) reportBuildFailure(err error, interrupted bool, imageRecipe recipe.Recipe, archiveURL, keptWorkDir string) int {
+	var recipeErr *recipeError
+	var fixableErr *fixableError
+	var mirrorErr *mirrorError
 	switch {
 	case errors.Is(err, context.Canceled) || interrupted:
 		a.stderrf("frostroot: build interrupted; no lock or tarball was written\n")
 		a.reportKeptWorkDir(keptWorkDir)
 		return exitInterrupted
+	case errors.As(err, &recipeErr):
+		a.reportRecipeError(err)
+		return exitUserError
+	case errors.As(err, &mirrorErr):
+		a.stderrf("frostroot: %v.\n", err)
+		return exitUserError
+	case errors.Is(err, errCABundle), errors.As(err, &fixableErr):
+		a.stderrf("frostroot: %v\n", err)
+		return exitUserError
 	case errors.Is(err, builder.ErrCannotMount), errors.Is(err, builder.ErrDiskTooSmall), errors.Is(err, builder.ErrPackageCacheConflict):
 		// Something the user can fix, found once the bootstrap had run, so
 		// there is a work directory, with its log and gigabytes of image,

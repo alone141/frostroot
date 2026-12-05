@@ -109,12 +109,12 @@ func (a *App) runGuestFetch(args []string) int {
 // whichever client fetches. ok is false, said already, when the bundle is
 // not one.
 func (a *App) guestFetchClient(caBundlePath string, insecure bool) (client *http.Client, ok bool) {
-	rootCAs, ok := a.trustPool(nil, caBundlePath)
+	rootCAs, ok := a.printedTrustPool(nil, caBundlePath)
 	if !ok {
 		return nil, false
 	}
 	if insecure {
-		a.warnInsecure(insecureGuestDetail)
+		warnInsecure(a.lines(), insecureGuestDetail)
 	}
 	if a.guestClient != nil {
 		return a.guestClient, true
