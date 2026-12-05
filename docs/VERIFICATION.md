@@ -561,3 +561,50 @@ and `SHA256SUMS`, with an attestation. The published binaries were not
 downloaded and run; the README's checksum and attestation commands are
 still to be tried against them, and the other items still to check
 above stand.
+
+`build` on a Windows without WSL, in a Linux guest under QEMU, was
+written after v0.16.0 from the Windows builder plan, with `builder.Version`
+still 0.16.0 until the last and no tag: the version and the release are
+the owner's decisions. It was run on Windows 10 Enterprise LTSC 2019,
+with QEMU and no hardware acceleration, behind a network that decrypts
+TLS, with `--ca-bundle`. The `windows-build` scenario passed its 35
+checks for an Ubuntu WSL image in 2376 seconds, a Fedora WSL image in
+4700 and an Ubuntu disk image in 6487. `cross-host-identical`, its Linux
+half on a Linux host and its Windows half on that machine, gave one
+SHA-256 on both hosts for the Ubuntu WSL image,
+`14f93f889c5f4d13108c3b6809725d7f2760bc240928f4714f0695db084f9426`, and
+for the Ubuntu disk image,
+`af8c914d3229a875fabc996ecf0a0494687d60ad752f00f8cecbb1b82176c991`. The
+Fedora WSL image differed: `640d7b650d73df93c33d8b1621f92fab3cd544638a14999e44484b1fff7c91cc`
+on Linux and `7b43de1b8ef29f00026da98268e6240be8464860a947ba40abc6ea65253c9270`
+in the Windows guest, with the same 23,208 entries and the same
+contents. The owner decided on 2026-12-05 to allow Fedora builds on
+Windows with that gap stated: a Fedora offline build in the guest holds
+the same files with the same contents, owners and times, but is not
+promised the same bytes as on Linux, since member order and which name
+of a hardlink group is stored as the file follow the directory order of
+the file system the image was assembled on. The scenario was changed
+after these runs to require that for Fedora, the same listing rather
+than the same bytes, and that version has not run against a Fedora
+build: its listing was checked only on two small tarballs that differ in
+member order and in which hardlink name is the file, which gave one
+listing with GNU tar 1.35 on Ubuntu 24.04 and 1.34 in Git Bash. Those runs used binaries built before the free-disk floor
+`build` asks for changed from 8 GiB to 4 GiB. Not run: a second Ctrl-C
+while the guest cleans up; Ctrl-C during the file transfers; `wsl-boot`
+of an image built on Windows, which is the owner's check; a build with
+the Windows Hypervisor Platform, which that machine does not have, so no
+time with it is known (an Ubuntu WSL build under TCG took about 12
+minutes); and the owner's own build on a Windows machine that never had
+WSL. The release workflow's new jobs, the zip, the run of
+`frostroot.exe` on a Windows runner and the guest image's rebuild, and
+CI's Windows job cannot run before a pull request and a tag: the two
+build commands and the check that the Windows binary holds the Linux
+one's SHA-256 were run by hand in the Ubuntu 24.04 test VM, and the
+Windows job's PowerShell check on Windows 10 LTSC 2019, in Windows
+PowerShell 5.1, against that binary in a zip made with
+`Compress-Archive`, for a tag it names and one it does not. The zip
+with fixed times was not made: the VM has no `zip`. On the last pull
+request, `scripts/check.sh` in the VM passed fmt, vet, the Windows
+build, shellcheck and lint, and every package's tests but
+`internal/tui`'s, which ran past go test's ten minutes there and passed
+with `go test -race -timeout 60m` in 927 seconds.
