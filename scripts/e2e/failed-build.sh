@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# proves: a build that asks for a package that does not exist fails with exit 2, prints apt's own explanation first, or dnf5's for Fedora, keeps its work directory, and writes neither a lock nor a tarball, nor a disk image with E2E_TARGET=disk
+# proves: a build that asks for a package that does not exist prints apt's own explanation first, then names the package and exits 1, or for Fedora prints dnf5's and exits 2, keeps its work directory, and writes neither a lock nor a tarball, nor a disk image with E2E_TARGET=disk
 # needs: the network, user namespaces, and mmdebstrap and ubuntu-keyring, or for Fedora mkosi with dnf, rpm, createrepo_c and bubblewrap, and bubblewrap for a disk
 # takes: about 2 minutes
 #
@@ -22,7 +22,14 @@ if [ "$E2E_DISTRO" = fedora ]; then
 fi
 
 e2e_run build "$lab" "$FROSTROOT" build --plain
-e2e_check "the build fails as a build failure, exit 2" test "$e2eStatus" -eq 2
+if [ "$E2E_DISTRO" = fedora ]; then
+	e2e_check "the build fails as a build failure, exit 2" test "$e2eStatus" -eq 2
+else
+	# A package no repository has is named after apt's own output, and is
+	# the person's to fix.
+	e2e_check "the build fails as something to fix, exit 1" test "$e2eStatus" -eq 1
+	e2e_check "it names the package no repository has" e2e_contains "$LAB/build.err" "does not have: ninja-buld"
+fi
 e2e_check "it says $program failed" e2e_contains "$LAB/build.err" "frostroot: build failed: $program failed"
 e2e_check "it points at the line of the log that explains it" e2e_contains "$LAB/build.err" "the first error in $program.log, line"
 e2e_check "and that line is the package manager's" e2e_contains "$LAB/build.err" "$explanation"
