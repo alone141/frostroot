@@ -28,7 +28,7 @@ The README's "Layout" section maps the packages.
 |---|---|---|
 | Run every check before a push | `scripts/check.sh` | gofmt, vet with and without the integration tag, `go test -race`, the Windows build, shellcheck over `scripts/`, golangci-lint. About 2 minutes. CI runs the same script. |
 | Test one package, or one test | `scripts/check.sh --only test -- -run TestName ./internal/cli/` | Arguments after `--` go to `go test`. |
-| Run the unit tests on Windows | `scripts/check.sh --only windows-test` | Where `go env GOOS` is windows: `go test ./...` without `-race`. Anywhere else the step fails and says so; there, cross-compile the test binaries and carry them over, as "On a Windows checkout" says. Not a default step. |
+| Run the unit tests on Windows | `scripts/check.sh --only windows-test` | Where `go env GOOS` is windows: `go test ./...` without `-race`. Anywhere else the step fails and says so; there, cross-compile the test binaries and carry them over, as "On a Windows checkout" says. Not a default step; CI's Windows job runs it. |
 | Check for known vulnerabilities | `scripts/check.sh --only vuln` | Runs govulncheck against the toolchain go.mod pins. Needs the network. |
 | Fuzz the parsers of hostile input | `scripts/check.sh --only fuzz` | Every `Fuzz` target for `FROSTROOT_FUZZTIME` (10s) each; CI runs them two minutes each, weekly. A crasher lands in the package's `testdata/fuzz`: commit it with the fix. |
 | Run the integration tests as CI does | `scripts/integration.sh` | Real mmdebstrap and real mkosi. About 12 minutes in CI and much longer on a slow link; `FROSTROOT_INTEGRATION_TIMEOUT=90m` raises the 40m limit. Fails if a required test skipped or went missing. |
@@ -54,10 +54,16 @@ work with the `wsl.exe` of Windows 10 1809 too, which has no `--cd`; on a
 machine whose default distribution does not start, `FROSTROOT_WSL_DISTRO`
 names another.
 
-`import` is the one command that runs on Windows itself, and its Windows
-code runs in no check: `scripts/check.sh` only builds and vets it. To run
-it, cross-compile where Go is, carry the files over, and run them on
-Windows, from PowerShell, `cmd` or Git Bash:
+Some things run on Windows itself, without the wrappers: `frostroot.exe`'s
+`build`, `guest fetch` and `import` (and `validate`, `version`, `vendor`);
+the scenarios `windows-build`, the Windows half of `cross-host-identical`
+and `import-boot`, in Git Bash; and `scripts/check.sh --only windows-test`
+in Git Bash, where Go for Windows is installed. Everything else goes
+through the wrappers. `scripts/check.sh` only builds and vets the Windows
+code; CI's Windows job runs its unit tests, and nothing runs `build` in a
+guest but the scenarios. Without Go on Windows, cross-compile where Go
+is, carry the files over, and run them on Windows, from PowerShell, `cmd`
+or Git Bash:
 
 ```sh
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -o frostroot-windows-amd64.exe ./cmd/frostroot
@@ -127,8 +133,10 @@ Hand-typed alternatives break in ways that are easy to miss:
   - the launcher, the guest image, the guest's lock, or `internal/builder`,
     and every release: `cross-host-identical`, both halves, the Linux
     half in Linux and the Windows half on Windows, for Ubuntu, Fedora and
-    a disk; the pull request names both checksums of each. A target that
-    fails it is a finding to report, not something to make pass by
+    a disk; the pull request names both checksums of each. Ubuntu and the
+    disk must be one SHA-256; Fedora must list the same entries and is not
+    promised the same bytes (see "Building on Windows" below). A target
+    that fails it is a finding to report, not something to make pass by
     changing the builder's output
   - a new Ubuntu release: every one of them with `E2E_RELEASE` naming it,
     after a spike like the one in
@@ -282,6 +290,35 @@ Hand-typed alternatives break in ways that are easy to miss:
   `init --distro` and `init --target` answer them, and `form.FieldsFor`
   gives that family's and target's questions.
 
+**Building on Windows**
+
+- The launcher never reads inside an image. It checks the output it
+  brings back against the size and SHA-256 the guest named and places it
+  as a Linux build does; the lock is the one file it reads, as hostile
+  input (`checkGuestLock` in `internal/remote/launcher.go`).
+- Only the listed variables cross to the guest: `SOURCE_DATE_EPOCH` and
+  the proxy variables, `guestVariables` in `internal/remote/environment.go`.
+  A proxy at the host's loopback is rewritten to `10.0.2.2`, and said
+  without its credentials. `FROSTROOT_VM_*` set the guest's machine and
+  do not cross.
+- `build` never downloads the guest image, and nothing in frostroot
+  downloads QEMU. `guest fetch` is the one way the image arrives, checked
+  against the pin in `internal/remote/guestpin.go`.
+- QEMU is ended only after the build in the guest has exited: a Ctrl-C is
+  the guest build's SIGINT, and the guest is waited for while it cleans
+  up. A second Ctrl-C is the one exception, and ends QEMU at once. The
+  guest ends before anything is placed in `dist/`.
+- An offline build in the guest of an Ubuntu WSL image or an Ubuntu disk
+  is the bytes an offline build of the same lock on Linux writes, and
+  `cross-host-identical` says so. A Fedora offline build in the guest
+  holds the same files with the same contents, owners and times, but is
+  not promised the same bytes, by the owner's decision of 2026-12-05:
+  member order and which name of a hardlink group is stored as the file
+  follow the directory order of the file system the image was assembled
+  on. Don't change the Fedora builder to close that gap without the
+  owner; two offline builds of one lock in the guest are still the same
+  bytes, Fedora's too.
+
 **Package boundaries**
 
 - Each dependency is imported only where CONTRIBUTING.md's "Design" says:
@@ -326,6 +363,12 @@ Hand-typed alternatives break in ways that are easy to miss:
 - **Releases:** `builder.Version` must equal the tag, or `release.yml`
   refuses to publish. Keep the line as `const Version = "X.Y.Z"`, because
   the workflow reads it with sed. Pushing the tag is the owner's decision.
+  The workflow builds the Linux binary first and compiles its SHA-256 into
+  the Windows one, zips the two, runs `frostroot.exe version` on a Windows
+  runner, and, when `guestReleaseTag` in `internal/remote/guestpin.go` is
+  the tag, rebuilds the guest image with `scripts/guest-image.sh` and
+  publishes it; keep that constant on a line of its own, since the
+  workflow reads it with sed too.
 
 ## Working agreements
 
