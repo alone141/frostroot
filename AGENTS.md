@@ -283,6 +283,13 @@ Hand-typed alternatives break in ways that are easy to miss:
   for one, a package no repository has, are matched in mmdebstrap's output
   by the build's body instead (`explainBuildFailure`), said after it, and
   exit 1.
+- Within `internal/cli`, a command's work is a body that neither prints
+  nor exits: `build`, `vendor`, `guestFetch`, `importTarball` and
+  `writeAnswers` take a context, their options and a `sink`, and return
+  what they did and an error. `run…` keeps the flags, the signal handling
+  and the words, and prints what the body tells its sink through
+  `lineSink` or the full-screen view. A body installs no signal handler
+  and changes nothing of the process: `TestBuildTwiceInOneProcess`.
 - `build` never prompts. Results go to stdout; warnings and progress go to
   stderr. The line that a mirror is used unverified, and the note that it
   has no `-security`, are information on stderr and never change the exit
