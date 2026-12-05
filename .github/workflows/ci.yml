@@ -37,6 +37,21 @@ jobs:
       - name: gofmt, vet, test, the Windows build and shellcheck
         run: scripts/check.sh --only fmt,vet,test,windows,shellcheck
 
+  windows:
+    # The unit tests on Windows itself: frostroot.exe runs build, guest
+    # fetch and import there, and the test job above only compiles them
+    # for Windows. Without -race, which needs cgo there.
+    name: Test on Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: go test ./... on Windows
+        shell: bash
+        run: scripts/check.sh --only windows-test
+
   integration:
     # The tests behind the integration tag bootstrap real images and compare
     # two builds of one lock byte for byte. Until this job existed CI only
