@@ -269,6 +269,44 @@ type Launcher struct {
 	// FreeSpace returns the bytes free to this user on the disk that holds
 	// a directory; nil means the system's answer.
 	FreeSpace func(dir string) (int64, error)
+	// HostCheck is what Build checks the host with at StepCheckHost; nil
+	// means CheckHost. A caller that checks the host before a build too,
+	// as a page that says whether the machine is ready does, passes its own
+	// check, which calls CheckHost, so that the two are one check.
+	HostCheck func(ctx context.Context, request Request) error
+}
+
+// CheckHost refuses, before anything starts, a host the build request asks
+// for cannot run on: a Linux frostroot that is missing or not the pinned
+// one, a directory where the lock or the output goes, a file the build
+// reads that is missing, and what the backend refuses: no usable QEMU, no
+// guest image of the pinned bytes, or less free disk than the build's
+// floor, a disk's or a tarball's, and its files need. A request with only
+// the Linux frostroot and its pin is a tarball's build that reads no
+// files, which checks everything but a recipe directory.
+func (l Launcher) CheckHost(ctx context.Context, request Request) error {
+	if l.Backend == nil {
+		return errors.New("no backend to build in")
+	}
+	if err := checkLinuxBinary(request.LinuxBinary, request.LinuxBinarySHA256); err != nil {
+		return err
+	}
+	for _, name := range []string{request.LockName, request.OutputName} {
+		// A request with neither checks nothing here: Lstat("") fails.
+		target := filepath.Join(request.RecipeDir, filepath.FromSlash(name))
+		if info, err := os.Lstat(target); err == nil && info.IsDir() {
+			return fmt.Errorf("%w: %s is a directory", ErrOutputInTheWay, target)
+		}
+	}
+	inputBytes, err := inputSize(request)
+	if err != nil {
+		return err
+	}
+	floor := minFreeBytesTarball
+	if request.Disk {
+		floor = minFreeBytesDisk
+	}
+	return l.Backend.CheckHost(ctx, floor+inputBytes)
 }
 
 // Build runs the build request asks for in a fresh guest and places what
@@ -299,27 +337,15 @@ func (l Launcher) Build(ctx context.Context, request Request) (result Result, er
 		}
 	}
 	report(StepCheckHost)
-	if err := checkLinuxBinary(request.LinuxBinary, request.LinuxBinarySHA256); err != nil {
+	checkHost := l.HostCheck
+	if checkHost == nil {
+		checkHost = l.CheckHost
+	}
+	if err := checkHost(ctx, request); err != nil {
 		return Result{}, err
 	}
 	lockPath := filepath.Join(request.RecipeDir, filepath.FromSlash(request.LockName))
 	outputPath := filepath.Join(request.RecipeDir, filepath.FromSlash(request.OutputName))
-	for _, target := range []string{lockPath, outputPath} {
-		if info, err := os.Lstat(target); err == nil && info.IsDir() {
-			return Result{}, fmt.Errorf("%w: %s is a directory", ErrOutputInTheWay, target)
-		}
-	}
-	inputBytes, err := inputSize(request)
-	if err != nil {
-		return Result{}, err
-	}
-	floor := minFreeBytesTarball
-	if request.Disk {
-		floor = minFreeBytesDisk
-	}
-	if err := l.Backend.CheckHost(ctx, floor+inputBytes); err != nil {
-		return Result{}, err
-	}
 
 	// What comes back lands in a directory of the recipe directory's own,
 	// so that placing it is a rename, and a recipe directory that cannot

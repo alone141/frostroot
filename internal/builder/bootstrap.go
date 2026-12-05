@@ -36,6 +36,24 @@ const errorTailBytes = 4 << 10
 // complete output.
 const LogFileName = "mmdebstrap.log"
 
+// Installed returns the mmdebstrap on PATH, or an error wrapping
+// ErrNoMmdebstrap that says how to install it.
+func (m *Mmdebstrap) Installed() (string, error) {
+	path, err := m.lookPath()("mmdebstrap")
+	if err != nil {
+		return "", fmt.Errorf("%w; install it with: sudo apt install mmdebstrap", ErrNoMmdebstrap)
+	}
+	return path, nil
+}
+
+// lookPath returns m.LookPath, or exec.LookPath when it is unset.
+func (m *Mmdebstrap) lookPath() func(string) (string, error) {
+	if m.LookPath == nil {
+		return exec.LookPath
+	}
+	return m.LookPath
+}
+
 // Preflight checks the host before any work is done. spec.WorkDir is the work
 // root the build directory will be created in; it need not exist yet.
 func (m *Mmdebstrap) Preflight(spec BootstrapSpec) error {
@@ -46,13 +64,10 @@ func (m *Mmdebstrap) Preflight(spec BootstrapSpec) error {
 	if err := checkNotWSL1(readFile); err != nil {
 		return err
 	}
-	lookPath := m.LookPath
-	if lookPath == nil {
-		lookPath = exec.LookPath
+	if _, err := m.Installed(); err != nil {
+		return err
 	}
-	if _, err := lookPath("mmdebstrap"); err != nil {
-		return fmt.Errorf("%w; install it with: sudo apt install mmdebstrap", ErrNoMmdebstrap)
-	}
+	lookPath := m.lookPath()
 	// In root and unshare mode alike, mmdebstrap without mount only warns
 	// and installs with nothing mounted at /proc, /sys and /dev. The
 	// maintainer scripts that need them then fail without failing the

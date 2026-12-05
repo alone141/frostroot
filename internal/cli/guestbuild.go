@@ -129,10 +129,6 @@ func (a *App) buildInGuest(ctx context.Context, options buildOptions, out sink) 
 			return outcome, err
 		}
 	}
-	pin := a.linuxBinaryPin
-	if pin == "" {
-		pin = linuxBinarySHA256
-	}
 	// Whether the guest's own frostroot said the build was interrupted.
 	var guestSaidInterrupted atomic.Bool
 	request := remote.Request{
@@ -152,7 +148,7 @@ func (a *App) buildInGuest(ctx context.Context, options buildOptions, out sink) 
 		MirrorURL:         options.mirrorURL,
 		Environment:       environment,
 		LinuxBinary:       linuxBinary,
-		LinuxBinarySHA256: pin,
+		LinuxBinarySHA256: a.pinnedLinuxBinary(),
 		Abandoned:         options.abandoned,
 		OnStep: func(step remote.Step) {
 			out.GuestStep(guestStep{step: step, inputCount: len(inputs), outputNoun: outcome.outputNoun})
@@ -166,6 +162,12 @@ func (a *App) buildInGuest(ctx context.Context, options buildOptions, out sink) 
 	}
 	out.Note(fmt.Sprintf("frostroot: building %s in a Linux guest under QEMU\n", imageRecipe.Image.Name))
 	launcher := remote.Launcher{Backend: a.guestBuildBackend(resources)}
+	// The host is checked at the build's first step by the check a page
+	// makes before a build, which is the launcher's own.
+	launcher.HostCheck = func(ctx context.Context, request remote.Request) error {
+		_, err := a.checkReadiness(ctx, &launcher, request)
+		return err
+	}
 	result, err := launcher.Build(ctx, request)
 	outcome.guest = result
 	outcome.guestSaidInterrupted = guestSaidInterrupted.Load()
@@ -206,6 +208,15 @@ func (a *App) guestBuildBackend(resources remote.Resources) remote.Backend {
 		WorkRoot:  remote.GuestWorkRoot(a.Getenv, a.GOOS),
 		Resources: resources,
 	}
+}
+
+// pinnedLinuxBinary returns the Linux frostroot's SHA-256 this one pins, or
+// "" for none.
+func (a *App) pinnedLinuxBinary() string {
+	if a.linuxBinaryPin != "" {
+		return a.linuxBinaryPin
+	}
+	return linuxBinarySHA256
 }
 
 // linuxBinaryPath returns where the Linux frostroot is: beside this one.
