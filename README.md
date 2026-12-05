@@ -303,9 +303,10 @@ no administrator, and finds, before it starts anything:
   ```
 
 - **Free disk** for the guest's overlay, which grows on NTFS as the guest
-  writes and never shrinks: 8 GiB for a tarball and 16 GiB for a disk image,
-  plus the files the build is sent, in `%LOCALAPPDATA%\frostroot\vm\`. These
-  floors are provisional until a single build of each target is measured.
+  writes and never shrinks: 4 GiB for a tarball and 16 GiB for a disk image,
+  plus the files the build is sent, in `%LOCALAPPDATA%\frostroot\vm\`. An
+  online build of a small recipe took up to 2.4 GB there with its tarball
+  (Fedora), and 10.8 GB with its disk image.
 
 Each build boots a fresh overlay over the pinned image, which takes about 45
 seconds without the Windows Hypervisor Platform, puts the Linux frostroot in
@@ -320,6 +321,10 @@ previous pair as it was. The guest and its overlay are removed afterwards
 on every path; `--keep-work` keeps the overlay and says where. A failed
 build's logs, and the guest's serial console, come back into
 `%LOCALAPPDATA%\frostroot\logs\`, in a directory the message names.
+`build --offline` checks every pool file against the lock, by size and
+SHA-256, before the guest starts, as the build in the guest checks them
+again: a file `vendor` has not fetched, or one changed since, is named and
+refused with exit 1 before anything boots.
 
 The guest gets 2048 MiB and up to 4 processors, which `FROSTROOT_VM_MEMORY`
 (in MiB) and `FROSTROOT_VM_CPUS` change, and 10 minutes to answer, which

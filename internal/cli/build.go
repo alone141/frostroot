@@ -53,10 +53,11 @@ FROSTROOT_VM_BOOT_TIMEOUT changes. Of the environment only SOURCE_DATE_EPOCH
 and the proxy variables reach the build, and a proxy at 127.0.0.1 or
 localhost is given to the guest at 10.0.2.2, which says so without the
 proxy's credentials. A disk with less free space than a build needs is
-refused (exit 1) before QEMU starts. A failed build's logs and the guest's
-console come back to a directory the message names; --keep-work keeps the
-guest's overlay too. The first Ctrl-C interrupts the build in the guest and
-waits for it; a second ends the guest at once.
+refused (exit 1) before QEMU starts, and so, with --offline, is a pool file
+missing or changed since vendor fetched it. A failed build's logs and the
+guest's console come back to a directory the message names; --keep-work
+keeps the guest's overlay too. The first Ctrl-C interrupts the build in the
+guest and waits for it; a second ends the guest at once.
 mmdebstrap mounts /proc, /sys and /dev in the image as it installs, which takes
 mount and, as root, CAP_SYS_ADMIN: a container has it only when started with
 it. A host where it cannot is refused (exit 1) rather than given an incomplete

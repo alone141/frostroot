@@ -16,7 +16,9 @@ scripts/e2e/clean.sh                    # remove everything they made
 ```
 
 On a Windows checkout, run these through `scripts/wsl.sh` or
-`scripts/wsl.ps1`, like every other command.
+`scripts/wsl.ps1`, like every other command, except the ones that put a
+Windows binary through its paces, which run in Git Bash: see
+[On Windows](#on-windows).
 
 ## The scenarios
 
@@ -35,12 +37,66 @@ On a Windows checkout, run these through `scripts/wsl.sh` or
 | `disk-boot` | A disk image boots in QEMU with OVMF and Microsoft's keys, Secure Boot on: the password set from a hashed credential, a login on the serial line, systemd running with nothing failed, the root grown to fill the disk, DHCP and DNS, the host name, a machine id of its own, the SSH host keys made at the first boot; and with OVMF's snakeoil variables the firmware refuses it. Needs `qemu-system-x86_64`, `qemu-img`, `ovmf` and `python3`; `E2E_OVMF_DIR` names where the firmware files are. A real PC with Secure Boot on is the owner's check. | ~15 min without KVM |
 | `wsl-boot` | An image imports into WSL and boots: the user, sudo, systemd, DNS, locale, timezone, the Python environment, the recipe's certificate authority, and apt still verifying TLS; a Fedora image, its machine id, rpm and dnf5 instead of the last three. Needs `wsl.exe`, so it skips anywhere but WSL. `E2E_FROSTROOT=/path/to/binary` puts a release's binary through it. | ~15 min |
 | `import-boot` | `frostroot import` registers a tarball built elsewhere on a Windows without `wsl --import`, and the distribution starts: the user, sudo, DNS, locale, timezone, the capability on `ping`; a name already taken and a file that is not a tarball are refused and leave nothing. Takes `E2E_TARBALL`, the tarball of a recipe as the scenarios write it, and `E2E_FROSTROOT_WINDOWS`, the Windows binary, and skips without them; `E2E_IMPORT_NAME` names the distribution. On such a Windows it runs in Git Bash, not in WSL, with `FROSTROOT_E2E_ROOT` naming the lab's directory: see below. systemd is not checked: WSL 1 starts none. | ~2 min |
+| `windows-build` | `frostroot.exe` builds in its Linux guest under QEMU: an online build, `vendor`, two offline builds with one SHA-256 that leave the lock as it was, a build of a package that does not exist that writes nothing and brings its log and the guest's console back, and a build interrupted by a real console Ctrl-C that exits 130, says so once, and leaves the lock and the output as they were. No QEMU, overlay or staged file outlives a build, and the online build's overlay at its largest, plus the output, fits the free-disk floor `build` asks for. Runs in Git Bash on Windows, with `E2E_FROSTROOT` naming `frostroot.exe`: see below. | ~40 min without acceleration, ~80 for Fedora, ~120 for a disk |
+| `cross-host-identical` | One lock and its pool rebuilt offline in the Windows guest give the bytes an offline build of them on a Linux host gives, and it prints both checksums. Two halves that meet in a directory: see below. | Linux ~25 min, Windows ~10; more for Fedora and a disk |
 | `harness` | The harness reports a failure when it should, and never removes anything outside its root. | seconds |
 
 AGENTS.md has a list of which change calls for which scenario.
 
-`import-boot` is the one scenario that does not run in WSL on the machines
-it is for. Windows 10 before version 1903 starts no distribution from
+## On Windows
+
+`windows-build` and the Windows half of `cross-host-identical` put
+`frostroot.exe` through real builds in its guest. Run them in Git Bash on
+the Windows machine, with QEMU and the guest image in place as the
+README's "Building on Windows" says, `E2E_FROSTROOT` naming the
+`frostroot.exe` under test with `frostroot-linux-amd64` beside it, and
+`FROSTROOT_E2E_ROOT` naming the lab's root, since Git Bash has no
+`/var/tmp` of its own:
+
+```sh
+export FROSTROOT_E2E_ROOT=/tmp/frostroot-e2e
+export E2E_FROSTROOT=/c/path/to/frostroot.exe   # frostroot-linux-amd64 beside it
+export FROSTROOT_QEMU='C:\path\to\qemu'          # unless QEMU is on PATH or in %ProgramFiles%\qemu
+scripts/e2e/run.sh windows-build
+```
+
+`E2E_CA_BUNDLE`, `E2E_DISTRO=fedora` and `E2E_TARGET=disk` work as they do
+on Linux. What of `lib.sh` is Linux's alone (`e2e_require_bootstrap`, a
+disk image's `e2e_disk_*`, `e2e_build_frostroot`) is not used there; the
+`e2e_require_windows_build`, `e2e_windows_*` and `e2e_run_interrupted`
+functions are what replaces it. The interrupted build gets a real
+console Ctrl-C: `e2e_run_interrupted` starts `frostroot.exe` in a hidden
+console of its own, through PowerShell, and sends that console the event
+a keyboard sends with `GenerateConsoleCtrlEvent`, once the guest's build
+says it downloads packages. Bash's `kill -INT` would not do:
+a Windows program gets no signal from it, and Git Bash's own Ctrl-C
+handling depends on the terminal it runs in.
+
+When to run them: `windows-build` for anything of the launcher, the guest
+image or `internal/transfer`; `cross-host-identical` for the launcher, the
+guest image, the guest's lock or `internal/builder`, and for every
+release, both halves, for Ubuntu, Fedora and a disk. AGENTS.md's list
+says the same.
+
+`cross-host-identical` cannot run on one machine. Its Linux half, run as
+any scenario on Linux (`scripts/e2e/run.sh cross-host-identical`, with
+`E2E_FROSTROOT` naming the Linux binary of the release under test), builds
+online, vendors, rebuilds offline, and leaves `carry/` in its lab: the
+recipe, the lock and the pool under `carry/recipe/`, and `carry/about.txt`
+with the offline output's SHA-256. Carry that directory to the Windows
+machine; the Windows half rebuilds it offline in the guest and passes only
+if the SHA-256 is the Linux half's:
+
+```sh
+E2E_CROSS_HOST_FROM=/c/path/to/carry scripts/e2e/run.sh cross-host-identical
+```
+
+With CI on, the Linux half can run there; the Windows half stays by hand
+until a runner can boot the guest. While CI is off, both run by hand, and
+the pull request says they ran and names both checksums.
+
+`import-boot` runs in Git Bash too, for a reason of its own: it does not
+run in WSL on the machines it is for. Windows 10 before version 1903 starts no distribution from
 inside another, so neither `frostroot import` nor the scenario's checks
 can run from a WSL shell there. Run it in Git Bash on that machine, which
 has no `/var/tmp`, so name the root:

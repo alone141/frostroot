@@ -7,6 +7,8 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"strings"
+	"sync/atomic"
 	"syscall"
 
 	"frostroot/internal/builder"
@@ -26,6 +28,11 @@ var linuxBinarySHA256 string
 // linuxBinaryName is the Linux frostroot's file name, beside frostroot.exe:
 // the release's zip holds both.
 const linuxBinaryName = "frostroot-linux-amd64"
+
+// interruptedLinePrefix begins what an interrupted build says, on Linux and
+// so in the guest: reportBuildFailure's line, or the one that says
+// mmdebstrap is still cleaning up.
+const interruptedLinePrefix = "frostroot: build interrupted"
 
 // guestBuildFlags are the build command's flags a build in the guest
 // passes on.
@@ -99,10 +106,23 @@ func (a *App) runBuildInGuest(flags guestBuildFlags) int {
 
 	ctx, abandoned, stopSignalHandling := a.guestInterrupts()
 	defer stopSignalHandling()
+	if flags.offline {
+		// The pool is checked here as the build checks it there, so that
+		// a file vendor has not fetched, or one changed since, is found
+		// before a guest starts and the pool crosses into it, not minutes
+		// after.
+		a.stderrf("frostroot: checking the vendored files against %s\n", builder.LockFileName)
+		if err := builder.VerifyPool(ctx, a.RecipeDir, imageRecipe); err != nil {
+			return a.reportGuestBuildFailure(err, ctx.Err() != nil, imageRecipe, outputNoun, remote.Result{})
+		}
+	}
 	pin := a.linuxBinaryPin
 	if pin == "" {
 		pin = linuxBinarySHA256
 	}
+	// Whether the guest's own frostroot said the build was interrupted,
+	// which this one then does not say again.
+	var guestSaidInterrupted atomic.Bool
 	request := remote.Request{
 		RecipeDir:         a.RecipeDir,
 		Inputs:            inputs,
@@ -123,12 +143,23 @@ func (a *App) runBuildInGuest(flags guestBuildFlags) int {
 		LinuxBinarySHA256: pin,
 		Abandoned:         abandoned,
 		OnStep:            func(step remote.Step) { a.reportGuestStep(step, len(inputs), outputNoun) },
-		OnGuestLine:       func(line string) { a.stderrf("%s\n", line) },
+		OnGuestLine: func(line string) {
+			if strings.HasPrefix(line, interruptedLinePrefix) {
+				guestSaidInterrupted.Store(true)
+			}
+			a.stderrf("%s\n", line)
+		},
 	}
 	a.stderrf("frostroot: building %s in a Linux guest under QEMU\n", imageRecipe.Image.Name)
 	launcher := remote.Launcher{Backend: a.guestBuildBackend(resources)}
 	result, err := launcher.Build(ctx, request)
 	if err != nil {
+		var exitErr *remote.GuestExitError
+		if errors.As(err, &exitErr) && exitErr.Code == exitInterrupted && guestSaidInterrupted.Load() {
+			// The guest's frostroot said so in the lines relayed above.
+			a.reportGuestLogs(result)
+			return exitInterrupted
+		}
 		return a.reportGuestBuildFailure(err, ctx.Err() != nil, imageRecipe, outputNoun, result)
 	}
 	reproducible := flags.offline && result.Lock.SourceDateEpoch != 0

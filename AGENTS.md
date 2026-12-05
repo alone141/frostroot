@@ -99,12 +99,10 @@ Hand-typed alternatives break in ways that are easy to miss:
 ## Before you call a change done
 
 - `scripts/check.sh` passes.
-- A behavior change comes with a test that fails without it. For a fix,
-  commit it, then run `scripts/mutate.sh --revert HEAD`. Write the result in
-  the commit body, as "with X reverted, TestY fails", and only after
-  running it. If the fix added a function its own tests call, the revert
-  can't compile and proves nothing, and the script says so. Then break the
-  fix with `--sed` instead: keep the function, empty what it does.
+- A behavior change comes with a test that fails without it.
+  `scripts/mutate.sh` can show that for a fix, by reverting it or breaking
+  one line; running it is a choice, and a commit body says "with X
+  reverted, TestY fails" only when that ran.
 - If the change touches what the image holds, the lock, trust, or
   mmdebstrap's or mkosi's flags, run the matching scenario:
   - offline builds or reproducibility: `offline-identical`
@@ -120,6 +118,18 @@ Hand-typed alternatives break in ways that are easy to miss:
     tarball's pax records hold: `import-boot`, in Git Bash on a Windows
     without `wsl --import`, with a tarball built elsewhere and the Windows
     binary cross-compiled from the change, for 24.04 and for 26.04
+  - anything of the launcher (`internal/remote`, `internal/vm`,
+    `build` on Windows in `internal/cli`), the guest image or
+    `internal/transfer`: `windows-build`, in Git Bash on the Windows
+    machine with `E2E_FROSTROOT` naming the `frostroot.exe` cross-compiled
+    from the change, the Linux binary beside it; with `E2E_DISTRO=fedora`
+    and `E2E_TARGET=disk` too when the change can reach them
+  - the launcher, the guest image, the guest's lock, or `internal/builder`,
+    and every release: `cross-host-identical`, both halves, the Linux
+    half in Linux and the Windows half on Windows, for Ubuntu, Fedora and
+    a disk; the pull request names both checksums of each. A target that
+    fails it is a finding to report, not something to make pass by
+    changing the builder's output
   - a new Ubuntu release: every one of them with `E2E_RELEASE` naming it,
     after a spike like the one in
     `docs/superpowers/specs/2026-09-28-frostroot-resolute.md`
@@ -274,12 +284,9 @@ Hand-typed alternatives break in ways that are easy to miss:
 
 **Package boundaries**
 
-- The Charm libraries are imported only in `tui`.
-- zstd and xz are imported in `deb` and in `index`: the index reads
-  `Packages.xz`, and Fedora's `primary.xml.zst`.
-- go-toml is imported only in `recipe`.
-- `golang.org/x/crypto/ssh` is imported only in `remote`, the session
-  with the Windows build guest.
+- Each dependency is imported only where CONTRIBUTING.md's "Design" says:
+  the Charm libraries in `tui`, zstd and xz in `deb` and `index`, go-toml
+  in `recipe`, `golang.org/x/crypto/ssh` in `remote`.
 - `builder` doesn't import `index`, and `pool` doesn't import `builder`.
 - `deb`, `pgp`, `pki`, `distro`, `export`, `textdiff`, `paxstrip`,
   `wslapi` and `vm` import no other frostroot package. `deb`, `pgp`, `pki`,
@@ -289,9 +296,9 @@ Hand-typed alternatives break in ways that are easy to miss:
 
 **Tests**
 
-- Unit tests use no internet (`httptest` is fine), no root and no
-  mmdebstrap. Use `t.TempDir()`, and inject the environment through
-  `Getenv`.
+- CONTRIBUTING.md's "Tests" holds the rules for unit tests and fakes.
+  Here, `httptest` counts as offline, and the environment is injected
+  through `Getenv`.
 - Integration tests carry the `integration` build tag, are named
   `TestIntegration*`, and call `skipUnlessMmdebstrapAvailable`, for
   Fedora `skipUnlessFedoraToolsAvailable`, or for the disk tools tree
@@ -300,8 +307,6 @@ Hand-typed alternatives break in ways that are easy to miss:
   integration tests, `TestIntegration*Disk*`, are not among them: they run
   only with `FROSTROOT_INTEGRATION_DISK=1`, and `skipUnlessDiskIntegrationAsked`
   says so.
-- A fake implements the real interface and lives in the test file that uses
-  it. `builder` and `cli` each have their own `fakeBootstrapper`.
 - New hook text is run through a real `sh`, with hostile paths.
 
 ## Where the state is
@@ -332,8 +337,9 @@ Hand-typed alternatives break in ways that are easy to miss:
   `alone141 <68744286+alone141@users.noreply.github.com>`. Before the first
   commit, check that `git config user.name` and `git log -1 --format='%an'`
   agree: the local config has drifted once.
-- For a feature, write its plan in
+- Work that spans several pull requests gets a plan in
   `docs/superpowers/plans/<date>-frostroot-<topic>.md` before the code.
+  Anything smaller needs none.
 - Don't commit `vendor/`, `dist/` or a lock produced by a scenario. The
   one lock committed on purpose is `guest/frostroot.lock`, the guest the
   Windows build boots, which changes only with `guest/frostroot.toml`.

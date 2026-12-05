@@ -449,3 +449,184 @@ e2e_remove() {
 	# cache always is, which only that kind of namespace can remove.
 	unshare --map-auto --map-root-user rm -rf "$target"
 }
+
+# The scenarios that put frostroot.exe through a build in its guest run in
+# Git Bash on Windows, where most of the above holds: e2e_begin, e2e_run,
+# e2e_check and its predicates, e2e_sha, e2e_recipe, e2e_output and
+# e2e_entries for a tarball (Git Bash has tar). What does not: there is no
+# /var/tmp to write to, so FROSTROOT_E2E_ROOT names the root; no
+# mmdebstrap, mkosi, sfdisk or debugfs, so neither e2e_require_bootstrap
+# nor reading a disk image; frostroot.exe takes Windows paths and needs
+# the Linux frostroot beside it; and a Ctrl-C is a console's event, not a
+# signal bash can send. The functions below are those parts.
+
+# e2e_require_windows_build ends the scenario as SKIP unless it runs where
+# frostroot.exe builds in its guest: Git Bash, with E2E_FROSTROOT naming
+# frostroot.exe. It aborts when the root is the Linux default, which Git
+# Bash cannot write. It unsets XDG_CACHE_HOME, which e2e_begin set: the
+# guest image frostroot guest fetch installed is under %LOCALAPPDATA%, and
+# frostroot.exe would look for it under XDG_CACHE_HOME instead.
+e2e_require_windows_build() {
+	case "$(uname -s)" in
+	MINGW* | MSYS*) ;;
+	*)
+		echo "SKIP $e2eName: runs in Git Bash on Windows, and this is $(uname -s)"
+		exit 4
+		;;
+	esac
+	if [ -z "${E2E_FROSTROOT:-}" ]; then
+		echo "SKIP $e2eName: needs E2E_FROSTROOT naming frostroot.exe, with frostroot-linux-amd64 beside it"
+		exit 4
+	fi
+	e2e_require cygpath powershell.exe tasklist.exe
+	case "$E2E_ROOT" in
+	/var/tmp/*) e2e_abort "Git Bash has no /var/tmp of its own; name the root with FROSTROOT_E2E_ROOT, such as /tmp/frostroot-e2e" ;;
+	esac
+	unset XDG_CACHE_HOME
+	export MSYS_NO_PATHCONV=1
+	e2eWindowsData=$(cygpath -u "${LOCALAPPDATA:?LOCALAPPDATA is not set}")/frostroot
+}
+
+# e2e_windows_frostroot copies E2E_FROSTROOT, frostroot.exe, into the lab
+# as $FROSTROOT, with frostroot-linux-amd64 from beside it, which is the
+# Linux frostroot it runs in the guest and pins by its SHA-256.
+e2e_windows_frostroot() {
+	local source linux
+	source=$(cygpath -u "$E2E_FROSTROOT")
+	linux=$(dirname "$source")/frostroot-linux-amd64
+	[ -f "$source" ] || e2e_abort "E2E_FROSTROOT=$E2E_FROSTROOT is not a file"
+	[ -f "$linux" ] || e2e_abort "$linux is not there; frostroot.exe runs it in the guest"
+	mkdir -p "$LAB/bin"
+	if ! { cp "$source" "$LAB/bin/frostroot.exe" && cp "$linux" "$LAB/bin/frostroot-linux-amd64"; }; then
+		e2e_abort "could not copy $E2E_FROSTROOT and the Linux frostroot"
+	fi
+	FROSTROOT=$LAB/bin/frostroot.exe
+	echo "binary: $("$FROSTROOT" version | tr -d '\r' | head -1)"
+	echo "Linux binary: $(e2e_sha "$LAB/bin/frostroot-linux-amd64")"
+}
+
+# e2e_windows_path PATH prints PATH as Windows names it, for an argument
+# to frostroot.exe.
+e2e_windows_path() { cygpath -w "$1"; }
+
+# e2e_windows_trust_flags sets e2eTrustFlags with E2E_CA_BUNDLE as Windows
+# names it.
+e2e_windows_trust_flags() {
+	e2eTrustFlags=()
+	if [ -n "${E2E_CA_BUNDLE:-}" ]; then
+		# The scenarios that source this read it.
+		# shellcheck disable=SC2034
+		e2eTrustFlags=(--ca-bundle "$(cygpath -w "$E2E_CA_BUNDLE")")
+	fi
+}
+
+# e2e_qemu_processes prints the process IDs of every qemu-system-x86_64.exe,
+# one per line, sorted: frostroot.exe's guests. (QEMU's windowless
+# qemu-system-x86_64w.exe, which a test VM may run, is another name.)
+e2e_qemu_processes() {
+	MSYS_NO_PATHCONV=1 tasklist.exe /FO CSV /NH /FI "IMAGENAME eq qemu-system-x86_64.exe" 2> /dev/null | tr -d '\r' |
+		awk -F'","' '/qemu-system-x86_64.exe/ {print $2}' | sort
+}
+
+# e2e_overlays prints the guests' work directories, one per line, sorted:
+# what a build in the guest leaves when it does not clean up.
+e2e_overlays() {
+	find "$e2eWindowsData/vm" -mindepth 1 -maxdepth 1 2> /dev/null | sort
+}
+
+# e2eCtrlCScript is the PowerShell that e2e_run_interrupted runs. It frees
+# the console it was given and makes one of its own, hidden, and starts the
+# program in it, the way a person's console holds frostroot.exe; reads the
+# program's standard error line by line into a file; at the first line
+# that matches the trigger, sends the console's Ctrl-C with
+# GenerateConsoleCtrlEvent, which every process of that console gets, as
+# it does from a keyboard (QEMU, which frostroot.exe starts in a process
+# group of its own, ignores it); and exits with the program's status, or
+# 125 when it could not do its part. A child inherits whether its parent
+# ignores Ctrl-C, and a process started in a new process group, as a shell
+# may start this one, does: so it stops ignoring Ctrl-C before it starts
+# the program, and ignores it itself only once the program has started.
+# What it did goes to E2E_CC_REPORT.
+# shellcheck disable=SC2016
+e2eCtrlCScript='
+$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+$report = New-Object System.IO.StreamWriter($env:E2E_CC_REPORT)
+$report.AutoFlush = $true
+trap { $report.WriteLine("helper failed: $_"); $report.Close(); exit 125 }
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class E2EConsole {
+    [DllImport("kernel32.dll", SetLastError = true)] public static extern bool FreeConsole();
+    [DllImport("kernel32.dll", SetLastError = true)] public static extern bool AllocConsole();
+    [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int command);
+    [DllImport("kernel32.dll", SetLastError = true)] public static extern bool SetConsoleCtrlHandler(IntPtr handler, bool add);
+    [DllImport("kernel32.dll", SetLastError = true)] public static extern bool GenerateConsoleCtrlEvent(uint controlEvent, uint processGroup);
+}
+"@
+[void][E2EConsole]::FreeConsole()
+if (-not [E2EConsole]::AllocConsole()) { throw "AllocConsole failed" }
+[void][E2EConsole]::ShowWindow([E2EConsole]::GetConsoleWindow(), 0)
+if (-not [E2EConsole]::SetConsoleCtrlHandler([IntPtr]::Zero, $false)) { throw "SetConsoleCtrlHandler failed" }
+$info = New-Object System.Diagnostics.ProcessStartInfo
+$info.FileName = $env:E2E_CC_PROGRAM
+$info.Arguments = $env:E2E_CC_ARGUMENTS
+$info.WorkingDirectory = $env:E2E_CC_DIRECTORY
+$info.UseShellExecute = $false
+$info.RedirectStandardInput = $true
+$info.RedirectStandardOutput = $true
+$info.RedirectStandardError = $true
+$info.StandardOutputEncoding = New-Object System.Text.UTF8Encoding($false)
+$info.StandardErrorEncoding = New-Object System.Text.UTF8Encoding($false)
+$program = [System.Diagnostics.Process]::Start($info)
+$program.StandardInput.Close()
+$stdout = $program.StandardOutput.ReadToEndAsync()
+if (-not [E2EConsole]::SetConsoleCtrlHandler([IntPtr]::Zero, $true)) { throw "SetConsoleCtrlHandler failed" }
+$report.WriteLine("started process $($program.Id) in a console of its own")
+$stderr = New-Object System.IO.StreamWriter($env:E2E_CC_STDERR, $false, (New-Object System.Text.UTF8Encoding($false)))
+$stderr.AutoFlush = $true
+$sent = $false
+while ($null -ne ($line = $program.StandardError.ReadLine())) {
+    $stderr.WriteLine($line)
+    if (-not $sent -and $line -match $env:E2E_CC_TRIGGER) {
+        if (-not [E2EConsole]::GenerateConsoleCtrlEvent(0, 0)) { throw "GenerateConsoleCtrlEvent failed" }
+        $sent = $true
+        $report.WriteLine("sent the console Ctrl-C at: $line")
+    }
+}
+$program.WaitForExit()
+$stderr.Close()
+[System.IO.File]::WriteAllText($env:E2E_CC_STDOUT, $stdout.Result)
+$report.WriteLine("process exited $($program.ExitCode)")
+$report.Close()
+exit $program.ExitCode
+'
+
+# e2e_run_interrupted LABEL DIR TRIGGER PROGRAM ARGUMENT... is e2e_run for a
+# Windows program that gets a console's Ctrl-C, a real one, at the first
+# line of its standard error that matches the PowerShell regular
+# expression TRIGGER. What the helper did is in $LAB/LABEL.ctrlc, which
+# says "sent the console Ctrl-C" when it did. An exit status of 125 is the
+# helper's own failure.
+e2e_run_interrupted() {
+	local label=$1 dir=$2 trigger=$3 program=$4 started argument windowsArguments=() encoded
+	shift 4
+	for argument in "$@"; do
+		case "$argument" in
+		*[[:space:]\"]*) windowsArguments+=("\"${argument//\"/\\\"}\"") ;;
+		*) windowsArguments+=("$argument") ;;
+		esac
+	done
+	encoded=$(printf '%s' "$e2eCtrlCScript" | iconv -f UTF-8 -t UTF-16LE | base64 -w 0)
+	started=$(date +%s)
+	echo "--- $label: $program $* with a console Ctrl-C at /$trigger/ (logs: $LAB/$label.out, .err, .ctrlc)"
+	E2E_CC_PROGRAM=$(cygpath -w "$program") E2E_CC_ARGUMENTS="${windowsArguments[*]}" \
+		E2E_CC_DIRECTORY=$(cygpath -w "$dir") E2E_CC_TRIGGER=$trigger \
+		E2E_CC_STDOUT=$(cygpath -w "$LAB/$label.out") E2E_CC_STDERR=$(cygpath -w "$LAB/$label.err") \
+		E2E_CC_REPORT=$(cygpath -w "$LAB/$label.ctrlc") \
+		powershell.exe -NoProfile -NonInteractive -EncodedCommand "$encoded" < /dev/null > /dev/null 2>&1
+	e2eStatus=$?
+	echo "--- $label: exit $e2eStatus after $(($(date +%s) - started)) s"
+}
