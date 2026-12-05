@@ -276,9 +276,12 @@ Hand-typed alternatives break in ways that are easy to miss:
 
 - Only `internal/cli` prints or exits. Exit codes are 0, 1 (the user can fix
   it), 2 (the build failed) and 130 (interrupted). A new error the user can
-  fix must be added to the `errors.Is` list in `reportBuildFailure`,
-  otherwise it exits 2. apt's words for one, a package no repository has,
-  are matched in mmdebstrap's output there instead, said after it, and
+  fix must be given a kind by `classifyFailure` in `internal/cli/failure.go`,
+  a row of `failureSentinels` for a sentinel, and a row of
+  `TestClassifyFailureKeepsEveryExitCode`; otherwise it exits 2.
+  `reportBuildFailure` says each kind and exits with its code. apt's words
+  for one, a package no repository has, are matched in mmdebstrap's output
+  by the build's body instead (`explainBuildFailure`), said after it, and
   exit 1.
 - `build` never prompts. Results go to stdout; warnings and progress go to
   stderr. The line that a mirror is used unverified, and the note that it

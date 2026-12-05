@@ -51,7 +51,7 @@ func (a *App) runBuildInGuest(options buildOptions) int {
 			a.reportGuestLogs(outcome.guest)
 			return exitInterrupted
 		}
-		return a.reportGuestBuildFailure(err, outcome.started && ctx.Err() != nil, outcome.imageRecipe, outcome.outputNoun, outcome.guest)
+		return a.reportGuestBuildFailure(err, outcome.started && ctx.Err() != nil, outcome.outputNoun, outcome.guest)
 	}
 	a.reportBuildSuccess(outcome.imageRecipe, outcome.result)
 	if outcome.guest.KeptWorkspace != "" {
@@ -295,7 +295,7 @@ func fileCount(count int) string {
 // reportGuestBuildFailure explains a build in the guest that failed, and
 // returns its exit code: the guest's own, when the build there ran and
 // failed, and otherwise as reportBuildFailure decides.
-func (a *App) reportGuestBuildFailure(err error, interrupted bool, imageRecipe recipe.Recipe, outputNoun string, result remote.Result) int {
+func (a *App) reportGuestBuildFailure(err error, interrupted bool, outputNoun string, result remote.Result) int {
 	defer a.reportGuestLogs(result)
 	var exitErr *remote.GuestExitError
 	if errors.As(err, &exitErr) {
@@ -311,7 +311,7 @@ func (a *App) reportGuestBuildFailure(err error, interrupted bool, imageRecipe r
 		a.stderrf("frostroot: build failed: %v\n", err)
 		return exitBuildFailed
 	}
-	return a.reportBuildFailure(err, interrupted, imageRecipe, "", "")
+	return a.reportBuildFailure(err, interrupted, "")
 }
 
 // reportGuestLogs says where what came back of a failed build is, and

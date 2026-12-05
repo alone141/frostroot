@@ -19,7 +19,6 @@ import (
 	"frostroot/internal/recipe"
 	"frostroot/internal/remote"
 	"frostroot/internal/tui"
-	"frostroot/internal/vm"
 )
 
 // archiveUnreachableMessages are apt and mmdebstrap messages meaning the
@@ -346,7 +345,33 @@ func (a *App) runBuilder(ctx context.Context, outcome buildOutcome, options buil
 	options.Progress = out
 	result, err := a.Builder.Build(ctx, outcome.imageRecipe, options)
 	outcome.result = result
-	return outcome, err
+	if err != nil {
+		return outcome, explainBuildFailure(err, outcome)
+	}
+	return outcome, nil
+}
+
+// explainBuildFailure returns err, the failure of a build from an archive,
+// as an *aptError when apt's words in it say what the person can fix:
+// packages no repository has, or an archive it could not reach.
+func explainBuildFailure(err error, outcome buildOutcome) error {
+	imageRecipe, archiveURL := outcome.imageRecipe, outcome.archiveURL
+	if archiveURL == "" || archiveURL == vendorDebsDisplayName {
+		return err
+	}
+	if missing := unlocatedPackages(err, outcome.result.WorkDir); len(missing) > 0 {
+		return &aptError{err: err, missing: missing, explanation: describeUnlocated(imageRecipe, archiveURL, missing)}
+	}
+	// A mirror the recipe names was asked before the build, and a hint to
+	// name one would send the person in a circle.
+	if imageRecipe.Archive != nil || !containsAny(err.Error(), archiveUnreachableMessages) {
+		return err
+	}
+	if imageRecipe.Target() == recipe.TargetDisk {
+		// A disk image is not built from the recipe's mirror yet.
+		return &aptError{err: err, explanation: fmt.Sprintf("could not fetch from %s; check the network, or retry with --mirror URL", archiveURL)}
+	}
+	return &aptError{err: err, explanation: fmt.Sprintf("could not fetch from %s. If this network has its own mirror of Ubuntu, name it once: frostroot edit --mirror URL", archiveURL)}
 }
 
 // runBuildPlain runs the build with progress as lines on standard error.
@@ -372,7 +397,7 @@ func (a *App) runBuildPlain(ctx context.Context, stopSignalHandling func(), opti
 	buildFinished.Store(true)
 
 	if err != nil {
-		return a.reportBuildFailure(err, interrupted, outcome.imageRecipe, outcome.archiveURL, outcome.result.WorkDir)
+		return a.reportBuildFailure(err, interrupted, outcome.result.WorkDir)
 	}
 	a.reportBuildSuccess(outcome.imageRecipe, outcome.result)
 	return exitSuccess
@@ -395,78 +420,48 @@ func (a *App) runBuildFullScreen(ctx context.Context, options buildOptions) int 
 	// to.
 	if screenOutcome.Err != nil {
 		interrupted := shown && (screenOutcome.Interrupted || ctx.Err() != nil)
-		return a.reportBuildFailure(screenOutcome.Err, interrupted, outcome.imageRecipe, outcome.archiveURL, outcome.result.WorkDir)
+		return a.reportBuildFailure(screenOutcome.Err, interrupted, outcome.result.WorkDir)
 	}
 	a.reportBuildSuccess(outcome.imageRecipe, outcome.result)
 	return exitSuccess
 }
 
-// reportBuildFailure explains a failed build of imageRecipe, which installed
-// from archiveURL, and returns its exit code.
-func (a *App) reportBuildFailure(err error, interrupted bool, imageRecipe recipe.Recipe, archiveURL, keptWorkDir string) int {
-	var recipeErr *recipeError
-	var fixableErr *fixableError
-	var mirrorErr *mirrorError
-	switch {
-	case errors.Is(err, context.Canceled) || interrupted:
+// reportBuildFailure explains a failed build, which kept its work directory
+// at keptWorkDir unless that is "", and returns its exit code, which the
+// kind of the failure decides.
+func (a *App) reportBuildFailure(err error, interrupted bool, keptWorkDir string) int {
+	kind := classifyFailure(err)
+	if interrupted {
+		kind = failureInterrupted
+	}
+	switch kind {
+	case failureInterrupted:
 		a.stderrf("frostroot: build interrupted; no lock or tarball was written\n")
 		a.reportKeptWorkDir(keptWorkDir)
-		return exitInterrupted
-	case errors.As(err, &recipeErr):
+	case failureRecipe:
 		a.reportRecipeError(err)
-		return exitUserError
-	case errors.As(err, &mirrorErr):
+	case failureMirrorUnreachable:
 		a.stderrf("frostroot: %v.\n", err)
-		return exitUserError
-	case errors.Is(err, errCABundle), errors.As(err, &fixableErr):
-		a.stderrf("frostroot: %v\n", err)
-		return exitUserError
-	case errors.Is(err, builder.ErrCannotMount), errors.Is(err, builder.ErrDiskTooSmall), errors.Is(err, builder.ErrPackageCacheConflict):
-		// Something the user can fix, found once the bootstrap had run, so
-		// there is a work directory, with its log and gigabytes of image,
-		// to point at.
-		a.stderrf("frostroot: %v\n", err)
-		a.reportKeptWorkDir(keptWorkDir)
-		return exitUserError
-	case errors.Is(err, builder.ErrNotLinux), errors.Is(err, builder.ErrNoMmdebstrap),
-		errors.Is(err, builder.ErrNoMount), errors.Is(err, builder.ErrNoFedoraTool), errors.Is(err, builder.ErrMkosiVersion),
-		errors.Is(err, builder.ErrFedoraOption), errors.Is(err, builder.ErrUserNamespacesRestricted),
-		errors.Is(err, builder.ErrNoUserNamespaces), errors.Is(err, builder.ErrWSL1), errors.Is(err, builder.ErrNoDiskTool),
-		errors.Is(err, builder.ErrNoKeyring), errors.Is(err, builder.ErrBadWorkRoot),
-		errors.Is(err, builder.ErrUnwritableOutput), errors.Is(err, builder.ErrNoLock), errors.Is(err, builder.ErrRecipeDirBusy),
-		errors.Is(err, builder.ErrLockMismatch), errors.Is(err, builder.ErrPoolIncomplete),
-		errors.Is(err, builder.ErrSourceKey), errors.Is(err, builder.ErrCertificate), errors.Is(err, builder.ErrBadSourceDateEpoch),
-		errors.Is(err, pool.ErrNoChecksums), errors.Is(err, pool.ErrBadLock), errors.Is(err, pool.ErrPoolRead),
-		// On Windows, what the host lacks for a build in the guest.
-		errors.Is(err, vm.ErrNoQEMU), errors.Is(err, vm.ErrQEMUVersion), errors.Is(err, remote.ErrNoGuest),
-		errors.Is(err, remote.ErrNoLinuxBinary), errors.Is(err, remote.ErrNoRoom), errors.Is(err, remote.ErrVMSetting),
-		errors.Is(err, remote.ErrProxyValue), errors.Is(err, remote.ErrOutputInTheWay), errors.Is(err, remote.ErrMissingInput):
-		a.stderrf("frostroot: %v\n", err)
-		return exitUserError
-	default:
+	case failureBuildFailed, failurePackageMissing, failureArchiveUnreachable:
 		a.reportBuildError(err, keptWorkDir)
 		// apt's words for what the person can fix, said after apt's own
 		// output rather than in place of it: the words are the build host's
 		// apt's, and one that says them otherwise leaves apt's to read.
-		fromArchive := archiveURL != "" && archiveURL != vendorDebsDisplayName
-		if missing := unlocatedPackages(err, keptWorkDir); fromArchive && len(missing) > 0 {
-			a.stderrf("frostroot: %s\n", describeUnlocated(imageRecipe, archiveURL, missing))
-			a.reportKeptWorkDir(keptWorkDir)
-			return exitUserError
-		}
-		// A mirror the recipe names was asked before the build, and a hint
-		// to name one would send the person in a circle.
-		if fromArchive && imageRecipe.Archive == nil && containsAny(err.Error(), archiveUnreachableMessages) {
-			if imageRecipe.Target() == recipe.TargetDisk {
-				// A disk image is not built from the recipe's mirror yet.
-				a.stderrf("frostroot: could not fetch from %s; check the network, or retry with --mirror URL\n", archiveURL)
-			} else {
-				a.stderrf("frostroot: could not fetch from %s. If this network has its own mirror of Ubuntu, name it once: frostroot edit --mirror URL\n", archiveURL)
-			}
+		var explained *aptError
+		if kind != failureBuildFailed && errors.As(err, &explained) {
+			a.stderrf("frostroot: %s\n", explained.explanation)
 		}
 		a.reportKeptWorkDir(keptWorkDir)
-		return exitBuildFailed
+	default:
+		a.stderrf("frostroot: %v\n", err)
+		if kind.keepsWorkDir() {
+			// Something the user can fix, found once the bootstrap had run,
+			// so there is a work directory, with its log and gigabytes of
+			// image, to point at.
+			a.reportKeptWorkDir(keptWorkDir)
+		}
 	}
+	return kind.exitCode()
 }
 
 // unlocatedPackages returns the packages apt said no repository has, from
