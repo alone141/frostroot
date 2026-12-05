@@ -1,25 +1,31 @@
 name: Release
 
 # Pushing a tag such as v0.4.0 publishes a GitHub Release with a static
-# linux/amd64 binary, the windows/amd64 binary whose import command
-# registers a tarball on a Windows without wsl --import, and their
-# checksums. The tag must equal the version the binary reports, so a release
-# never claims a version other than its tag.
+# linux/amd64 binary, the windows/amd64 binary, a zip that holds the two
+# side by side for building on Windows, the guest image the Windows build
+# boots when this release pins a new one, and their checksums. The tag must
+# equal the version the binary reports, so a release never claims a version
+# other than its tag.
+#
+# Four jobs: the binaries and the zip are built on Linux; the Windows
+# binary out of the zip is run on Windows; the guest image is rebuilt from
+# guest/frostroot.lock and checked against the pin, when the pin names this
+# release; and only when all of that passed are the files checksummed,
+# attested and published. The files go from job to job as artifacts of this
+# run, so what is run on Windows is the very file published.
 on:
   push:
     tags: ["v*"]
 
-# contents to publish the release; id-token and attestations to sign and
-# record the build provenance of what it publishes.
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
 
 jobs:
-  release:
-    name: Build and publish
+  build:
+    name: Build the binaries
     runs-on: ubuntu-latest
+    outputs:
+      guest: ${{ steps.guest.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -31,6 +37,25 @@ jobs:
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
             echo "tag $GITHUB_REF_NAME does not match builder.Version $version"
             exit 1
+          fi
+      - name: Whether this release publishes the guest image
+        # guestpin.go names the release whose assets hold the guest image.
+        # When that is this tag, the pin is new and this release publishes
+        # the image; otherwise an earlier release already did, and the pin's
+        # URL still names it.
+        id: guest
+        run: |
+          tag=$(sed -n 's/^const guestReleaseTag = "\(.*\)"$/\1/p' internal/remote/guestpin.go)
+          if [ -z "$tag" ]; then
+            echo "internal/remote/guestpin.go names no guestReleaseTag"
+            exit 1
+          fi
+          if [ "$tag" = "$GITHUB_REF_NAME" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "this release publishes the guest image the pin names"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "the guest image is $tag's; this release publishes none"
           fi
       - name: Test
         run: go test ./...
@@ -45,16 +70,160 @@ jobs:
       - name: Build a static binary
         run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o frostroot-linux-amd64 ./cmd/frostroot
       - name: Build the Windows binary
-        # The same flags as the Linux one. It is not signed: Windows may
-        # ask before it runs a download nobody signed.
-        run: CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o frostroot-windows-amd64.exe ./cmd/frostroot
+        # The same flags as the Linux one, and the Linux binary's SHA-256:
+        # build on Windows runs that binary in its guest, and runs no other.
+        # It is not signed: Windows may ask before it runs a download nobody
+        # signed.
+        run: |
+          sum=$(sha256sum frostroot-linux-amd64 | cut -d' ' -f1)
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w -X frostroot/internal/cli.linuxBinarySHA256=$sum" -o frostroot-windows-amd64.exe ./cmd/frostroot
+          # A misspelled -X is ignored without a word, and would ship a
+          # Windows binary that refuses every build.
+          if ! grep -qaF "$sum" frostroot-windows-amd64.exe; then
+            echo "frostroot-windows-amd64.exe does not hold the Linux binary's SHA-256 $sum"
+            exit 1
+          fi
+      - name: Zip the Windows binary with the Linux one
+        # frostroot.exe and frostroot-linux-amd64 side by side, as build on
+        # Windows looks for them. Each file is dated by the tagged commit and
+        # zip -X stores no owner and no time but that one, so that the zip of
+        # one commit is the same bytes whenever it is made.
+        run: |
+          epoch=$(git log -1 --format=%ct)
+          mkdir zip
+          cp frostroot-windows-amd64.exe zip/frostroot.exe
+          cp frostroot-linux-amd64 zip/frostroot-linux-amd64
+          chmod 0755 zip/frostroot.exe zip/frostroot-linux-amd64
+          touch -d "@$epoch" zip/frostroot.exe zip/frostroot-linux-amd64
+          (cd zip && TZ=UTC zip -X -9 ../frostroot-windows-amd64.zip frostroot.exe frostroot-linux-amd64)
+          unzip -l frostroot-windows-amd64.zip
       - name: Check the binaries
-        # The Windows one cannot run here; that it was built is all this
-        # step knows of it.
+        # The Windows one runs in the windows job below.
         run: |
           ./frostroot-linux-amd64 version
           test -s frostroot-windows-amd64.exe
-          sha256sum frostroot-linux-amd64 frostroot-windows-amd64.exe > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-binaries
+          path: |
+            frostroot-linux-amd64
+            frostroot-windows-amd64.exe
+            frostroot-windows-amd64.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  windows:
+    name: Run the Windows binary
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-binaries
+          path: files
+      - name: Run frostroot.exe out of the zip
+        # The binary a person runs, unpacked as they would. That it starts
+        # and names this release's version is what a runner can check: a
+        # build needs QEMU and a guest no runner boots.
+        shell: pwsh
+        run: |
+          Expand-Archive -Path files\frostroot-windows-amd64.zip -DestinationPath unzipped
+          Get-ChildItem unzipped
+          # All of its output first: Select-Object -First 1 would stop the
+          # pipeline and could end the program before it exits on its own.
+          $output = @(& .\unzipped\frostroot.exe version)
+          if ($LASTEXITCODE -ne 0) { throw "frostroot.exe version exited $LASTEXITCODE" }
+          $line = $output[0]
+          Write-Output $line
+          $want = 'frostroot ' + $env:GITHUB_REF_NAME.Substring(1)
+          if (-not ($line -eq $want -or $line.StartsWith($want + ' '))) { throw "frostroot.exe says '$line', not $want" }
+          $zipped = (Get-FileHash unzipped\frostroot.exe -Algorithm SHA256).Hash
+          $alone = (Get-FileHash files\frostroot-windows-amd64.exe -Algorithm SHA256).Hash
+          if ($zipped -ne $alone) { throw 'the zip holds another frostroot.exe than frostroot-windows-amd64.exe' }
+
+  guest:
+    name: Rebuild the guest image
+    needs: build
+    if: needs.build.outputs.guest == 'true'
+    # Ubuntu 24.04 by name, as CI's integration job: what the pin was
+    # measured with, gzip 1.12 among it.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-binaries
+          path: files
+      - name: Install what a disk build needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mmdebstrap ubuntu-keyring bubblewrap uidmap
+      # bwrap and unshare run in user namespaces of their own, which
+      # Ubuntu's kernels allow only a program with an AppArmor profile; the
+      # runner is made like WSL, as CI's integration job does. unshare
+      # --map-auto maps the subordinate ids /etc/subuid and /etc/subgid give
+      # the user, which the runner's user is given if it has none.
+      - name: Let the disk tools use their user namespaces, as under WSL
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          user=$(id -un)
+          if ! grep -q "^$user:" /etc/subuid || ! grep -q "^$user:" /etc/subgid; then
+            sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 "$user"
+          fi
+          grep "^$user:" /etc/subuid /etc/subgid
+      # The pool, the build's work directory, the raw image and the
+      # compressed one take more than a runner has free; the toolchains
+      # this job never uses make the room.
+      - name: Make room under /var/tmp
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /var/tmp
+      - name: Rebuild the guest image and check it against the pin
+        # The release's own Linux binary rebuilds guest/frostroot.lock
+        # offline; the script fails unless the image, compressed with
+        # gzip -n -9, has every size and SHA-256 guestpin.go names.
+        run: |
+          chmod +x files/frostroot-linux-amd64
+          mkdir guest-out
+          scripts/guest-image.sh --frostroot files/frostroot-linux-amd64 guest-out
+          ls -l guest-out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-guest
+          path: guest-out/*.img.gz
+          if-no-files-found: error
+          retention-days: 1
+          # gzip's output does not get smaller.
+          compression-level: 0
+
+  publish:
+    name: Publish
+    needs: [build, windows, guest]
+    # The guest job is skipped when this release publishes no guest image,
+    # which would skip this job too without the condition.
+    if: >-
+      ${{ !cancelled() && needs.build.result == 'success' &&
+      needs.windows.result == 'success' &&
+      (needs.guest.result == 'success' || needs.guest.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    # contents to publish the release; id-token and attestations to sign
+    # and record the build provenance of what it publishes.
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: files
+      - name: Checksum every file
+        working-directory: files
+        run: |
+          ls -l
+          sha256sum -- * > ../SHA256SUMS
+          mv ../SHA256SUMS .
           cat SHA256SUMS
       # A signed statement that this workflow, at this commit, built these
       # files, which `gh attestation verify FILE --repo alone141/frostroot`
@@ -63,11 +232,10 @@ jobs:
       - name: Attest the build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: |
-            frostroot-linux-amd64
-            frostroot-windows-amd64.exe
-            SHA256SUMS
+          subject-path: files/*
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --title "frostroot ${GITHUB_REF_NAME#v}" --generate-notes frostroot-linux-amd64 frostroot-windows-amd64.exe SHA256SUMS
+          GH_REPO: ${{ github.repository }}
+        working-directory: files
+        run: gh release create "$GITHUB_REF_NAME" --title "frostroot ${GITHUB_REF_NAME#v}" --generate-notes -- *
