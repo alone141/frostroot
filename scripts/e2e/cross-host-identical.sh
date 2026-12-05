@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# proves: one lock and its pool, rebuilt offline in the Windows guest through frostroot.exe, give the very bytes an offline build of them on a Linux host gives, and the lock stays as it was; in two halves, Linux then Windows, that meet in a directory; for Ubuntu, Fedora with E2E_DISTRO=fedora, or a disk image with E2E_TARGET=disk
+# proves: one lock and its pool, rebuilt offline in the Windows guest through frostroot.exe, give the very bytes an offline build of them on a Linux host gives, and the lock stays as it was; in two halves, Linux then Windows, that meet in a directory; for Ubuntu, or a disk image with E2E_TARGET=disk; for Fedora, with E2E_DISTRO=fedora, the same entries with the same modes, owners and times, not the same bytes, which Fedora is not promised
 # needs: the Linux half: the network, user namespaces, and mmdebstrap and ubuntu-keyring, or for Fedora mkosi with dnf, rpm, createrepo_c and bubblewrap; the Windows half: Git Bash, E2E_FROSTROOT naming frostroot.exe, E2E_CROSS_HOST_FROM naming the Linux half's directory, QEMU and the guest image, FROSTROOT_E2E_ROOT
 # takes: the Linux half about 25 minutes, 10 for Fedora, 50 for a disk: an online build, vendor, an offline build; the Windows half about 10 minutes, 25 for a disk: one offline build in the guest
 #
@@ -26,8 +26,28 @@
 # Linux frostroot beside frostroot.exe, which the guest runs, is the very
 # binary the Linux half ran. The family and the target are the Linux
 # half's, whatever E2E_DISTRO and E2E_TARGET say on Windows.
+#
+# Fedora is the exception the owner allowed on 2026-12-05: its offline
+# build in the guest holds the same files with the same contents, owners
+# and times as on Linux, but is not promised the same bytes, since the
+# order of the tarball's members and which name of a hardlink group is
+# stored as the file follow the directory order of the file system mkosi
+# assembled the image on. For Fedora the Linux half also carries
+# entries.txt, the tarball's listing, and the Windows half requires its
+# own listing to be that one and prints whether the bytes matched too.
 # shellcheck source=scripts/e2e/lib.sh
 source "$(dirname "$0")/lib.sh"
+
+# listing TARBALL prints the tarball's entries as tar lists them, sorted:
+# mode, owner, time to the second and name, without what follows from
+# which name of a hardlink group was stored as the file, the type letter,
+# the size and the link's target. In UTC and with numeric owners, so that
+# the two hosts print one listing.
+listing() {
+	LC_ALL=C TZ=UTC tar --numeric-owner --full-time -tvzf "$1" |
+		sed -E 's/^.([^[:space:]]+)[[:space:]]+([^[:space:]]+)[[:space:]]+[^[:space:]]+[[:space:]]+/\1 \2 /; s/ link to .*$//' |
+		LC_ALL=C sort
+}
 
 e2e_begin cross-host-identical
 
@@ -53,7 +73,12 @@ if [ -z "${E2E_CROSS_HOST_FROM:-}" ]; then
 	e2e_check "the rebuild left the lock as it was" test "$lockBefore" = "$(e2e_sha "$recipeDir/frostroot.lock")"
 	linuxSHA=$(e2e_sha "$output")
 	e2e_check "the offline build wrote its output" test -n "$linuxSHA"
-	# The output stays here; the other half needs only its checksum.
+	if [ "$E2E_DISTRO" = fedora ]; then
+		listing "$output" > "$carry/entries.txt"
+		e2e_check "the tarball's listing is carried" test -s "$carry/entries.txt"
+	fi
+	# The output stays here; the other half needs only its checksum, and
+	# for Fedora its listing.
 	mv "$output" "$LAB/linux-offline.output"
 	rm -rf "$recipeDir/dist"
 	{
@@ -82,6 +107,9 @@ fi
 about() { sed -n "s/^$1=//p" "$about" | tr -d '\r' | head -n 1; }
 linuxSHA=$(about sha256)
 outputName=$(about output)
+if [ "$(about distro)" = fedora ] && [ ! -s "$from/entries.txt" ]; then
+	e2e_abort "$from holds no entries.txt, which the Linux half writes for Fedora"
+fi
 echo "  the Linux half built $(about distro) $(about release), target $(about target), with $(about frostroot)"
 e2e_windows_frostroot
 lab=$LAB/lab
@@ -102,6 +130,17 @@ windowsSHA=$(e2e_sha "$lab/$outputName")
 echo "  Linux offline build:            $linuxSHA"
 echo "  Windows offline build in guest: $windowsSHA"
 e2e_check "the Linux half recorded a checksum" test -n "$linuxSHA"
-e2e_check "the build in the Windows guest is the bytes of the Linux build" test "$windowsSHA" = "$linuxSHA"
+if [ "$(about distro)" = fedora ]; then
+	listing "$lab/$outputName" > "$LAB/windows-entries.txt"
+	echo "  entries: $(wc -l < "$from/entries.txt") on Linux, $(wc -l < "$LAB/windows-entries.txt") in the guest"
+	e2e_check "the build in the Windows guest lists the Linux build's entries, modes, owners and times" e2e_same_file "$from/entries.txt" "$LAB/windows-entries.txt"
+	if [ "$windowsSHA" = "$linuxSHA" ]; then
+		echo "  note  the same bytes too, which a Fedora build is not promised"
+	else
+		echo "  note  not the same bytes, as a Fedora build in the guest may not be: member order and hardlinks follow the file system it was assembled on"
+	fi
+else
+	e2e_check "the build in the Windows guest is the bytes of the Linux build" test "$windowsSHA" = "$linuxSHA"
+fi
 e2e_check "the rebuild left the lock as it was" test "$lockBefore" = "$(e2e_sha "$lab/frostroot.lock")"
 e2e_end

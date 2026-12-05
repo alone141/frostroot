@@ -38,7 +38,7 @@ Windows binary through its paces, which run in Git Bash: see
 | `wsl-boot` | An image imports into WSL and boots: the user, sudo, systemd, DNS, locale, timezone, the Python environment, the recipe's certificate authority, and apt still verifying TLS; a Fedora image, its machine id, rpm and dnf5 instead of the last three. Needs `wsl.exe`, so it skips anywhere but WSL. `E2E_FROSTROOT=/path/to/binary` puts a release's binary through it. | ~15 min |
 | `import-boot` | `frostroot import` registers a tarball built elsewhere on a Windows without `wsl --import`, and the distribution starts: the user, sudo, DNS, locale, timezone, the capability on `ping`; a name already taken and a file that is not a tarball are refused and leave nothing. Takes `E2E_TARBALL`, the tarball of a recipe as the scenarios write it, and `E2E_FROSTROOT_WINDOWS`, the Windows binary, and skips without them; `E2E_IMPORT_NAME` names the distribution. On such a Windows it runs in Git Bash, not in WSL, with `FROSTROOT_E2E_ROOT` naming the lab's directory: see below. systemd is not checked: WSL 1 starts none. | ~2 min |
 | `windows-build` | `frostroot.exe` builds in its Linux guest under QEMU: an online build, `vendor`, two offline builds with one SHA-256 that leave the lock as it was, a build of a package that does not exist that writes nothing and brings its log and the guest's console back, and a build interrupted by a real console Ctrl-C that exits 130, says so once, and leaves the lock and the output as they were. No QEMU, overlay or staged file outlives a build, and the online build's overlay at its largest, plus the output, fits the free-disk floor `build` asks for. Runs in Git Bash on Windows, with `E2E_FROSTROOT` naming `frostroot.exe`: see below. | ~40 min without acceleration, ~80 for Fedora, ~120 for a disk |
-| `cross-host-identical` | One lock and its pool rebuilt offline in the Windows guest give the bytes an offline build of them on a Linux host gives, and it prints both checksums. Two halves that meet in a directory: see below. | Linux ~25 min, Windows ~10; more for Fedora and a disk |
+| `cross-host-identical` | One lock and its pool rebuilt offline in the Windows guest give the bytes an offline build of them on a Linux host gives, for an Ubuntu tarball and with `E2E_TARGET=disk` an Ubuntu disk, and it prints both checksums. With `E2E_DISTRO=fedora`, which is not promised the same bytes, the two tarballs list the same entries with the same modes, owners and times, and it says whether the bytes matched too. Two halves that meet in a directory: see below. | Linux ~25 min, Windows ~10; more for Fedora and a disk |
 | `harness` | The harness reports a failure when it should, and never removes anything outside its root. | seconds |
 
 AGENTS.md has a list of which change calls for which scenario.
@@ -90,6 +90,17 @@ if the SHA-256 is the Linux half's:
 ```sh
 E2E_CROSS_HOST_FROM=/c/path/to/carry scripts/e2e/run.sh cross-host-identical
 ```
+
+Fedora is the exception, by the owner's decision of 2026-12-05: a Fedora
+offline build in the guest holds the same files with the same contents,
+owners and times as on Linux, but is not promised the same bytes, because
+the order of the tarball's members and which name of a hardlink group is
+stored as the file follow the directory order of the file system the
+image was assembled on. For Fedora the Linux half also carries
+`entries.txt`, the tarball's sorted listing without the type letter, the
+size and the target of a hardlink, and the Windows half passes when its
+own listing is that one, printing both checksums and whether they match.
+Contents are not compared by the scenario.
 
 With CI on, the Linux half can run there; the Windows half stays by hand
 until a runner can boot the guest. While CI is off, both run by hand, and
