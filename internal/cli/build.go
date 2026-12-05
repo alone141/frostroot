@@ -57,7 +57,12 @@ refused (exit 1) before QEMU starts, and so, with --offline, is a pool file
 missing or changed since vendor fetched it. A failed build's logs and the
 guest's console come back to a directory the message names; --keep-work
 keeps the guest's overlay too. The first Ctrl-C interrupts the build in the
-guest and waits for it; a second ends the guest at once.
+guest and waits for it; a second ends the guest at once. An offline build
+in the guest of an Ubuntu WSL image or an Ubuntu disk is the same bytes as
+one of the same lock on Linux. A Fedora one holds the same files, with the
+same contents, owners and times, but is not promised the same bytes: the
+order of its members and which name of a hardlink group is stored as the
+file follow the file system it was assembled on.
 mmdebstrap mounts /proc, /sys and /dev in the image as it installs, which takes
 mount and, as root, CAP_SYS_ADMIN: a container has it only when started with
 it. A host where it cannot is refused (exit 1) rather than given an incomplete

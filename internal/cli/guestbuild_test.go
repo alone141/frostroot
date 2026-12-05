@@ -260,9 +260,9 @@ func TestBuildOnWindowsRunsInTheGuest(t *testing.T) {
 	}
 }
 
-// TestBuildOnWindowsTakesFedoraAndDiskRecipes: decision 8 is open, and
-// the plan's default holds: every target spike 5 built in the guest goes
-// through.
+// TestBuildOnWindowsTakesFedoraAndDiskRecipes: every target spike 5 built
+// in the guest goes through, Fedora too, which the owner allowed on
+// 2026-12-05 with the gap in its bytes stated.
 func TestBuildOnWindowsTakesFedoraAndDiskRecipes(t *testing.T) {
 	for fixture, wantOutput := range map[string]string{
 		"fedora.toml": filepath.Join("dist", "fedora-lab-fedora-44-amd64.tar.gz"),
@@ -274,6 +274,26 @@ func TestBuildOnWindowsTakesFedoraAndDiskRecipes(t *testing.T) {
 		}
 		if _, err := os.Stat(filepath.Join(build.recipeDir, wantOutput)); err != nil {
 			t.Errorf("%s: %v", fixture, err)
+		}
+	}
+}
+
+// TestBuildUsageStatesWhatAGuestBuildPromises: build's usage says which
+// offline builds in the guest are Linux's bytes, and that a Fedora one is
+// promised its files but not its bytes, as the README does.
+func TestBuildUsageStatesWhatAGuestBuildPromises(t *testing.T) {
+	var usage bytes.Buffer
+	app := App{Stdout: io.Discard, Stderr: &usage, RecipeDir: t.TempDir(), ReadFile: noHostFile}
+	if exitCode := app.Run([]string{"build", "--help"}); exitCode != exitSuccess {
+		t.Fatalf("build --help: exit %d", exitCode)
+	}
+	for _, wantText := range []string{
+		"of an Ubuntu WSL image or an Ubuntu disk is the same bytes",
+		"A Fedora one holds the same files",
+		"is not promised the same bytes",
+	} {
+		if !strings.Contains(usage.String(), wantText) {
+			t.Errorf("build --help lacks %q:\n%s", wantText, usage.String())
 		}
 	}
 }

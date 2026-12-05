@@ -144,7 +144,8 @@ machine with the same mmdebstrap, produce the same bytes. See
 frostroot is a **Linux** program. On Windows, run it inside WSL, or let the
 Windows binary run it for you: `frostroot.exe build` starts a Linux guest of
 frostroot's own under QEMU and builds in it, on a Windows with no WSL at
-all (see [Building on Windows](#building-on-windows)). The images it builds
+all and no administrator (see [On Windows](#on-windows) and
+[Building on Windows](#building-on-windows)). The images it builds
 are imported into WSL, but they do not have to be built there. `import`
 runs on Windows itself too: see
 [On a Windows without `wsl --import`](#on-a-windows-without-wsl---import)
@@ -161,7 +162,7 @@ sudo apt install mmdebstrap        # also pulls uidmap
 ```
 
 `sha256sum -c` says the binary is the file `SHA256SUMS` names;
-`--ignore-missing` because the file also names the Windows binary, which
+`--ignore-missing` because the file also names the Windows files, which
 you did not download. The release workflow also attests the build
 provenance of the files: a signed
 statement that this repository's release workflow built them from the
@@ -216,15 +217,75 @@ out incomplete, so frostroot refuses such a host with exit 1: before
 anything starts when `mount` is missing, and within a second of starting
 otherwise.
 
+### On Windows
+
+To build on Windows, download `frostroot-windows-amd64.zip` and
+`SHA256SUMS` from a release after v0.16.0. The zip holds `frostroot.exe`
+and `frostroot-linux-amd64`, the Linux frostroot that `frostroot.exe` runs
+in its guest and whose SHA-256 it was built with, so the two stay side by
+side. In PowerShell or `cmd`, in the directory the files were downloaded
+to:
+
+```powershell
+certutil -hashfile frostroot-windows-amd64.zip SHA256
+findstr frostroot-windows-amd64.zip SHA256SUMS
+```
+
+The two lines must show the same checksum; with the GitHub CLI,
+`gh attestation verify frostroot-windows-amd64.zip --repo alone141/frostroot`
+checks the provenance, as for the Linux binary. Unpack the zip into any
+directory you can write; nothing of it needs an administrator. The binary
+is not signed, so Windows may ask before it runs it.
+
+```powershell
+Expand-Archive frostroot-windows-amd64.zip $HOME\frostroot
+```
+
+Then QEMU, which frostroot neither ships nor downloads: **QEMU 11.1.0 for
+Windows**, the one version it was measured with and the one it accepts,
+from [qemu.weilnetz.de](https://qemu.weilnetz.de/w64/). Its installer,
+`qemu-w64-setup-<date>.exe`, is an archive 7-Zip unpacks without an
+administrator, which is how the machine frostroot was measured on has it:
+
+```powershell
+7z x qemu-w64-setup-<date>.exe "-o$env:LOCALAPPDATA\qemu"
+[Environment]::SetEnvironmentVariable('FROSTROOT_QEMU', "$env:LOCALAPPDATA\qemu", 'User')
+```
+
+`FROSTROOT_QEMU` names the directory that holds `qemu-system-x86_64.exe`;
+without it frostroot looks on `PATH`, then in `%ProgramFiles%\qemu`, where
+the installer puts QEMU when an administrator runs it. Last, the guest
+image, about 1.2 GB to download (see [The guest image](#the-guest-image)),
+in a new PowerShell, so that it sees the variable:
+
+```powershell
+cd $HOME\frostroot
+.\frostroot.exe guest fetch
+```
+
+`frostroot.exe build` in a recipe directory then builds as
+[Building on Windows](#building-on-windows) says. How long it takes
+depends on whether QEMU can use the **Windows Hypervisor Platform**, a
+Windows feature an administrator turns on once (Windows 10 version 1803
+and newer). frostroot asks QEMU for it first and for its own emulation
+(TCG) after. Every build measured so far ran under TCG, on Windows 10
+Enterprise LTSC 2019 with no hypervisor: the guest answered in about 45
+seconds, and an online build of a small Ubuntu recipe took 12 to 14
+minutes, Fedora about 21 and an Ubuntu disk image about 29. No build
+with the Hypervisor Platform has been measured yet; it is expected to be
+much faster, and how much is not known.
+
 ### On a Windows without `wsl --import`
 
 A Windows 10 before version 1903, or a machine with only WSL 1, takes the
 tarball with `frostroot import`, a command of the Windows build of
-frostroot. It is the one command that runs on Windows, needs no
-administrator, and builds nothing. Releases after v0.15.1 carry
+frostroot. It needs no administrator, no QEMU and no guest, and builds
+nothing. Releases after v0.15.1 carry
 `frostroot-windows-amd64.exe` beside the Linux binary, named in the same
-`SHA256SUMS` and attested with it. In PowerShell, in the directory the two
-files were downloaded to:
+`SHA256SUMS` and attested with it; from the release after v0.16.0 it is
+the zip's `frostroot.exe` under another name, and it alone is enough for
+`import`. In PowerShell, in the directory the two files were downloaded
+to:
 
 ```powershell
 (Get-FileHash .\frostroot-windows-amd64.exe -Algorithm SHA256).Hash.ToLower()
@@ -267,7 +328,10 @@ and `--insecure` work as for `vendor`; the image is checked against the pin
 either way.
 
 A machine without the network takes the compressed image carried in by
-hand, the `.img.gz` the release of the same version publishes:
+hand, the `.img.gz` among a release's files. A release publishes the image
+only when its guest changed, and a later one keeps pointing at it, so the
+image to carry is the one at the URL `guest fetch` prints as it starts,
+in the release whose guest this frostroot pins:
 
 ```sh
 frostroot guest fetch --from guest.img.gz
@@ -286,15 +350,15 @@ the recipe in a Linux guest under QEMU and writes `frostroot.lock` and
 no administrator, and finds, before it starts anything:
 
 - **QEMU 11.1.0 for Windows**, the one version it was measured with, from
-  [qemu.weilnetz.de](https://qemu.weilnetz.de/w64/), whose installer unpacks
-  without admin rights: in the directory `FROSTROOT_QEMU` names, else on
-  `PATH`, else in `%ProgramFiles%\qemu`.
+  [qemu.weilnetz.de](https://qemu.weilnetz.de/w64/), unpacked without admin
+  rights as [On Windows](#on-windows) shows: in the directory
+  `FROSTROOT_QEMU` names, else on `PATH`, else in `%ProgramFiles%\qemu`.
 - **The guest image**, which `frostroot guest fetch` puts in place (see
   [The guest image](#the-guest-image)).
 - **`frostroot-linux-amd64` beside `frostroot.exe`**, with the SHA-256 that
-  `frostroot.exe` was built with. The release's Windows zip is to carry both;
-  from source, build the Linux binary first and give its checksum to the
-  Windows one:
+  `frostroot.exe` was built with. The release's
+  `frostroot-windows-amd64.zip` holds both; from source, build the Linux
+  binary first and give its checksum to the Windows one:
 
   ```sh
   CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o frostroot-linux-amd64 ./cmd/frostroot
@@ -337,8 +401,19 @@ how QEMU's network reaches this machine's loopback; `build` says so, without
 the proxy's credentials. The first Ctrl-C interrupts the build in the guest,
 waits for it to clean up and brings its logs back; a second ends the guest
 at once. Without acceleration, on the machine it was measured on, an online
-build of a small recipe took about 14 minutes in the guest, Fedora 21 and a
-disk image 29.
+build of a small recipe took 12 to 14 minutes in the guest, Fedora about 21
+and a disk image about 29; with the Windows Hypervisor Platform it has not
+been measured.
+
+An offline build in the guest of an Ubuntu WSL image or an Ubuntu disk
+image is the same bytes as an offline build of the same lock on a Linux
+host, and the `cross-host-identical` scenario holds it to that. A Fedora
+offline build in the guest holds the same files, with the same contents,
+owners and times, but is not promised the same bytes as on Linux: the
+order of the tarball's members, and which name of a hardlink group is
+stored as the file, follow the directory order of the file system the
+image was assembled on. Two offline builds of one lock in the guest are
+the same bytes, for Fedora too.
 
 ## Quick start
 
@@ -1553,15 +1628,19 @@ the form beside Ubuntu (v0.15), and a raw disk image of Ubuntu 24.04 or
 registers an image on a Windows without `wsl --import` (v0.16), a
 mirror of Ubuntu's archive named once in the recipe and used as it is, for
 a network whose only archive is its own, and `build` on a Windows without
-WSL, in a Linux guest under QEMU (both not yet released).
+WSL or an administrator, in a Linux guest under QEMU, released as a zip of
+`frostroot.exe` and the Linux binary it runs (both not yet released).
 
 **Deliberately not yet:** families other than Ubuntu and Fedora · flat apt
 repositories, and unsigned ones in `[[sources]]` (the recipe's own mirror
 of Ubuntu's archive, in `[archive]`, may be unsigned: it is yours to trust)
 · a disk image built from the recipe's mirror · npm and cargo lockfiles ·
 Python source
-distributions · an ISO image, or a disk image of Fedora · `capture` and
-the full-screen build screen on Windows · building inside
+distributions · an ISO image, or a disk image of Fedora · on Windows,
+`capture`, the full-screen build screen, a QEMU that frostroot ships or
+fetches, a WSL 2 backend for `build`, and a Fedora image that is the same
+bytes as one built on Linux (Windows builds every target Linux does: an
+Ubuntu or Fedora tarball and an Ubuntu disk image) · building inside
 WSL 1 · architectures other than amd64.
 
 Each exclusion has a door left open in the design. Fedora went in behind a
@@ -1602,7 +1681,8 @@ fuzzes each for a while, and CI does so every week.
 
 On Windows, with Go for Windows installed, `scripts/check.sh --only
 windows-test` runs the same tests on Windows itself, from Git Bash, without
-the race detector, which needs cgo there; anywhere else that step fails and
+the race detector, which needs cgo there, as a CI job does on GitHub's
+Windows runner; anywhere else that step fails and
 says so, rather than pass with nothing run. Without Go on Windows,
 cross-compile a package's tests where Go is (`GOOS=windows go test -c`) and
 run the binary on Windows, as [AGENTS.md](AGENTS.md) describes. A test of
@@ -1663,6 +1743,16 @@ Windows binary, makes the same checks but for systemd, tries what `import`
 refuses, and removes the distribution again;
 [scripts/e2e/README.md](scripts/e2e/README.md) has the command.
 
+**Nor can a build on Windows**, since no runner boots the guest. In Git
+Bash on Windows, `scripts/e2e/run.sh windows-build` puts `frostroot.exe`
+through an online build, `vendor`, two offline builds with one SHA-256, a
+failed build and an interrupted one; `cross-host-identical`, in two halves
+on Linux and on Windows, rebuilds one lock offline on both and requires
+one SHA-256 for an Ubuntu tarball and an Ubuntu disk, and for Fedora the
+same listing. The release workflow runs `frostroot.exe version` on a
+Windows runner, and rebuilds the guest image a release publishes and
+checks it against the pin.
+
 What was run for real, release by release since v0.1.0, is recorded in
 [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
@@ -1694,6 +1784,8 @@ What was run for real, release by release since v0.1.0, is recorded in
 | [Fedora plan](docs/superpowers/plans/2026-09-28-frostroot-fedora.md) | The eighteen tasks v0.15 was built from, in three pull requests: the seam, building Fedora, the form. |
 | [WSL 1 spec](docs/superpowers/specs/2026-11-16-frostroot-wsl1.md) | Importing on a Windows without `wsl --import`: the probes of Windows 10 1809, the spike that ended building inside WSL 1, the import experiments, the owner's decisions, and what the implementation found. |
 | [WSL 1 plan](docs/superpowers/plans/2026-11-16-frostroot-wsl1.md) | The twenty tasks `frostroot import` was built from, in five pull requests after the spec's own. |
+| [Windows builder spec](docs/superpowers/specs/2026-11-16-frostroot-windows-builder.md) | `build` on a Windows without WSL: the ways compared, QEMU and the guest image, the launcher, the rules it touches, the spike on Windows 10 1809, and the owner's decisions. |
+| [Windows builder plan](docs/superpowers/plans/2026-11-16-frostroot-windows-builder.md) | The forty-one tasks `build` on Windows was built from, in eight pull requests. |
 | [Mirrors spec](docs/superpowers/specs/2026-12-02-frostroot-mirrors.md) | `[archive]`: a mirror of Ubuntu named once in the recipe and used as it is, the owner's two answers, the lines, the lock's fields, the messages against apt's real words, and the spike that settled them. |
 | [Mirrors plan](docs/superpowers/plans/2026-12-02-frostroot-airgapped-apt.md) | An image from a mirror, smoothly: the journey, where it meets the project's rules, and the tasks it is built from, in three pull requests. |
 | [TUI plan, second round](docs/superpowers/plans/2026-09-18-frostroot-tui-2.md) | What a walk through the interface found, the six tasks v0.9 was built from, and the tasks of v0.10's package picker. |
@@ -1722,8 +1814,12 @@ internal/deb/       Debian formats: control stanzas, Packages indexes, .deb cont
 internal/export/    tarball naming and atomic placement
 internal/paxstrip/  import's copy of a tarball, block by block, without the pax records WSL 1 refuses
 internal/wslapi/    Windows' wslapi.dll: register, configure, run in and unregister a distribution
+internal/transfer/  a set of files as a stream, each with its size and SHA-256, and the receiver that accepts only the names and sizes it was told to expect
+internal/vm/        finding QEMU and checking its version, its command line, the overlay, the per-boot keys and credentials, starting and ending it
+internal/remote/    build on Windows: the guest image's pin and guest fetch, the SSH session to the guest (the only package using golang.org/x/crypto/ssh), and the launcher that runs the Linux build there and brings its outputs back
+guest/              the recipe and the committed lock of the guest image build on Windows boots
 testdata/           recipe fixtures
-scripts/            check.sh (every check before a push), integration.sh, mutate.sh, and wsl.sh/wsl.ps1 to run any of them in WSL from Windows
+scripts/            check.sh (every check before a push), integration.sh, mutate.sh, guest-image.sh (rebuild the guest image and check it against the pin), and wsl.sh/wsl.ps1 to run any of them in WSL from Windows
 scripts/e2e/        real-build scenarios that check themselves: byte identity, what reaches the image, trust, the form in a terminal
 ```
 
