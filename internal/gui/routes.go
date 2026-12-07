@@ -17,8 +17,11 @@ type route struct {
 // routeTable is every route, in one place, so that a test can go over all
 // of them. Only a POST changes anything; a GET only reads.
 func (s *Server) routeTable() []route {
-	return []route{
-		{http.MethodGet, "/", s.page},
+	var routes []route
+	for _, file := range servedPages() {
+		routes = append(routes, route{http.MethodGet, file.path, s.servePage(file)})
+	}
+	return append(routes, []route{
 		{http.MethodGet, "/api/session", s.sessionInfo},
 		{http.MethodGet, "/api/readiness", s.readiness},
 		{http.MethodGet, "/api/images", s.images},
@@ -38,8 +41,9 @@ func (s *Server) routeTable() []route {
 		{http.MethodPost, "/api/jobs/cancel", s.cancelJob},
 		{http.MethodPost, "/api/show", s.showInFolder},
 		{http.MethodGet, "/api/browse", s.browse},
+		{http.MethodPost, "/api/certificates/add", s.addCertificate},
 		{http.MethodPost, "/api/quit", s.quitServer},
-	}
+	}...)
 }
 
 // routes returns the handler that answers the route table.
@@ -53,22 +57,6 @@ func (s *Server) routes() http.Handler {
 		mux.HandleFunc(pattern, r.handle)
 	}
 	return mux
-}
-
-// placeholderPage is what "/" shows until the pages come: the server is
-// driven through its API meanwhile.
-const placeholderPage = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>frostroot</title></head>
-<body><p>frostroot is running. Its pages come in a later version; until
-then the API under /api/ is what answers.</p></body></html>
-`
-
-// page answers "/".
-func (s *Server) page(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if _, err := w.Write([]byte(placeholderPage)); err != nil {
-		s.logger.Printf("writing the page: %v", err)
-	}
 }
 
 // session is what a page learns of the server it talks to.
@@ -234,6 +222,33 @@ func (s *Server) browse(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.writeJSON(w, http.StatusOK, answer)
+}
+
+// addCertificate answers POST /api/certificates/add: the certificate
+// authority in file, a file the picker chose, is copied into the image's
+// certs/ folder as PEM, and the answer is the path the recipe names it by.
+// The recipe is not changed: the page adds the path to the certificates
+// answer, and the write checks it as edit does.
+func (s *Server) addCertificate(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Dir  string `json:"dir"`
+		File string `json:"file"`
+	}
+	if !s.readKnownDir(w, r, &request, func() string { return request.Dir }) {
+		return
+	}
+	if !filepath.IsAbs(request.File) {
+		s.writeError(w, http.StatusBadRequest, "the certificate file is not an absolute path")
+		return
+	}
+	path, err := s.options.Commands.AddCertificate(request.Dir, filepath.Clean(request.File))
+	if err != nil {
+		s.writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	s.writeJSON(w, http.StatusOK, struct {
+		Path string `json:"path"`
+	}{path})
 }
 
 // hasAnySuffix reports whether name ends in one of suffixes.

@@ -304,3 +304,52 @@ func TestLineWriterTellsWholeLines(t *testing.T) {
 		t.Errorf("lines = %q, want %q", lines, want)
 	}
 }
+
+// TestGuiNewImageStartsWithTheGUIDefaults: a new image made in the GUI
+// starts with build-essential, python3 and git ticked and the timezone of
+// the machine it runs on, by the owner's decision; init still starts with
+// no package.
+func TestGuiNewImageStartsWithTheGUIDefaults(t *testing.T) {
+	app, commands := newGuiApp(t, &bytes.Buffer{}, &bytes.Buffer{})
+	app.ReadFile = func(name string) ([]byte, error) {
+		if name == "/etc/timezone" {
+			return []byte("Europe/Istanbul\n"), nil
+		}
+		return nil, os.ErrNotExist
+	}
+	questions, err := commands.Form("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := questions.Values.Strings(form.KeyPackages); !slices.Equal(got, []string{"build-essential", "python3", "git"}) {
+		t.Errorf("a new image's packages = %q, want build-essential, python3 and git", got)
+	}
+	if got := questions.Values.String(form.KeyTimezone); got != "Europe/Istanbul" {
+		t.Errorf("a new image's timezone = %q, want this machine's", got)
+	}
+	if got := form.Defaults(app.host()).Strings(form.KeyPackages); len(got) != 0 {
+		t.Errorf("init's defaults changed too: %q", got)
+	}
+	written, err := commands.WriteAnswers(t.Context(), "", form.Values{form.KeyImageName: "course"})
+	if err != nil || !written.Wrote {
+		t.Fatalf("WriteAnswers = %+v, %v", written, err)
+	}
+	imageRecipe, err := recipe.Load(filepath.Join(written.Image.Dir, recipeFileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(imageRecipe.Packages.Include, []string{"build-essential", "python3", "git"}) || imageRecipe.Locale.Timezone != "Europe/Istanbul" {
+		t.Errorf("the recipe = %+v, want the GUI's defaults", imageRecipe)
+	}
+	unticked, err := commands.WriteAnswers(t.Context(), "", form.Values{form.KeyImageName: "bare", form.KeyPackages: []string{}})
+	if err != nil || !unticked.Wrote {
+		t.Fatalf("WriteAnswers = %+v, %v", unticked, err)
+	}
+	imageRecipe, err = recipe.Load(filepath.Join(unticked.Image.Dir, recipeFileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(imageRecipe.Packages.Include) != 0 {
+		t.Errorf("unticked packages were written: %q", imageRecipe.Packages.Include)
+	}
+}

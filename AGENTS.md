@@ -18,7 +18,8 @@ starts a pinned Linux guest under QEMU, runs the Linux build in it over
 SSH (`internal/remote`'s launcher) and brings the lock and the image back,
 and `import` registers a tarball on a Windows without `wsl --import`.
 `gui` serves the same commands on 127.0.0.1 for a browser
-(`internal/gui`), in the same process; its pages come later.
+(`internal/gui`), in the same process, with its pages embedded in the
+binary (`internal/gui/pages`).
 
 The README's "Layout" section maps the packages.
 
@@ -151,6 +152,8 @@ Hand-typed alternatives break in ways that are easy to miss:
     too, by hand, since CI never runs them
   - `[archive]`, what `build` asks a mirror, the lock check's source
     lines, or a new built-in URL: `mirror`
+  - the pages or the server (`internal/gui`, `gui` in `internal/cli`):
+    `gui`
 - A new recipe field needs a form field, a mapping in `FromRecipe` and
   `ToRecipe`, and a line in the recipe template in `internal/cli/init.go`.
   Otherwise `edit` silently drops it. `TestRecipeRoundTrip` and

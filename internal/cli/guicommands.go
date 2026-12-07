@@ -468,11 +468,30 @@ func (c *guiCommands) OpenFolder(dir string) (gui.Image, error) {
 	return c.describeImage(dir), nil
 }
 
+// guiDefaultPackages returns the packages a new image made in the GUI
+// starts with ticked, by the owner's decision of 2026-12-04: init starts
+// with none, the GUI with what a course's first lab needs. They are names
+// of Ubuntu's catalog; a switch to Fedora keeps python3 and git, which
+// Fedora's catalog has too, as it keeps any selection.
+func guiDefaultPackages() []string {
+	return []string{"build-essential", "python3", "git"}
+}
+
+// newImageValues returns the answers a new image made in the GUI starts
+// from: init's, which take the timezone from this machine as init does,
+// with guiDefaultPackages ticked. The person can untick each one.
+func newImageValues(host form.Host) form.Values {
+	values := form.Defaults(host)
+	values[form.KeyPackages] = guiDefaultPackages()
+	return values
+}
+
 // startingValues returns the answers the form starts from: the recipe's in
-// dir, as edit starts, or a new image's, as init does.
+// dir, as edit starts, or a new image's, as init does with the GUI's
+// defaults.
 func (c *guiCommands) startingValues(app *App, dir string) (form.Values, error) {
 	if dir == "" {
-		return form.Defaults(app.host()), nil
+		return newImageValues(app.host()), nil
 	}
 	imageRecipe, err := app.readRecipe(false)
 	if err != nil {
