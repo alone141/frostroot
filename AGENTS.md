@@ -17,6 +17,8 @@ from those files byte for byte. Builds need Linux: on Windows, `build`
 starts a pinned Linux guest under QEMU, runs the Linux build in it over
 SSH (`internal/remote`'s launcher) and brings the lock and the image back,
 and `import` registers a tarball on a Windows without `wsl --import`.
+`gui` serves the same commands on 127.0.0.1 for a browser
+(`internal/gui`), in the same process; its pages come later.
 
 The README's "Layout" section maps the packages.
 
@@ -290,6 +292,10 @@ Hand-typed alternatives break in ways that are easy to miss:
   and the words, and prints what the body tells its sink through
   `lineSink` or the full-screen view. A body installs no signal handler
   and changes nothing of the process: `TestBuildTwiceInOneProcess`.
+  `frostroot gui` runs the same bodies through `guiCommands`
+  (`internal/cli/guicommands.go`), each on a copy of the App made for its
+  folder, with `guiSink` turning what they tell into a page's events. A
+  change to what a command does is made in the command, never there.
 - `build` never prompts. Results go to stdout; warnings and progress go to
   stderr. The line that a mirror is used unverified, and the note that it
   has no `-security`, are information on stderr and never change the exit
