@@ -649,6 +649,7 @@ under `/api/` answers, which is how the tests and `curl` drive it.
 | `POST /api/jobs/cancel` | ends the job's context, or says why it cannot |
 | `GET /api/job`, `GET /api/events` | the job, and its events as server-sent events |
 | `GET /api/browse?dir=&files=` | the folders, and the files of the kinds asked for, to pick from |
+| `POST /api/certificates/add` `{dir, file}` | copies the certificate in `file`, PEM or DER, into the image's `certs/` as PEM, and answers the path the recipe names it by; the recipe is not changed |
 | `POST /api/show` `{dir, file}` | opens the file manager there, unless started with `--no-browser` |
 | `POST /api/quit` | stops the server |
 

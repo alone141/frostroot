@@ -38,6 +38,7 @@ func (s *Server) routeTable() []route {
 		{http.MethodPost, "/api/jobs/cancel", s.cancelJob},
 		{http.MethodPost, "/api/show", s.showInFolder},
 		{http.MethodGet, "/api/browse", s.browse},
+		{http.MethodPost, "/api/certificates/add", s.addCertificate},
 		{http.MethodPost, "/api/quit", s.quitServer},
 	}
 }
@@ -234,6 +235,33 @@ func (s *Server) browse(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.writeJSON(w, http.StatusOK, answer)
+}
+
+// addCertificate answers POST /api/certificates/add: the certificate
+// authority in file, a file the picker chose, is copied into the image's
+// certs/ folder as PEM, and the answer is the path the recipe names it by.
+// The recipe is not changed: the page adds the path to the certificates
+// answer, and the write checks it as edit does.
+func (s *Server) addCertificate(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Dir  string `json:"dir"`
+		File string `json:"file"`
+	}
+	if !s.readKnownDir(w, r, &request, func() string { return request.Dir }) {
+		return
+	}
+	if !filepath.IsAbs(request.File) {
+		s.writeError(w, http.StatusBadRequest, "the certificate file is not an absolute path")
+		return
+	}
+	path, err := s.options.Commands.AddCertificate(request.Dir, filepath.Clean(request.File))
+	if err != nil {
+		s.writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	s.writeJSON(w, http.StatusOK, struct {
+		Path string `json:"path"`
+	}{path})
 }
 
 // hasAnySuffix reports whether name ends in one of suffixes.

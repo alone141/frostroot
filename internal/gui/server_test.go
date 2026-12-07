@@ -53,7 +53,7 @@ func (f *fakeCommands) called() []string {
 }
 
 // mutatingCalls are the calls that change something.
-var mutatingCalls = []string{"OpenFolder", "WriteAnswers", "Build", "Vendor", "GuestFetch", "Import", "ShowInFolder"}
+var mutatingCalls = []string{"OpenFolder", "WriteAnswers", "Build", "Vendor", "GuestFetch", "Import", "ShowInFolder", "AddCertificate"}
 
 // changed returns the calls so far that change something.
 func (f *fakeCommands) changed() []string {
@@ -142,6 +142,11 @@ func (f *fakeCommands) Import(ctx context.Context, _ ImportRequest, report func(
 func (f *fakeCommands) ShowInFolder(string) error {
 	f.record("ShowInFolder")
 	return nil
+}
+
+func (f *fakeCommands) AddCertificate(string, string) (string, error) {
+	f.record("AddCertificate")
+	return "certs/proxy.pem", nil
 }
 
 // testServer is a server with fake commands, its log, and its clock.
@@ -297,6 +302,7 @@ var exampleBody = map[string]string{
 	"/api/jobs/import":      `{"dir":` + knownDirJSON + `,"name":"lab"}`,
 	"/api/jobs/cancel":      `{}`,
 	"/api/show":             `{"dir":` + knownDirJSON + `}`,
+	"/api/certificates/add": `{"dir":` + knownDirJSON + `,"file":` + knownDirJSON + `}`,
 	"/api/quit":             `{}`,
 }
 

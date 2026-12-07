@@ -265,3 +265,40 @@ func TestQuitWaitsForNoJob(t *testing.T) {
 	}
 	<-server.quit
 }
+
+// TestAddCertificateNeedsAKnownImageAndAFile: a certificate is copied only
+// into an image the GUI knows, and only from a file named by its whole
+// path; the answer is the path the recipe names it by.
+func TestAddCertificateNeedsAKnownImageAndAFile(t *testing.T) {
+	server := newTestServer(t, &fakeCommands{})
+	for body, want := range map[string]int{
+		`{"dir":` + knownDirJSON + `,"file":` + knownDirJSON + `}`: http.StatusOK,
+		`{"dir":` + knownDirJSON + `,"file":"proxy.pem"}`:          http.StatusBadRequest,
+		`{"dir":` + knownDirJSON + `,"file":""}`:                   http.StatusBadRequest,
+		`{"dir":"/images/other","file":` + knownDirJSON + `}`:      http.StatusNotFound,
+		`{"dir":` + knownDirJSON + `,"file":"x","more":1}`:         http.StatusBadRequest,
+	} {
+		response := server.do(t, request{method: http.MethodPost, target: "/api/certificates/add", body: body})
+		answer := readBody(t, response)
+		if response.StatusCode != want {
+			t.Errorf("POST /api/certificates/add %s = %d, want %d", body, response.StatusCode, want)
+		}
+		if want == http.StatusOK {
+			var added struct {
+				Path string `json:"path"`
+			}
+			if err := json.Unmarshal([]byte(answer), &added); err != nil || added.Path != "certs/proxy.pem" {
+				t.Errorf("the answer = %s, want the path", answer)
+			}
+		}
+	}
+	added := 0
+	for _, call := range server.commands.called() {
+		if call == "AddCertificate" {
+			added++
+		}
+	}
+	if added != 1 {
+		t.Errorf("AddCertificate ran %d times, want 1", added)
+	}
+}

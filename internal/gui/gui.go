@@ -48,6 +48,10 @@ type Commands interface {
 	// ShowInFolder opens the file manager at path, on the machine the server
 	// runs on.
 	ShowInFolder(path string) error
+	// AddCertificate copies the certificate authority in file, PEM or DER,
+	// into dir's certs/ folder as PEM, and returns the path, relative to dir,
+	// that the recipe's certificates name it by. It changes no recipe.
+	AddCertificate(dir, file string) (string, error)
 }
 
 // Readiness is what a build needs of this host and whether it has it.
