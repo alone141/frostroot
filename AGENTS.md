@@ -335,6 +335,10 @@ Hand-typed alternatives break in ways that are easy to miss:
   the Charm libraries in `tui`, zstd and xz in `deb` and `index`, go-toml
   in `recipe`, `golang.org/x/crypto/ssh` in `remote`.
 - `builder` doesn't import `index`, and `pool` doesn't import `builder`.
+- `gui` imports only `form`; the Charm libraries, go-toml, zstd, xz and
+  `x/crypto/ssh` stay where they are. It defines `Commands`, which `cli`
+  implements with the commands' bodies, and decides nothing itself;
+  `TestImportsOnlyFormAndTheStandardLibrary` holds the boundary.
 - `deb`, `pgp`, `pki`, `distro`, `export`, `textdiff`, `paxstrip`,
   `wslapi` and `vm` import no other frostroot package. `deb`, `pgp`, `pki`,
   `paxstrip` and `wslapi` know nothing of recipes and hold no policy.
