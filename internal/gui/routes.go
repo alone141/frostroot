@@ -17,8 +17,11 @@ type route struct {
 // routeTable is every route, in one place, so that a test can go over all
 // of them. Only a POST changes anything; a GET only reads.
 func (s *Server) routeTable() []route {
-	return []route{
-		{http.MethodGet, "/", s.page},
+	var routes []route
+	for _, file := range servedPages() {
+		routes = append(routes, route{http.MethodGet, file.path, s.servePage(file)})
+	}
+	return append(routes, []route{
 		{http.MethodGet, "/api/session", s.sessionInfo},
 		{http.MethodGet, "/api/readiness", s.readiness},
 		{http.MethodGet, "/api/images", s.images},
@@ -40,7 +43,7 @@ func (s *Server) routeTable() []route {
 		{http.MethodGet, "/api/browse", s.browse},
 		{http.MethodPost, "/api/certificates/add", s.addCertificate},
 		{http.MethodPost, "/api/quit", s.quitServer},
-	}
+	}...)
 }
 
 // routes returns the handler that answers the route table.
@@ -54,22 +57,6 @@ func (s *Server) routes() http.Handler {
 		mux.HandleFunc(pattern, r.handle)
 	}
 	return mux
-}
-
-// placeholderPage is what "/" shows until the pages come: the server is
-// driven through its API meanwhile.
-const placeholderPage = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>frostroot</title></head>
-<body><p>frostroot is running. Its pages come in a later version; until
-then the API under /api/ is what answers.</p></body></html>
-`
-
-// page answers "/".
-func (s *Server) page(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if _, err := w.Write([]byte(placeholderPage)); err != nil {
-		s.logger.Printf("writing the page: %v", err)
-	}
 }
 
 // session is what a page learns of the server it talks to.

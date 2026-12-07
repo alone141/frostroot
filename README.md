@@ -560,7 +560,7 @@ does not read from the file. WSL 1 starts no systemd.
 | `frostroot build --offline [--keep-work] [--plain]` | Rebuilds the image from `frostroot.lock` and `vendor/debs/` or `vendor/rpms/`, without the network. Fails unless the result has exactly the lock's packages. The lock is read, not written. A disk recipe's rebuild makes the same image, byte for byte. |
 | `frostroot import NAME INSTALL-DIR TARBALL` | On Windows, as `frostroot-windows-amd64.exe`: registers `TARBALL` as the WSL distribution `NAME` with its file system in `INSTALL-DIR`, as `wsl --import` does, for a Windows without it (Windows 10 before version 1903, or a machine with only WSL 1). `INSTALL-DIR` must be new or empty. Registers a copy, written beside `INSTALL-DIR` and removed afterwards, without the pax records `SCHILY.xattr.system.posix_acl_*`, which WSL 1 refuses; runs a copy of itself from `INSTALL-DIR` while it does, since Windows puts the file system beside the program that registers it; then makes the user `/etc/wsl.conf` names in the image the default (root when it names none). Never prompts. A failed or interrupted import leaves nothing registered, and removes `INSTALL-DIR` if it made it. Off Windows it exits 1. |
 | `frostroot guest fetch [--from FILE] [--ca-bundle FILE] [--insecure]` | Downloads the Linux guest image this frostroot pins into `%LOCALAPPDATA%\frostroot\guest\`, or `~/.cache/frostroot/guest/` off Windows, for `build` on Windows to run in (see [The guest image](#the-guest-image)). Checks the compressed download and the image against the pinned sizes and SHA-256s before the image takes its name; a failed or interrupted fetch leaves nothing. Keeps an image already there with the pinned checksum. `--from` takes the compressed image from a file instead, without the network. Runs on Windows and Linux. |
-| `frostroot gui [--port PORT] [--no-browser]` | Serves frostroot at `127.0.0.1` on a random port and opens the default browser there; see [The local server](#the-local-server-frostroot-gui). It runs what `init`, `edit`, `build`, `vendor`, `guest fetch` and `import` run, in the same process, one job at a time. A second `frostroot gui` opens the browser at the server that runs. Stops on Quit, or after 10 minutes with no page, no job and no request. Its pages come in a later version; until then the API answers. |
+| `frostroot gui [--port PORT] [--no-browser]` | Serves frostroot at `127.0.0.1` on a random port and opens the default browser there; see [The local server](#the-local-server-frostroot-gui). It runs what `init`, `edit`, `build`, `vendor`, `guest fetch` and `import` run, in the same process, one job at a time. A second `frostroot gui` opens the browser at the server that runs. Stops on Quit, or after 10 minutes with no page, no job and no request. Its pages are in the binary; a new image starts with build-essential, python3 and git ticked. |
 | `frostroot version` | Prints the version and the commit it was built from. |
 
 All of them but `import`, `guest fetch` and `gui` work on the recipe in the current directory. `--plain` asks for
@@ -601,8 +601,29 @@ before anything is fetched.
 
 `frostroot gui` is frostroot for someone who has never opened a terminal:
 a small server on this machine, in the same binary, which a browser talks
-to. Its pages come in a later version. Until then `/` says so, and the API
-under `/api/` answers, which is how the tests and `curl` drive it.
+to. Its pages are embedded in the binary: one page, its stylesheet and its
+script, plain HTML, CSS and JavaScript that need nothing from the network
+and work in current Chrome, Edge and Firefox. They draw every screen from
+the API under `/api/`, which is also how the tests, the `gui` scenario and
+`curl` drive it.
+
+- **What the pages do.** Home lists the images and says whether this
+  machine can build; when it cannot, it shows the first thing missing, as
+  `build` finds it. New image asks `init`'s questions, from the form itself,
+  with the name, the user and the packages in sight and the rest folded
+  under a summary of its answers; a question the page cannot draw is still
+  shown, under More. An image's page builds it, makes it rebuildable
+  offline (`vendor`), rebuilds it exactly (`build --offline`), imports it
+  into WSL on Windows, and changes it (`edit`). A running job shows its
+  steps and phases as they happen, with frostroot's own lines under
+  Details, and keeps running when the page is closed. A failure shows the
+  screen for its kind: a fix where there is one, frostroot's own words
+  always.
+- **Its defaults.** A new image starts from `init`'s answers with
+  build-essential, python3 and git ticked; each can be unticked. The
+  timezone is this machine's, as `init` reads it. A certificate file chosen
+  for an image, PEM or DER, is copied into its `certs/` folder as PEM, and
+  the recipe names it there.
 
 - **Where it listens.** `127.0.0.1` only, at a random port, or `--port`.
   On a build machine without a desktop, forward the port:
@@ -636,6 +657,7 @@ under `/api/` answers, which is how the tests and `curl` drive it.
 
 | Route | What it answers |
 |---|---|
+| `GET /`, `GET /frostroot.css`, `GET /frostroot.js` | the page, its stylesheet and its script, from the binary |
 | `GET /api/session` | the version, and whether Show in folder is offered |
 | `GET /api/readiness` | whether this host can build, and the first thing it lacks |
 | `GET /api/images`, `GET /api/image?dir=` | the images the GUI knows: the recipe, whether it is built, locked and vendored |
@@ -1857,7 +1879,7 @@ What was run for real, release by release since v0.1.0, is recorded in
 ```
 cmd/frostroot/      main
 internal/cli/       init, edit, capture, validate, build, vendor, import, guest, gui, version; flags, exit codes, the plain line interface, and the commands gui serves
-internal/gui/       the local server of frostroot gui: its token, cookie, Host and Origin checks, its routes, and the one job it runs (imports only form)
+internal/gui/       the local server of frostroot gui: its token, cookie, Host and Origin checks, its routes, the one job it runs, and its embedded pages in pages/ (imports only form)
 internal/capture/   reading an installed system: packages asked for, user, locale, and the report of the gaps
 internal/form/      the questions as data: fields and the families that ask them, each family's package catalog, timezones, locales, recipe mapping, what a package search needs of an index
 internal/index/     what the form searches: the archive's Packages files, a Fedora release's primary metadata and PyPI's simple index, fetched, checked, reduced, cached and searched, and PyPI summaries one at a time

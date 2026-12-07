@@ -18,7 +18,8 @@ starts a pinned Linux guest under QEMU, runs the Linux build in it over
 SSH (`internal/remote`'s launcher) and brings the lock and the image back,
 and `import` registers a tarball on a Windows without `wsl --import`.
 `gui` serves the same commands on 127.0.0.1 for a browser
-(`internal/gui`), in the same process; its pages come later.
+(`internal/gui`), in the same process, with its pages embedded in the
+binary (`internal/gui/pages`).
 
 The README's "Layout" section maps the packages.
 

@@ -21,8 +21,13 @@ const guiUsageText = `usage: frostroot gui [--port PORT] [--no-browser]
 Serve frostroot on this machine for a browser, and open the default browser
 at it: a server at 127.0.0.1 on a random port, which runs what init, edit,
 build, vendor, guest fetch and import run, in this process, one job at a
-time. Its pages come in a later version of frostroot; until then the page
-at the address says so, and the API under /api/ answers.
+time. Its pages are in this binary and need nothing from the network; they
+work in current Chrome, Edge and Firefox. The API under /api/ answers too.
+
+A new image starts from init's answers with build-essential, python3 and
+git ticked, and the timezone of this machine as init reads it. A
+certificate file chosen for an image is copied into its certs/ folder, as
+PEM.
 
 The address it opens carries a token, once: the server swaps it for a
 cookie and answers nothing without that cookie, nothing whose Host is not
