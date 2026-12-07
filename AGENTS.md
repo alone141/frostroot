@@ -152,6 +152,8 @@ Hand-typed alternatives break in ways that are easy to miss:
     too, by hand, since CI never runs them
   - `[archive]`, what `build` asks a mirror, the lock check's source
     lines, or a new built-in URL: `mirror`
+  - the pages or the server (`internal/gui`, `gui` in `internal/cli`):
+    `gui`
 - A new recipe field needs a form field, a mapping in `FromRecipe` and
   `ToRecipe`, and a line in the recipe template in `internal/cli/init.go`.
   Otherwise `edit` silently drops it. `TestRecipeRoundTrip` and
