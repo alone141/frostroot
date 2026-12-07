@@ -3,9 +3,12 @@ package gui
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -170,8 +173,19 @@ func newTestServer(t *testing.T, commands *fakeCommands) testServer {
 	return testServer{Server: server, commands: commands, log: logged}
 }
 
-// knownDir is the image folder the test servers know.
-const knownDir = "/images/lab"
+// knownDir is the image folder the test servers know, an absolute path on
+// the system the test runs on, and knownDirJSON the same as a JSON string.
+var knownDir, knownDirJSON = func() (string, string) {
+	dir := "/images/lab"
+	if runtime.GOOS == "windows" {
+		dir = `C:\images\lab`
+	}
+	quoted, err := json.Marshal(dir)
+	if err != nil {
+		panic(err)
+	}
+	return dir, string(quoted)
+}()
 
 // lockedWriter is a writer several goroutines may write to.
 type lockedWriter struct {
@@ -261,7 +275,7 @@ func everyRoute(s testServer) []request {
 func exampleTarget(path string) string {
 	switch path {
 	case "/api/image", "/api/form":
-		return path + "?dir=" + knownDir
+		return path + "?dir=" + url.QueryEscape(knownDir)
 	case "/api/browse":
 		return path + "?dir="
 	}
@@ -272,15 +286,15 @@ func exampleTarget(path string) string {
 var exampleBody = map[string]string{
 	"/api/images/open":      `{"dir":"/elsewhere"}`,
 	"/api/images/new":       `{"answers":{}}`,
-	"/api/images/write":     `{"dir":"` + knownDir + `","answers":{}}`,
-	"/api/form/check":       `{"dir":"` + knownDir + `","answers":{}}`,
-	"/api/search":           `{"dir":"` + knownDir + `","answers":{},"field":"other_packages","query":"git"}`,
-	"/api/jobs/build":       `{"dir":"` + knownDir + `"}`,
-	"/api/jobs/vendor":      `{"dir":"` + knownDir + `"}`,
+	"/api/images/write":     `{"dir":` + knownDirJSON + `,"answers":{}}`,
+	"/api/form/check":       `{"dir":` + knownDirJSON + `,"answers":{}}`,
+	"/api/search":           `{"dir":` + knownDirJSON + `,"answers":{},"field":"other_packages","query":"git"}`,
+	"/api/jobs/build":       `{"dir":` + knownDirJSON + `}`,
+	"/api/jobs/vendor":      `{"dir":` + knownDirJSON + `}`,
 	"/api/jobs/guest-fetch": `{}`,
-	"/api/jobs/import":      `{"dir":"` + knownDir + `","name":"lab"}`,
+	"/api/jobs/import":      `{"dir":` + knownDirJSON + `,"name":"lab"}`,
 	"/api/jobs/cancel":      `{}`,
-	"/api/show":             `{"dir":"` + knownDir + `"}`,
+	"/api/show":             `{"dir":` + knownDirJSON + `}`,
 	"/api/quit":             `{}`,
 }
 

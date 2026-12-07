@@ -11,6 +11,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"sync"
 	"time"
 )
 
@@ -72,7 +73,8 @@ type Server struct {
 	handler        http.Handler
 	jobs           *jobs
 	// quit is closed when a page asks the server to stop.
-	quit chan struct{}
+	quit     chan struct{}
+	quitOnce sync.Once
 }
 
 // New returns the server for options, with fresh secrets.

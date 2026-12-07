@@ -49,16 +49,16 @@ func decodeJob(t *testing.T, response *http.Response) (Job, string) {
 func TestASecondJobIsRefusedNamingTheFirst(t *testing.T) {
 	commands := &fakeCommands{release: make(chan struct{}), jobOutcome: Outcome{Result: &Result{}}}
 	server := newTestServer(t, commands)
-	response := server.do(t, request{method: http.MethodPost, target: "/api/jobs/build", body: `{"dir":"` + knownDir + `"}`})
+	response := server.do(t, request{method: http.MethodPost, target: "/api/jobs/build", body: `{"dir":` + knownDirJSON + `}`})
 	job, refusal := decodeJob(t, response)
 	if response.StatusCode != http.StatusAccepted || job.Name != JobBuild || job.State != JobRunning || refusal != "" {
 		t.Fatalf("the first build = %d %+v %q, want 202 and a running build", response.StatusCode, job, refusal)
 	}
 	for _, second := range []request{
-		{method: http.MethodPost, target: "/api/jobs/vendor", body: `{"dir":"` + knownDir + `"}`},
-		{method: http.MethodPost, target: "/api/jobs/build", body: `{"dir":"` + knownDir + `","offline":true}`},
+		{method: http.MethodPost, target: "/api/jobs/vendor", body: `{"dir":` + knownDirJSON + `}`},
+		{method: http.MethodPost, target: "/api/jobs/build", body: `{"dir":` + knownDirJSON + `,"offline":true}`},
 		{method: http.MethodPost, target: "/api/jobs/guest-fetch", body: `{}`},
-		{method: http.MethodPost, target: "/api/jobs/import", body: `{"dir":"` + knownDir + `","name":"lab"}`},
+		{method: http.MethodPost, target: "/api/jobs/import", body: `{"dir":` + knownDirJSON + `,"name":"lab"}`},
 	} {
 		response := server.do(t, second)
 		job, refusal := decodeJob(t, response)
@@ -71,7 +71,7 @@ func TestASecondJobIsRefusedNamingTheFirst(t *testing.T) {
 	if calls := commands.called(); slices.Index(calls, "Build") < 0 || slices.Contains(calls, "Vendor") || slices.Contains(calls, "GuestFetch") || slices.Contains(calls, "Import") {
 		t.Errorf("calls = %v, want the one build", calls)
 	}
-	response = server.do(t, request{method: http.MethodPost, target: "/api/jobs/vendor", body: `{"dir":"` + knownDir + `"}`})
+	response = server.do(t, request{method: http.MethodPost, target: "/api/jobs/vendor", body: `{"dir":` + knownDirJSON + `}`})
 	if job, _ := decodeJob(t, response); response.StatusCode != http.StatusAccepted || job.Name != JobVendor {
 		t.Errorf("vendor after the build = %d %+v, want 202", response.StatusCode, job)
 	}
@@ -89,7 +89,7 @@ func TestAJobNeedsAnImageTheGUIKnows(t *testing.T) {
 			t.Errorf("POST /api/jobs/build %s = %d, want 404", body, response.StatusCode)
 		}
 	}
-	response := server.do(t, request{method: http.MethodPost, target: "/api/jobs/build", body: `{"dir":"` + knownDir + `","flags":"--insecure"}`})
+	response := server.do(t, request{method: http.MethodPost, target: "/api/jobs/build", body: `{"dir":` + knownDirJSON + `,"flags":"--insecure"}`})
 	readBody(t, response)
 	if response.StatusCode != http.StatusBadRequest {
 		t.Errorf("POST /api/jobs/build with an unknown field = %d, want 400", response.StatusCode)
@@ -104,7 +104,7 @@ func TestAJobNeedsAnImageTheGUIKnows(t *testing.T) {
 func TestCancelEndsTheJobsContext(t *testing.T) {
 	commands := &fakeCommands{release: make(chan struct{}), started: make(chan struct{})}
 	server := newTestServer(t, commands)
-	readBody(t, server.do(t, request{method: http.MethodPost, target: "/api/jobs/build", body: `{"dir":"` + knownDir + `"}`}))
+	readBody(t, server.do(t, request{method: http.MethodPost, target: "/api/jobs/build", body: `{"dir":` + knownDirJSON + `}`}))
 	<-commands.started
 	response := server.do(t, request{method: http.MethodPost, target: "/api/jobs/cancel"})
 	job, refusal := decodeJob(t, response)
@@ -132,7 +132,7 @@ func TestCancelSaysWhenTheJobCannotBeStopped(t *testing.T) {
 		jobOutcome: Outcome{Result: &Result{Name: "lab"}},
 	}
 	server := newTestServer(t, commands)
-	readBody(t, server.do(t, request{method: http.MethodPost, target: "/api/jobs/import", body: `{"dir":"` + knownDir + `","name":"lab"}`}))
+	readBody(t, server.do(t, request{method: http.MethodPost, target: "/api/jobs/import", body: `{"dir":` + knownDirJSON + `,"name":"lab"}`}))
 	<-commands.started
 	response := server.do(t, request{method: http.MethodPost, target: "/api/jobs/cancel"})
 	job, refusal := decodeJob(t, response)
@@ -212,7 +212,7 @@ var buildEvents = []Event{
 func TestALatePageGetsTheState(t *testing.T) {
 	commands := &fakeCommands{jobEvents: buildEvents, jobOutcome: Outcome{Result: &Result{Output: "/images/lab/dist/lab.tar.gz", Noun: "tarball"}}}
 	server := newTestServer(t, commands)
-	readBody(t, server.do(t, request{method: http.MethodPost, target: "/api/jobs/build", body: `{"dir":"` + knownDir + `"}`}))
+	readBody(t, server.do(t, request{method: http.MethodPost, target: "/api/jobs/build", body: `{"dir":` + knownDirJSON + `}`}))
 	waitForJob(t, server)
 	response := server.do(t, request{method: http.MethodGet, target: "/api/events", ctx: stoppedContext()})
 	if got := response.Header.Get("Content-Type"); response.StatusCode != http.StatusOK || got != "text/event-stream" {
@@ -304,7 +304,7 @@ func TestEventsReachEveryConnectedPage(t *testing.T) {
 	if idle := server.jobs.idleFor(); idle != 0 {
 		t.Errorf("idle for %v with two pages, want 0", idle)
 	}
-	readBody(t, server.do(t, request{method: http.MethodPost, target: "/api/jobs/build", body: `{"dir":"` + knownDir + `"}`}))
+	readBody(t, server.do(t, request{method: http.MethodPost, target: "/api/jobs/build", body: `{"dir":` + knownDirJSON + `}`}))
 	close(commands.release)
 	ended := func(events []streamedEvent) bool {
 		last := events[len(events)-1].event
@@ -335,7 +335,7 @@ func TestEachFailureKindArrivesAsItsKind(t *testing.T) {
 		t.Run(string(kind), func(t *testing.T) {
 			failure := &Failure{Kind: kind, ExitCode: 1, Message: "what frostroot said", Missing: []string{"nosuchpackage"}}
 			server := newTestServer(t, &fakeCommands{jobOutcome: Outcome{Failure: failure}})
-			readBody(t, server.do(t, request{method: http.MethodPost, target: "/api/jobs/build", body: `{"dir":"` + knownDir + `"}`}))
+			readBody(t, server.do(t, request{method: http.MethodPost, target: "/api/jobs/build", body: `{"dir":` + knownDirJSON + `}`}))
 			waitForJob(t, server)
 			job, _ := decodeJob(t, server.do(t, request{method: http.MethodGet, target: "/api/job"}))
 			if job.State != JobFailed || job.Outcome == nil || job.Outcome.Failure == nil || job.Outcome.Failure.Kind != kind || job.Outcome.Failure.Missing[0] != "nosuchpackage" {

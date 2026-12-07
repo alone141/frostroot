@@ -64,6 +64,13 @@ func (j *jobs) runningLocked() *Job {
 	return j.current
 }
 
+// runningJob returns a copy of the job that runs, or nil.
+func (j *jobs) runningJob() *Job {
+	j.mutex.Lock()
+	defer j.mutex.Unlock()
+	return copyJob(j.runningLocked())
+}
+
 // snapshot returns a copy of the current job, or nil before the first.
 func (j *jobs) snapshot() *Job {
 	j.mutex.Lock()
