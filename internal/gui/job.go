@@ -29,7 +29,9 @@ type jobs struct {
 	kept    []Event
 	cancel  context.CancelFunc
 	// done is closed when the current job has returned.
-	done        chan struct{}
+	done chan struct{}
+	// closed is true once the server stops: no job starts after it.
+	closed      bool
 	subscribers map[*subscriber]struct{}
 	// lastActive is when a request last came, a page last left, or a job
 	// last ended.
@@ -90,9 +92,14 @@ func copyJob(job *Job) *Job {
 
 // start runs work as the one job, in its own goroutine, under ctx, which
 // is the server's and not a request's: closing the page does not stop it.
-// When a job already runs, it starts nothing and returns that job.
+// When a job already runs, it starts nothing and returns that job; once the
+// server stops, it starts nothing and returns neither.
 func (j *jobs) start(ctx context.Context, name JobName, dir string, work func(ctx context.Context, report func(Event)) Outcome) (started *Job, running *Job) {
 	j.mutex.Lock()
+	if j.closed {
+		j.mutex.Unlock()
+		return nil, nil
+	}
 	if running := j.runningLocked(); running != nil {
 		defer j.mutex.Unlock()
 		return nil, copyJob(running)
@@ -150,6 +157,24 @@ func (j *jobs) cancelRunning() (*Job, bool) {
 		j.publishJobLocked()
 	}
 	return copyJob(running), true
+}
+
+// stopAndWait ends the context of the job that runs, if any, and waits for
+// it to return, however long its cleanup takes: the server does not leave
+// mmdebstrap or a guest behind when it stops.
+func (j *jobs) stopAndWait() {
+	j.mutex.Lock()
+	j.closed = true
+	done := j.done
+	if running := j.runningLocked(); running != nil && running.State == JobRunning {
+		running.State = JobStopping
+		j.cancel()
+		j.publishJobLocked()
+	}
+	j.mutex.Unlock()
+	if done != nil {
+		<-done
+	}
 }
 
 // report is what the job tells its events through.

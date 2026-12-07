@@ -57,6 +57,10 @@ func (s *Server) startJob(w http.ResponseWriter, name JobName, dir string, work 
 	// The server's context, not the request's: closing the page does not
 	// stop a fifteen-minute build.
 	started, running := s.jobs.start(context.Background(), name, dir, work)
+	if started == nil && running == nil {
+		s.writeError(w, http.StatusServiceUnavailable, "frostroot is stopping")
+		return
+	}
 	if running != nil {
 		message := fmt.Sprintf("%s is running; one job runs at a time", jobNoun[running.Name])
 		if running.Dir != "" {
@@ -180,6 +184,8 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	for {
 		select {
 		case <-r.Context().Done():
+			return
+		case <-s.stopping:
 			return
 		case <-page.dropped:
 			return // it reconnects and is given what it missed

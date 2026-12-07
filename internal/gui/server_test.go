@@ -149,6 +149,8 @@ type testServer struct {
 	*Server
 	commands *fakeCommands
 	log      *bytes.Buffer
+	// address is the server's own host and port, when it is not ownHost.
+	address string
 }
 
 // newTestServer returns a server on testPort with commands, which knows
@@ -202,9 +204,6 @@ func (w *lockedWriter) Write(data []byte) (int, error) {
 // ownHost is the Host the server answers to.
 var ownHost = "127.0.0.1:41234"
 
-// ownOrigin is the Origin a POST of the server's own pages carries.
-var ownOrigin = "http://127.0.0.1:41234"
-
 // request builds a request to the server: from its own page, with the
 // session, unless the test takes them away.
 type request struct {
@@ -219,9 +218,12 @@ func (s testServer) do(t *testing.T, req request) *http.Response {
 	t.Helper()
 	if req.host == "" {
 		req.host = ownHost
+		if s.address != "" {
+			req.host = s.address
+		}
 	}
 	if req.origin == "" && req.method == http.MethodPost {
-		req.origin = ownOrigin
+		req.origin = "http://" + req.host
 	}
 	if req.body == "" && req.method == http.MethodPost {
 		req.body = "{}"

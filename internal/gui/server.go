@@ -75,6 +75,10 @@ type Server struct {
 	// quit is closed when a page asks the server to stop.
 	quit     chan struct{}
 	quitOnce sync.Once
+	// stopping is closed when Serve stops, which ends every event stream:
+	// a stream never ends on its own.
+	stopping chan struct{}
+	stopOnce sync.Once
 }
 
 // New returns the server for options, with fresh secrets.
@@ -123,6 +127,7 @@ func New(options Options) (*Server, error) {
 		logger:     log.New(logOutput, "frostroot gui: ", 0),
 		jobs:       newJobs(options.Now),
 		quit:       make(chan struct{}),
+		stopping:   make(chan struct{}),
 	}
 	s.handler = s.guard(s.routes())
 	return s, nil
