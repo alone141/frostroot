@@ -16,6 +16,13 @@ func (s *Server) routeTable() []route {
 	return []route{
 		{http.MethodGet, "/", s.page},
 		{http.MethodGet, "/api/session", s.sessionInfo},
+		{http.MethodGet, "/api/job", s.currentJob},
+		{http.MethodGet, "/api/events", s.events},
+		{http.MethodPost, "/api/jobs/build", s.startBuild},
+		{http.MethodPost, "/api/jobs/vendor", s.startVendor},
+		{http.MethodPost, "/api/jobs/guest-fetch", s.startGuestFetch},
+		{http.MethodPost, "/api/jobs/import", s.startImport},
+		{http.MethodPost, "/api/jobs/cancel", s.cancelJob},
 	}
 }
 

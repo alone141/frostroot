@@ -371,6 +371,9 @@ func TestNoGetChangesAnything(t *testing.T) {
 	if changed := server.commands.changed(); len(changed) > 0 {
 		t.Errorf("GETs changed something: %v", changed)
 	}
+	if server.jobs.snapshot() != nil {
+		t.Error("a GET started a job")
+	}
 	select {
 	case <-server.quit:
 		t.Error("a GET stopped the server")
