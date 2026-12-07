@@ -425,7 +425,9 @@ frostroot init
 `init` opens a form. Six pages, each a few questions: the image name, the
 distribution (Ubuntu or [Fedora](#fedora)) and its release; the user name
 and whether it gets passwordless sudo; the timezone
-(type `ist` to filter the list down to `Europe/Istanbul`), locale and whether
+(type `ist` to filter the list down to `Europe/Istanbul`; it starts at this
+machine's, `/etc/timezone`'s on Linux and the Windows timezone on Windows),
+locale and whether
 the image boots with systemd; third-party apt sources, picked from a catalog
 (deadsnakes, git-core, Docker, NodeSource, GitHub CLI, Kitware, LLVM, VS
 Code), plus a line for other PPAs as `owner/name`; then the packages, picked
@@ -691,7 +693,7 @@ the API under `/api/`, which is also how the tests, the `gui` scenario and
 | `disk.size` | the image file's size, a whole number with `G` or `M` (GiB or MiB), `1G` to `64T`; may be omitted, which sizes it to fit; disk only | omitted |
 | `disk.formats` | formats to write beside the raw image, which is always written; this version writes none and refuses every name (qcow2 and vhdx come later); disk only | none |
 | `locale.lang` | e.g. `en_US.UTF-8`, `tr_TR.UTF-8`, `C.UTF-8` | `en_US.UTF-8` |
-| `locale.timezone` | e.g. `UTC`, `Europe/Istanbul`, `America/Argentina/Buenos_Aires` | the host's timezone, or `UTC` |
+| `locale.timezone` | e.g. `UTC`, `Europe/Istanbul`, `America/Argentina/Buenos_Aires` | the host's timezone: `/etc/timezone`'s on Linux, and on Windows the Windows timezone, named as CLDR's `windowsZones.xml` names it ([its copy](internal/form/cldr/SOURCE)); `UTC` when the form's list has no name for it |
 | `packages.include` | apt package names only, or Fedora's rpm names; no versions, no suites, and no trailing `-`, which apt reads as "remove" | none |
 | `python.include` | PyPI names only; see [Python packages](#python-packages); Ubuntu only so far | none |
 | `python.index_url` | an `https` PEP 691 simple index to resolve from instead of PyPI, with no credentials or query; needs `python.include`; see [Resolving from an internal index](#resolving-from-an-internal-index) | none, which is PyPI |
