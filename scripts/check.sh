@@ -175,11 +175,59 @@ step_windows_test() {
 		echo "windows-test runs only where go env GOOS is windows, and here it is $goos; elsewhere, cross-compile the test binaries and run them on Windows, as AGENTS.md's \"On a Windows checkout\" says"
 		return 1
 	fi
+	local output status
+	output=$(mktemp) || return 1
 	if [ "${#testArgs[@]}" -eq 0 ]; then
 		go test ./...
 	else
 		go test "${testArgs[@]}"
+	fi 2>&1 | tee "$output"
+	status=${PIPESTATUS[0]}
+	if [ "$status" -ne 0 ] && [ "${GITHUB_ACTIONS:-}" = true ]; then
+		annotate_test_failures "$output"
 	fi
+	rm -f "$output"
+	return "$status"
+}
+
+# annotate_test_failures FILE says what failed in go test's output in FILE
+# as GitHub Actions error annotations: each failing test with what it
+# printed, a panic with its first lines, and the packages that failed. A
+# job's log is not always within reach, on a network that resets the
+# connection to where GitHub keeps logs for one, and an annotation is read
+# from the pull request's page and from the API. GitHub shows ten of a
+# step's, so this writes at most nine, the packages last.
+annotate_test_failures() {
+	awk '
+		function flush(   text) {
+			if (title != "" && written < 8) {
+				text = substr(body, 1, 3000)
+				gsub(/%/, "%25", text)
+				gsub(/\r/, "", text)
+				gsub(/\n/, "%0A", text)
+				printf "::error title=%s::%s\n", title, text
+				written++
+			}
+			title = ""
+			lines = 0
+		}
+		/^--- FAIL: / { flush(); title = $3; body = $0; next }
+		/^panic: / { flush(); title = "panic"; body = $0; next }
+		/^FAIL[ \t]/ {
+			flush()
+			packages = packages (packages == "" ? "" : "%0A") $0
+			next
+		}
+		title == "panic" && lines < 40 { body = body "\n" $0; lines++; next }
+		title != "" && title != "panic" && /^[ \t]/ { body = body "\n" $0; next }
+		{ flush() }
+		END {
+			flush()
+			if (packages != "") {
+				printf "::error title=packages that failed::%s\n", packages
+			}
+		}
+	' "$1"
 }
 
 step_shellcheck() {
