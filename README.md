@@ -252,9 +252,12 @@ administrator, which is how the machine frostroot was measured on has it:
 [Environment]::SetEnvironmentVariable('FROSTROOT_QEMU', "$env:LOCALAPPDATA\qemu", 'User')
 ```
 
-`FROSTROOT_QEMU` names the directory that holds `qemu-system-x86_64.exe`;
-without it frostroot looks on `PATH`, then in `%ProgramFiles%\qemu`, where
-the installer puts QEMU when an administrator runs it. Last, the guest
+`FROSTROOT_QEMU` names the directory that holds `qemu-system-x86_64.exe`,
+and when it is set frostroot looks nowhere else. Without it frostroot
+looks, in order, in a `qemu` directory beside `frostroot.exe`, passed over
+when it holds no `qemu-system-x86_64.exe`; on `PATH`; then in
+`%ProgramFiles%\qemu`, where the installer puts QEMU when an administrator
+runs it. A QEMU found in any of them must be 11.1.0. Last, the guest
 image, about 1.2 GB to download (see [The guest image](#the-guest-image)),
 in a new PowerShell, so that it sees the variable:
 
@@ -352,7 +355,8 @@ no administrator, and finds, before it starts anything:
 - **QEMU 11.1.0 for Windows**, the one version it was measured with, from
   [qemu.weilnetz.de](https://qemu.weilnetz.de/w64/), unpacked without admin
   rights as [On Windows](#on-windows) shows: in the directory
-  `FROSTROOT_QEMU` names, else on `PATH`, else in `%ProgramFiles%\qemu`.
+  `FROSTROOT_QEMU` names, else in a `qemu` directory beside
+  `frostroot.exe`, else on `PATH`, else in `%ProgramFiles%\qemu`.
 - **The guest image**, which `frostroot guest fetch` puts in place (see
   [The guest image](#the-guest-image)).
 - **`frostroot-linux-amd64` beside `frostroot.exe`**, with the SHA-256 that

@@ -565,3 +565,29 @@ func TestBuildOnWindowsOfflineRefusesAPoolFileChangedOrMissing(t *testing.T) {
 		})
 	}
 }
+
+// TestGuestBuildLooksForQEMUBesideTheBinary: the QEMU build on Windows
+// runs is looked for in the qemu directory beside this binary too, where
+// a release zip puts it, as the App's executable says where that is; a
+// program that cannot say looks beside no binary.
+func TestGuestBuildLooksForQEMUBesideTheBinary(t *testing.T) {
+	binaryDir := filepath.Join(t.TempDir(), "frostroot")
+	for name, test := range map[string]struct {
+		executable func() (string, error)
+		want       string
+	}{
+		"known":   {func() (string, error) { return filepath.Join(binaryDir, "frostroot.exe"), nil }, binaryDir},
+		"unknown": {func() (string, error) { return "", errors.New("no path") }, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			app := &App{GOOS: "windows", Getenv: environmentWith(nil), executable: test.executable}
+			backend, isQEMU := app.guestBuildBackend(remote.Resources{}).(*remote.QEMUBackend)
+			if !isQEMU {
+				t.Fatalf("guestBuildBackend = %T, want *remote.QEMUBackend", backend)
+			}
+			if backend.Finder.BinaryDir != test.want {
+				t.Errorf("Finder.BinaryDir = %q, want %q", backend.Finder.BinaryDir, test.want)
+			}
+		})
+	}
+}
