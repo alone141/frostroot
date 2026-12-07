@@ -1,5 +1,5 @@
 // Package cli implements the frostroot command line: init, edit, capture,
-// validate, build, vendor, import, guest and version.
+// validate, build, vendor, import, guest, gui and version.
 package cli
 
 import (
@@ -178,6 +178,12 @@ type App struct {
 	// checks; "" means the one the release compiled in. Tests pin their
 	// own.
 	linuxBinaryPin string
+	// openBrowser opens the default browser at a URL, for gui; nil means
+	// the system's own way. Tests record the URL instead.
+	openBrowser func(url string) error
+	// probeGui reports whether a gui server answers at a URL with its
+	// token; nil means asking it over the loopback. Tests answer it.
+	probeGui func(ctx context.Context, url string) bool
 }
 
 // New returns an App wired to the real process.
@@ -252,6 +258,7 @@ Commands:
              wsl --import (the Windows binary)
   guest      guest fetch downloads the pinned Linux guest image that build
              on Windows runs in
+  gui        serve frostroot on this machine's loopback, for a browser
   version    print the version
 
 init, edit, capture, build and vendor show a full-screen interface in a terminal
@@ -285,6 +292,8 @@ func (a *App) Run(args []string) int {
 		return a.runImport(commandArgs)
 	case "guest":
 		return a.runGuest(commandArgs)
+	case "gui":
+		return a.runGui(commandArgs)
 	case "version", "--version", "-v":
 		return a.runVersion(commandArgs)
 	case "help", "-h", "--help":
