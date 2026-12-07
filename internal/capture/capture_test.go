@@ -11,6 +11,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"maps"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -35,18 +36,26 @@ var fakeKeyPacket = []byte{0x99, 0x00, 0x03, 0x04, 0x00, 0x00}
 func buildRoot(t *testing.T, files map[string]string) string {
 	t.Helper()
 	root := t.TempDir()
+	// The files first and the links after them, in the order of their names
+	// and not in a map's: Windows makes a link to a directory only when the
+	// directory is there already, and a link to nothing a link to a file,
+	// which no reader then takes for a directory.
+	links := map[string]string{}
 	for relative, content := range files {
 		path := filepath.Join(root, filepath.FromSlash(relative))
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
 		}
 		if target, isLink := strings.CutPrefix(content, "-> "); isLink {
-			symlink(t, target, path)
+			links[path] = target
 			continue
 		}
 		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+	for _, path := range slices.Sorted(maps.Keys(links)) {
+		symlink(t, links[path], path)
 	}
 	return root
 }
