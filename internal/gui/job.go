@@ -254,13 +254,13 @@ func (j *jobs) unsubscribe(page *subscriber) {
 	j.lastActive = j.now()
 }
 
-// idleFor returns how long the server has had no page, no job and no
-// request, or 0 while it has any.
-func (j *jobs) idleFor() time.Duration {
+// idleAt returns how long, at the instant at, the server has had no page,
+// no job and no request, or 0 while it has any.
+func (j *jobs) idleAt(at time.Time) time.Duration {
 	j.mutex.Lock()
 	defer j.mutex.Unlock()
 	if len(j.subscribers) > 0 || j.runningLocked() != nil {
 		return 0
 	}
-	return j.now().Sub(j.lastActive)
+	return at.Sub(j.lastActive)
 }

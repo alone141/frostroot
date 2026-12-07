@@ -50,7 +50,8 @@ type Options struct {
 	// before it stops; 0 means DefaultIdleTimeout.
 	IdleTimeout time.Duration
 	// Ticks are when the server looks at whether it has been idle long
-	// enough; nil means it never stops for that.
+	// enough, each carrying the time it looks at, as a time.Ticker's do;
+	// nil means it never stops for that.
 	Ticks <-chan time.Time
 }
 

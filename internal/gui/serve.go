@@ -70,8 +70,10 @@ func (s *Server) wait(ctx context.Context, served <-chan error) (Stopped, error)
 			return StoppedQuit, nil
 		case err := <-served:
 			return "", err
-		case <-s.options.Ticks:
-			if s.jobs.idleFor() >= s.options.IdleTimeout {
+		case at := <-s.options.Ticks:
+			// At the tick's time: a ticker's tick is at most one interval
+			// old, and the check then depends on nothing that moves after.
+			if s.jobs.idleAt(at) >= s.options.IdleTimeout {
 				return StoppedIdle, nil
 			}
 		}

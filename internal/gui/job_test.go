@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // waitForJob waits until the current job has returned and its outcome is
@@ -301,7 +302,7 @@ func TestEventsReachEveryConnectedPage(t *testing.T) {
 	defer closeFirst()
 	second, closeSecond := openPage(t, server)
 	defer closeSecond()
-	if idle := server.jobs.idleFor(); idle != 0 {
+	if idle := server.jobs.idleAt(server.options.Now().Add(time.Hour)); idle != 0 {
 		t.Errorf("idle for %v with two pages, want 0", idle)
 	}
 	readBody(t, server.do(t, request{method: http.MethodPost, target: "/api/jobs/build", body: `{"dir":` + knownDirJSON + `}`}))
