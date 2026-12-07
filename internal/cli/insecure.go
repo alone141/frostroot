@@ -34,29 +34,31 @@ const (
 	unverifiedLockWarning = "warning: frostroot.lock resolved its Python packages without verifying TLS (frostroot build --insecure), so their hashes are only as trustworthy as that network was. Rebuild online with --ca-bundle, or on a trusted network, to replace them.\n"
 )
 
-// warnInsecure prints the flag's warning and the command's own detail lines.
-func (a *App) warnInsecure(details ...string) {
-	a.stderrf("%s", insecureWarning)
+// warnInsecure tells out the flag's warning and the command's own detail
+// lines.
+func warnInsecure(out sink, details ...string) {
+	out.Note(insecureWarning)
 	for _, detail := range details {
-		a.stderrf("%s", detail)
+		out.Note(detail)
 	}
 }
 
-// warnIfLockUnverified prints unverifiedLockWarning when the lock in the
+// warnIfLockUnverified tells out unverifiedLockWarning when the lock in the
 // recipe directory says its Python packages were resolved with --insecure. A
 // lock that cannot be read is nobody's concern here: whoever reads it for
 // real reports that.
-func (a *App) warnIfLockUnverified() {
+func (a *App) warnIfLockUnverified(out sink) {
 	lock, err := recipe.LoadLock(filepath.Join(a.RecipeDir, builder.LockFileName))
 	if err != nil {
 		return
 	}
-	a.warnIfUnverified(lock)
+	warnIfUnverified(out, lock)
 }
 
-// warnIfUnverified prints unverifiedLockWarning for a lock already loaded.
-func (a *App) warnIfUnverified(lock recipe.Lockfile) {
+// warnIfUnverified tells out unverifiedLockWarning for a lock already
+// loaded.
+func warnIfUnverified(out sink, lock recipe.Lockfile) {
 	if lock.PythonResolvedUnverified() {
-		a.stderrf("%s", unverifiedLockWarning)
+		out.Note(unverifiedLockWarning)
 	}
 }

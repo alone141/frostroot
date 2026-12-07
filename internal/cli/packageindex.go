@@ -183,14 +183,14 @@ func pythonIndexFor(flagValue string, imageRecipe recipe.Recipe) string {
 // cannot be honored, which has been reported.
 func (a *App) packageIndexes(parsed *indexFlags) (*packageIndexes, bool) {
 	options := index.Options{Mirror: parsed.mirror, CacheDir: index.CacheDir(a.Getenv), Refresh: parsed.refresh, Client: a.IndexClient, Insecure: parsed.insecure}
-	rootCAs, ok := a.trustPool(a.formCertificates(parsed.certificates), parsed.caBundle)
+	rootCAs, ok := a.printedTrustPool(a.formCertificates(a.lines(), parsed.certificates), parsed.caBundle)
 	if !ok {
 		return nil, false
 	}
 	options.RootCAs = rootCAs
 	a.ensureKeyClient(rootCAs, parsed.insecure)
 	if parsed.insecure {
-		a.warnInsecure(insecureFormDetail)
+		warnInsecure(a.lines(), insecureFormDetail)
 	}
 	pypiOptions := options
 	// --mirror is an apt mirror and says nothing about PyPI, which has its
@@ -216,10 +216,10 @@ func (a *App) packageIndexes(parsed *indexFlags) (*packageIndexes, bool) {
 // formCertificates reads the certificate files the recipe names as the build
 // reads them. A file that cannot be read is a warning, not a failure: the
 // form may be how the person fixes the recipe that names it.
-func (a *App) formCertificates(paths []string) []byte {
+func (a *App) formCertificates(out sink, paths []string) []byte {
 	certificates, err := builder.ReadCertificates(a.RecipeDir, paths)
 	if err != nil {
-		a.stderrf("warning: %v; until it is fixed, frostroot's own downloads trust only the host's certificate authorities and --ca-bundle\n", err)
+		out.Note(fmt.Sprintf("warning: %v; until it is fixed, frostroot's own downloads trust only the host's certificate authorities and --ca-bundle\n", err))
 		return nil
 	}
 	return certificates.PEM
@@ -227,16 +227,20 @@ func (a *App) formCertificates(paths []string) []byte {
 
 // trustWrittenCertificates makes the key fetch that follows a written recipe
 // trust the certificate files it names, as build and vendor will: init's
-// Trust page names them only as the form ends, and edit's may add one.
-func (a *App) trustWrittenCertificates(paths []string, indexes *packageIndexes) {
+// Trust page names them only as the form ends, and edit's may add one. What
+// it cannot read it tells out.
+func (a *App) trustWrittenCertificates(out sink, paths []string, indexes *packageIndexes) {
 	if indexes == nil || slices.Equal(paths, indexes.trusted) {
 		return
 	}
 	// The bundle was read once already, so only a certificate can fail,
 	// and formCertificates has said so.
-	if rootCAs, ok := a.trustPool(a.formCertificates(paths), indexes.caBundle); ok {
-		a.ensureKeyClient(rootCAs, indexes.insecure)
+	rootCAs, err := trustPool(a.formCertificates(out, paths), indexes.caBundle)
+	if err != nil {
+		out.Note(fmt.Sprintf("frostroot: %v\n", err))
+		return
 	}
+	a.ensureKeyClient(rootCAs, indexes.insecure)
 }
 
 // insecureTLS reports whether this run skips certificate verification. nil

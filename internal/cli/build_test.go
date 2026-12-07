@@ -594,7 +594,7 @@ func TestReportBuildFailureExitCodes(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			var stderr bytes.Buffer
 			app := &App{Stdout: &bytes.Buffer{}, Stderr: &stderr}
-			if exitCode := app.reportBuildFailure(test.err, false, recipe.Recipe{}, "", "/var/tmp/frostroot-1000/build-1"); exitCode != test.wantExit {
+			if exitCode := app.reportBuildFailure(test.err, false, "/var/tmp/frostroot-1000/build-1"); exitCode != test.wantExit {
 				t.Errorf("exit code = %d, want %d", exitCode, test.wantExit)
 			}
 			if got := strings.Contains(stderr.String(), "/var/tmp/frostroot-1000/build-1"); got != test.wantWorkDir {

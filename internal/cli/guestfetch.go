@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"frostroot/internal/builder"
@@ -45,17 +46,61 @@ func (a *App) runGuestFetch(args []string) int {
 	if exitCode, stop := a.parseFlags(flags, args); stop {
 		return exitCode
 	}
+	ctx, stopSignalHandling := a.notifyInterrupt()
+	defer stopSignalHandling()
+	options := guestFetchOptions{fromPath: *fromPath, caBundlePath: *caBundlePath, insecure: *insecure}
+	outcome, err := a.guestFetch(ctx, options, a.lines())
+	var fixableErr *fixableError
+	switch {
+	case err != nil && !outcome.fetching && (errors.Is(err, errCABundle) || errors.As(err, &fixableErr)):
+		a.stderrf("frostroot: %v\n", err)
+		return exitUserError
+	case err != nil && !outcome.fetching:
+		a.stderrf("frostroot guest fetch: %v\n", err)
+		return exitUserError
+	case err != nil:
+		return a.reportGuestFetchFailure(ctx, err, *fromPath != "")
+	}
+	if outcome.result.AlreadyThere {
+		a.stdoutf("The guest image is already in place, with the pinned checksum: %s\n", outcome.result.Path)
+		return exitSuccess
+	}
+	a.stdoutf("Fetched the guest image, %s, checked against its pinned checksum: %s\n", builder.FormatBytes(outcome.image.Size), outcome.result.Path)
+	if outcome.result.Replaced {
+		a.stdoutf("It replaced a file there that was not the pinned image.\n")
+	}
+	return exitSuccess
+}
+
+// guestFetchOptions are guest fetch's flags, parsed.
+type guestFetchOptions struct {
+	fromPath, caBundlePath string
+	insecure               bool
+}
+
+// guestFetchOutcome is what a guest fetch did, finished or not.
+type guestFetchOutcome struct {
+	image  remote.GuestImage // the image this frostroot pins
+	result remote.GuestResult
+	// fetching is true once the download, or the read of --from's file,
+	// began: a failure before it is a refusal, the person's to fix.
+	fetching bool
+}
+
+// guestFetch puts the guest image this frostroot pins in place, from the
+// network or from options.fromPath, unless it is there already. It tells
+// out what it is doing, and prints nothing. A done ctx interrupts it.
+func (a *App) guestFetch(ctx context.Context, options guestFetchOptions, out sink) (guestFetchOutcome, error) {
 	guestImage := remote.Guest
 	if a.guestImage != nil {
 		guestImage = *a.guestImage
 	}
+	outcome := guestFetchOutcome{image: guestImage}
 	if guestImage == (remote.GuestImage{}) {
-		a.stderrf("frostroot guest fetch: %v, so there is nothing to fetch or check; a release's binary pins one\n", remote.ErrGuestUnpinned)
-		return exitUserError
+		return outcome, fmt.Errorf("%w, so there is nothing to fetch or check; a release's binary pins one", remote.ErrGuestUnpinned)
 	}
-	if *fromPath != "" && (*caBundlePath != "" || *insecure) {
-		a.stderrf("frostroot guest fetch: --from reads a file and fetches nothing; --ca-bundle and --insecure are for a download\n")
-		return exitUserError
+	if options.fromPath != "" && (options.caBundlePath != "" || options.insecure) {
+		return outcome, errors.New("--from reads a file and fetches nothing; --ca-bundle and --insecure are for a download")
 	}
 	dir := remote.GuestImageDir(a.Getenv, a.GOOS)
 	if dir == "" {
@@ -63,68 +108,53 @@ func (a *App) runGuestFetch(args []string) int {
 		if a.GOOS == "windows" {
 			variables = "XDG_CACHE_HOME nor LOCALAPPDATA"
 		}
-		a.stderrf("frostroot guest fetch: neither %s is an absolute path, and the guest image goes under one of them\n", variables)
-		return exitUserError
+		return outcome, fmt.Errorf("neither %s is an absolute path, and the guest image goes under one of them", variables)
 	}
-	options := remote.GuestFetchOptions{
+	fetchOptions := remote.GuestFetchOptions{
 		Dir:          dir,
 		UserAgent:    "frostroot/" + builder.Version,
 		StallTimeout: a.guestStallTimeout,
-		OnProgress:   a.guestProgress(),
+		OnProgress:   guestProgress(out),
 	}
-	ctx, stopSignalHandling := a.notifyInterrupt()
-	defer stopSignalHandling()
-	var result remote.GuestResult
 	var err error
-	if *fromPath != "" {
-		a.stderrf("frostroot: checking %s and writing the guest image into %s\n", *fromPath, dir)
-		result, err = remote.InstallGuest(ctx, guestImage, *fromPath, options)
-	} else {
-		client, ok := a.guestFetchClient(*caBundlePath, *insecure)
-		if !ok {
-			return exitUserError
-		}
-		options.Client = client
-		a.stderrf("frostroot: fetching the guest image, %s, from %s into %s\n", builder.FormatBytes(guestImage.CompressedSize), guestImage.URL, dir)
-		result, err = remote.FetchGuest(ctx, guestImage, options)
+	if options.fromPath != "" {
+		out.Note(fmt.Sprintf("frostroot: checking %s and writing the guest image into %s\n", options.fromPath, dir))
+		outcome.fetching = true
+		outcome.result, err = remote.InstallGuest(ctx, guestImage, options.fromPath, fetchOptions)
+		return outcome, err
 	}
+	fetchOptions.Client, err = a.guestFetchClient(out, options.caBundlePath, options.insecure)
 	if err != nil {
-		return a.reportGuestFetchFailure(ctx, err, *fromPath != "")
+		return outcome, err
 	}
-	if result.AlreadyThere {
-		a.stdoutf("The guest image is already in place, with the pinned checksum: %s\n", result.Path)
-		return exitSuccess
-	}
-	a.stdoutf("Fetched the guest image, %s, checked against its pinned checksum: %s\n", builder.FormatBytes(guestImage.Size), result.Path)
-	if result.Replaced {
-		a.stdoutf("It replaced a file there that was not the pinned image.\n")
-	}
-	return exitSuccess
+	out.Note(fmt.Sprintf("frostroot: fetching the guest image, %s, from %s into %s\n", builder.FormatBytes(guestImage.CompressedSize), guestImage.URL, dir))
+	outcome.fetching = true
+	outcome.result, err = remote.FetchGuest(ctx, guestImage, fetchOptions)
+	return outcome, err
 }
 
 // guestFetchClient returns the client the guest image is downloaded with:
 // the host's roots and --ca-bundle's, or no verification for --insecure,
 // through pki.Transport, as vendor downloads. A test's client stands in for
 // it, but --ca-bundle is read all the same, so that a bad bundle is refused
-// whichever client fetches. ok is false, said already, when the bundle is
-// not one.
-func (a *App) guestFetchClient(caBundlePath string, insecure bool) (client *http.Client, ok bool) {
-	rootCAs, ok := a.trustPool(nil, caBundlePath)
-	if !ok {
-		return nil, false
+// whichever client fetches.
+func (a *App) guestFetchClient(out sink, caBundlePath string, insecure bool) (*http.Client, error) {
+	rootCAs, err := trustPool(nil, caBundlePath)
+	if err != nil {
+		return nil, err
 	}
 	if insecure {
-		a.warnInsecure(insecureGuestDetail)
+		warnInsecure(out, insecureGuestDetail)
 	}
 	if a.guestClient != nil {
-		return a.guestClient, true
+		return a.guestClient, nil
 	}
-	return &http.Client{Transport: pki.Transport(rootCAs, insecure)}, true
+	return &http.Client{Transport: pki.Transport(rootCAs, insecure)}, nil
 }
 
 // guestProgress returns the function a fetch tells how far it has read,
-// which prints a line on standard error at each step.
-func (a *App) guestProgress() func(readBytes, totalBytes int64) {
+// which tells out a line at each step.
+func guestProgress(out sink) func(readBytes, totalBytes int64) {
 	printedSteps := int64(0)
 	return func(readBytes, totalBytes int64) {
 		if totalBytes <= 0 {
@@ -135,7 +165,7 @@ func (a *App) guestProgress() func(readBytes, totalBytes int64) {
 			return
 		}
 		printedSteps = step
-		a.stderrf("frostroot: %d%% of %s\n", step*100/guestProgressSteps, builder.FormatBytes(totalBytes))
+		out.Note(fmt.Sprintf("frostroot: %d%% of %s\n", step*100/guestProgressSteps, builder.FormatBytes(totalBytes)))
 	}
 }
 

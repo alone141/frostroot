@@ -59,33 +59,96 @@ func (a *App) runVendor(args []string) int {
 			return exitUserError
 		}
 	}
+	options := vendorOptions{mirrorURL: *mirrorURL, caBundlePath: *caBundlePath, insecure: *insecure, prune: *prune}
+	ctx, stopSignalHandling := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stopSignalHandling()
+	var outcome vendorOutcome
+	var screenOutcome tui.Outcome
+	if a.useFullScreen(*plain) {
+		screenOutcome, _ = a.runBehindScreen(ctx, func(ctx context.Context, out sink) error {
+			var err error
+			outcome, err = a.vendor(ctx, options, out)
+			return err
+		}, "waiting for the downloads without it")
+	} else {
+		var err error
+		outcome, err = a.vendor(ctx, options, a.lines())
+		screenOutcome = tui.Outcome{Err: err, Interrupted: ctx.Err() != nil}
+	}
+	if screenOutcome.Abandoned {
+		// The fetch is still winding down as the process exits, so the
+		// download it was in the middle of may not have removed its
+		// temporary file yet; --prune counts that file among the extras.
+		a.stderrf("frostroot: vendor interrupted; finished downloads are kept, and frostroot vendor --prune removes one that was cut short\n")
+		return exitInterrupted
+	}
+	// vendor has returned, so outcome is complete and no longer written to.
+	err := screenOutcome.Err
+	switch {
+	case err != nil && outcome.run == nil:
+		// Refused before anything was fetched: the person's to fix.
+		a.stderrf("frostroot: %v\n", err)
+		return exitUserError
+	case errors.Is(err, context.Canceled) || screenOutcome.Interrupted:
+		a.stderrf("frostroot: vendor interrupted; finished downloads are kept, so rerunning resumes\n")
+		return exitInterrupted
+	case errors.Is(err, errVendorFiles), errors.Is(err, pool.ErrPoolWrite), errors.Is(err, pool.ErrPoolRead):
+		a.stderrf("frostroot vendor: %v\n", err)
+		return exitUserError
+	case err != nil:
+		a.stderrf("frostroot vendor: %v\n", err)
+		if errors.Is(err, pool.ErrNotFound) {
+			archive := "the archive"
+			if outcome.run.poolName == pool.RPMsDirName {
+				archive = "Fedora's updates repository"
+			}
+			a.stderrf("frostroot: %s drops superseded packages after a while; vendor soon after building, or rebuild and vendor again\n", archive)
+		}
+		return exitBuildFailed
+	}
+	a.reportVendorSuccess(outcome.run)
+	return exitSuccess
+}
+
+// vendorOptions are vendor's flags, parsed.
+type vendorOptions struct {
+	mirrorURL, caBundlePath string
+	insecure, prune         bool
+}
+
+// vendorOutcome is what a vendor run did, finished or not.
+type vendorOutcome struct {
+	// run is the fetch, from the moment it starts: nil when vendor refused
+	// before it, which is then the person's to fix.
+	run *vendorRun
+}
+
+// vendor downloads what the lock in a.RecipeDir names into its pools, and
+// with options.prune removes what it does not name. It tells out what it is
+// doing, and prints nothing. A done ctx interrupts it.
+func (a *App) vendor(ctx context.Context, options vendorOptions, out sink) (vendorOutcome, error) {
 	// No build or other vendor of this user runs in the directory until
 	// this one is done: one that placed a new lock while this one read the
 	// old one would leave a pool for neither.
 	hold, err := builder.HoldRecipeDir(a.Getenv, a.holdRoot, a.RecipeDir, "vendor")
 	if err != nil {
-		a.stderrf("frostroot: %v\n", err)
-		return exitUserError
+		return vendorOutcome{}, err
 	}
 	defer hold.Release()
 	lockPath := filepath.Join(a.RecipeDir, builder.LockFileName)
 	lock, err := recipe.LoadLock(lockPath)
 	if errors.Is(err, os.ErrNotExist) {
-		a.stderrf("frostroot: no %s in %s; run frostroot build first\n", builder.LockFileName, a.RecipeDir)
-		return exitUserError
+		return vendorOutcome{}, fmt.Errorf("no %s in %s; run frostroot build first", builder.LockFileName, a.RecipeDir)
 	}
 	if err != nil {
-		a.stderrf("frostroot: %v\n", err)
-		return exitUserError
+		return vendorOutcome{}, err
 	}
 	entries, err := pool.Manifest(lock)
 	if errors.Is(err, pool.ErrNoChecksums) {
-		a.stderrf("frostroot: %s was written by frostroot %s and records no checksums; run frostroot build once with this version, then vendor\n", builder.LockFileName, lock.FrostrootVersion)
-		return exitUserError
+		return vendorOutcome{}, fmt.Errorf("%s was written by frostroot %s and records no checksums; run frostroot build once with this version, then vendor", builder.LockFileName, lock.FrostrootVersion)
 	}
 	if err != nil {
-		a.stderrf("frostroot: %v\n", err)
-		return exitUserError
+		return vendorOutcome{}, err
 	}
 	poolName := pool.DirName(lock)
 	otherPoolName := pool.RPMsDirName
@@ -96,14 +159,13 @@ func (a *App) runVendor(args []string) int {
 	if poolName == pool.RPMsDirName {
 		// A Fedora lock's packages come from Fedora's own server, not an
 		// archive a mirror could stand in for.
-		if *mirrorURL != "" {
-			a.stderrf("frostroot: --mirror replaces Ubuntu's archive; a Fedora lock's packages come from Fedora's own server\n")
-			return exitUserError
+		if options.mirrorURL != "" {
+			return vendorOutcome{}, errors.New("--mirror replaces Ubuntu's archive; a Fedora lock's packages come from Fedora's own server")
 		}
 		source = "Fedora's server"
 	} else {
-		if *mirrorURL != "" {
-			source = *mirrorURL
+		if options.mirrorURL != "" {
+			source = options.mirrorURL
 		}
 		if len(lock.Repositories) > 0 {
 			source += fmt.Sprintf(" and %d more", len(lock.Repositories))
@@ -111,17 +173,16 @@ func (a *App) runVendor(args []string) int {
 	}
 	wheelEntries, err := pool.WheelManifest(lock)
 	if err != nil {
-		a.stderrf("frostroot: %v\n", err)
-		return exitUserError
+		return vendorOutcome{}, err
 	}
-	rootCAs, ok := a.vendorTrustPool(lock, *caBundlePath)
-	if !ok {
-		return exitUserError
+	rootCAs, err := a.vendorTrustPool(lock, options.caBundlePath)
+	if err != nil {
+		return vendorOutcome{}, err
 	}
-	if *insecure {
-		a.warnInsecure(insecureVendorDetail)
+	if options.insecure {
+		warnInsecure(out, insecureVendorDetail)
 	}
-	a.warnIfUnverified(lock)
+	warnIfUnverified(out, lock)
 	run := &vendorRun{
 		poolName:      poolName,
 		poolDir:       filepath.Join(a.RecipeDir, filepath.FromSlash(poolName)),
@@ -130,86 +191,27 @@ func (a *App) runVendor(args []string) int {
 		otherPoolDir:  filepath.Join(a.RecipeDir, filepath.FromSlash(otherPoolName)),
 		wheelPoolDir:  filepath.Join(a.RecipeDir, filepath.FromSlash(pool.WheelsDirName)),
 		wheelEntries:  wheelEntries,
-		mirrorURL:     *mirrorURL,
+		mirrorURL:     options.mirrorURL,
 		source:        source,
-		prune:         *prune,
+		prune:         options.prune,
 		fallback:      a.VendorFallback,
 		client:        a.VendorClient,
 		rootCAs:       rootCAs,
-		insecure:      *insecure,
-		checksLock:    lock.PythonResolvedUnverified() && !*insecure,
+		insecure:      options.insecure,
+		checksLock:    lock.PythonResolvedUnverified() && !options.insecure,
+		progress:      out,
 	}
 	if run.fallback == nil {
 		run.fallback = pool.FallbackURL(lock)
 	}
-
-	ctx, stopSignalHandling := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
-	defer stopSignalHandling()
 	screen := tui.Screen{
 		Title:    "frostroot vendor",
 		Subtitle: strings.Join(subtitleParts(run, source), " · "),
-		Phases:   builder.VendorPhases(*prune),
+		Phases:   builder.VendorPhases(options.prune),
 		LogTitle: "downloads",
 	}
-	var outcome tui.Outcome
-	if a.useFullScreen(*plain) {
-		outcome = a.runVendorFullScreen(ctx, run, screen)
-	} else {
-		a.stderrf("frostroot: vendoring %s\n", screen.Subtitle)
-		run.progress = newPlainProgress(a.Stderr)
-		outcome = tui.Outcome{Err: run.do(ctx), Interrupted: ctx.Err() != nil}
-	}
-	switch {
-	case outcome.Abandoned:
-		// The fetch is still winding down as the process exits, so the
-		// download it was in the middle of may not have removed its
-		// temporary file yet; --prune counts that file among the extras.
-		a.stderrf("frostroot: vendor interrupted; finished downloads are kept, and frostroot vendor --prune removes one that was cut short\n")
-		return exitInterrupted
-	case errors.Is(outcome.Err, context.Canceled) || outcome.Interrupted:
-		a.stderrf("frostroot: vendor interrupted; finished downloads are kept, so rerunning resumes\n")
-		return exitInterrupted
-	case errors.Is(outcome.Err, errVendorFiles), errors.Is(outcome.Err, pool.ErrPoolWrite), errors.Is(outcome.Err, pool.ErrPoolRead):
-		a.stderrf("frostroot vendor: %v\n", outcome.Err)
-		return exitUserError
-	case outcome.Err != nil:
-		a.stderrf("frostroot vendor: %v\n", outcome.Err)
-		if errors.Is(outcome.Err, pool.ErrNotFound) {
-			archive := "the archive"
-			if run.poolName == pool.RPMsDirName {
-				archive = "Fedora's updates repository"
-			}
-			a.stderrf("frostroot: %s drops superseded packages after a while; vendor soon after building, or rebuild and vendor again\n", archive)
-		}
-		return exitBuildFailed
-	}
-	a.reportVendorSuccess(run)
-	return exitSuccess
-}
-
-// runVendorFullScreen runs the fetch behind the progress screen; see
-// runBuildFullScreen for how Ctrl-C works there.
-func (a *App) runVendorFullScreen(ctx context.Context, run *vendorRun, screen tui.Screen) tui.Outcome {
-	fetchCtx, cancelFetch := context.WithCancel(ctx)
-	defer cancelFetch()
-	events := make(chan builder.ProgressEvent, progressEventBuffer)
-	run.progress = builder.ProgressFunc(func(event builder.ProgressEvent) { events <- event })
-	done := make(chan error, 1)
-	var fetchErr error
-	go func() {
-		fetchErr = run.do(fetchCtx)
-		// Closing events publishes fetchErr to whoever drains the channel;
-		// done is the screen's, and a screen that failed still takes it.
-		close(events)
-		done <- fetchErr
-	}()
-	outcome, err := tui.RunProgress(screen, events, done, cancelFetch, a.Stdin, a.Stdout)
-	if err != nil {
-		a.stderrf("frostroot: %v; waiting for the downloads without it\n", err)
-		a.followWithoutScreen(events)
-		outcome = tui.Outcome{Err: fetchErr, Interrupted: ctx.Err() != nil}
-	}
-	return outcome
+	out.Start(workStart{screen: screen, line: "frostroot: vendoring " + screen.Subtitle + "\n"})
+	return vendorOutcome{run: run}, run.do(ctx)
 }
 
 // reportVendorSuccess prints what each pool now holds and the next step.
@@ -486,7 +488,7 @@ func (r *vendorRun) fetchPool(ctx context.Context, report func(builder.ProgressE
 // both), so a recipe whose only authority for an inspecting proxy lives in
 // [certificates] could build and then fail TLS on the very URLs the lock had
 // just recorded. Nothing is installed here: vendor only downloads.
-func (a *App) vendorTrustPool(lock recipe.Lockfile, caBundlePath string) (*x509.CertPool, bool) {
+func (a *App) vendorTrustPool(lock recipe.Lockfile, caBundlePath string) (*x509.CertPool, error) {
 	var paths []string
 	for _, certificate := range lock.Certificates {
 		paths = append(paths, certificate.Path)
@@ -494,8 +496,7 @@ func (a *App) vendorTrustPool(lock recipe.Lockfile, caBundlePath string) (*x509.
 	// The same reader the build used, so the two trust the same bytes.
 	certificates, err := builder.ReadCertificates(a.RecipeDir, paths)
 	if err != nil {
-		a.stderrf("frostroot: %v\n", err)
-		return nil, false
+		return nil, err
 	}
-	return a.trustPool(certificates.PEM, caBundlePath)
+	return trustPool(certificates.PEM, caBundlePath)
 }

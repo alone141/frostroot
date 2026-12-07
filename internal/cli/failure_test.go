@@ -4,13 +4,105 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"frostroot/internal/builder"
+	"frostroot/internal/pool"
+	"frostroot/internal/remote"
+	"frostroot/internal/vm"
 )
+
+// TestClassifyFailureKeepsEveryExitCode holds the classifier to the exit
+// codes reportBuildFailure returned before it, one row per error of its
+// errors.Is list, one per word of apt's it reads, and one for each refusal
+// the build used to print itself.
+func TestClassifyFailureKeepsEveryExitCode(t *testing.T) {
+	bootstrapFailure := &builder.BootstrapError{Err: errors.New("exit status 1"), Tail: "E: Failed to fetch http://archive.ubuntu.com/ubuntu"}
+	tests := []struct {
+		name     string
+		err      error
+		wantKind failureKind
+		wantExit int
+	}{
+		{"interrupted", fmt.Errorf("bootstrapping: %w", context.Canceled), failureInterrupted, exitInterrupted},
+		{"a build that failed", bootstrapFailure, failureBuildFailed, exitBuildFailed},
+		{"an error of no kind", errors.New("tar: short write"), failureBuildFailed, exitBuildFailed},
+		{"a package no repository has", &aptError{err: bootstrapFailure, missing: []string{"ninja-buld"}}, failurePackageMissing, exitUserError},
+		{"an archive apt could not reach", &aptError{err: bootstrapFailure}, failureArchiveUnreachable, exitBuildFailed},
+		{"a mirror that does not answer", &mirrorError{err: errors.New("cannot reach the mirror")}, failureMirrorUnreachable, exitUserError},
+		{"a recipe with problems", &recipeError{problems: []string{"image.name is empty"}}, failureRecipe, exitUserError},
+		{"no recipe", &recipeError{err: os.ErrNotExist}, failureRecipe, exitUserError},
+		{"a flag the recipe cannot take", fixable(errFedoraMirror), failureFixable, exitUserError},
+		{"a system that cannot build", fixable(errBuildNeedsLinux), failureFixable, exitUserError},
+		{"a --ca-bundle that is not one", fmt.Errorf("%w: no certificate in this file", errCABundle), failureCertificate, exitUserError},
+		{"ErrCannotMount", fmt.Errorf("%w: detail", builder.ErrCannotMount), failureCannotMount, exitUserError},
+		{"ErrDiskTooSmall", fmt.Errorf("%w: detail", builder.ErrDiskTooSmall), failureDiskTooSmall, exitUserError},
+		{"ErrPackageCacheConflict", fmt.Errorf("%w: detail", builder.ErrPackageCacheConflict), failurePackageCacheConflict, exitUserError},
+		{"ErrNotLinux", fmt.Errorf("%w: detail", builder.ErrNotLinux), failureNotLinux, exitUserError},
+		{"ErrNoMmdebstrap", fmt.Errorf("%w: detail", builder.ErrNoMmdebstrap), failureNoMmdebstrap, exitUserError},
+		{"ErrNoMount", fmt.Errorf("%w: detail", builder.ErrNoMount), failureNoMount, exitUserError},
+		{"ErrNoFedoraTool", fmt.Errorf("%w: detail", builder.ErrNoFedoraTool), failureNoFedoraTool, exitUserError},
+		{"ErrMkosiVersion", fmt.Errorf("%w: detail", builder.ErrMkosiVersion), failureMkosiVersion, exitUserError},
+		{"ErrFedoraOption", fmt.Errorf("%w: detail", builder.ErrFedoraOption), failureFedoraOption, exitUserError},
+		{"ErrUserNamespacesRestricted", fmt.Errorf("%w: detail", builder.ErrUserNamespacesRestricted), failureUserNamespacesRestricted, exitUserError},
+		{"ErrNoUserNamespaces", fmt.Errorf("%w: detail", builder.ErrNoUserNamespaces), failureNoUserNamespaces, exitUserError},
+		{"ErrWSL1", fmt.Errorf("%w: detail", builder.ErrWSL1), failureWSL1, exitUserError},
+		{"ErrNoDiskTool", fmt.Errorf("%w: detail", builder.ErrNoDiskTool), failureNoDiskTool, exitUserError},
+		{"ErrNoKeyring", fmt.Errorf("%w: detail", builder.ErrNoKeyring), failureNoKeyring, exitUserError},
+		{"ErrBadWorkRoot", fmt.Errorf("%w: detail", builder.ErrBadWorkRoot), failureBadWorkRoot, exitUserError},
+		{"ErrUnwritableOutput", fmt.Errorf("%w: detail", builder.ErrUnwritableOutput), failureUnwritableOutput, exitUserError},
+		{"ErrNoLock", fmt.Errorf("%w: detail", builder.ErrNoLock), failureNoLock, exitUserError},
+		{"ErrRecipeDirBusy", fmt.Errorf("%w: detail", builder.ErrRecipeDirBusy), failureRecipeDirBusy, exitUserError},
+		{"ErrLockMismatch", fmt.Errorf("%w: detail", builder.ErrLockMismatch), failureLockMismatch, exitUserError},
+		{"ErrPoolIncomplete", fmt.Errorf("%w: detail", builder.ErrPoolIncomplete), failurePoolIncomplete, exitUserError},
+		{"ErrSourceKey", fmt.Errorf("%w: detail", builder.ErrSourceKey), failureSourceKey, exitUserError},
+		{"ErrCertificate", fmt.Errorf("%w: detail", builder.ErrCertificate), failureCertificate, exitUserError},
+		{"ErrBadSourceDateEpoch", fmt.Errorf("%w: detail", builder.ErrBadSourceDateEpoch), failureBadSourceDateEpoch, exitUserError},
+		{"ErrNoChecksums", fmt.Errorf("%w: detail", pool.ErrNoChecksums), failureNoChecksums, exitUserError},
+		{"ErrBadLock", fmt.Errorf("%w: detail", pool.ErrBadLock), failureBadLock, exitUserError},
+		{"ErrPoolRead", fmt.Errorf("%w: detail", pool.ErrPoolRead), failurePoolRead, exitUserError},
+		{"ErrNoQEMU", fmt.Errorf("%w: detail", vm.ErrNoQEMU), failureNoQEMU, exitUserError},
+		{"ErrQEMUVersion", fmt.Errorf("%w: detail", vm.ErrQEMUVersion), failureQEMUVersion, exitUserError},
+		{"ErrNoGuest", fmt.Errorf("%w: detail", remote.ErrNoGuest), failureNoGuest, exitUserError},
+		{"ErrNoLinuxBinary", fmt.Errorf("%w: detail", remote.ErrNoLinuxBinary), failureNoLinuxBinary, exitUserError},
+		{"ErrNoRoom", fmt.Errorf("%w: detail", remote.ErrNoRoom), failureNoRoom, exitUserError},
+		{"ErrVMSetting", fmt.Errorf("%w: detail", remote.ErrVMSetting), failureVMSetting, exitUserError},
+		{"ErrProxyValue", fmt.Errorf("%w: detail", remote.ErrProxyValue), failureProxyValue, exitUserError},
+		{"ErrOutputInTheWay", fmt.Errorf("%w: detail", remote.ErrOutputInTheWay), failureOutputInTheWay, exitUserError},
+		{"ErrMissingInput", fmt.Errorf("%w: detail", remote.ErrMissingInput), failureMissingInput, exitUserError},
+		{"a sentinel in apt's words", &aptError{err: fmt.Errorf("%w: Could not resolve", builder.ErrSourceKey)}, failureSourceKey, exitUserError},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := classifyFailure(test.err); got != test.wantKind {
+				t.Errorf("classifyFailure(%v) = %d, want %d", test.err, got, test.wantKind)
+			}
+			app := &App{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}}
+			if got := app.reportBuildFailure(test.err, false, ""); got != test.wantExit {
+				t.Errorf("reportBuildFailure(%v) = %d, want %d", test.err, got, test.wantExit)
+			}
+		})
+	}
+}
+
+// TestEverySentinelIsClassified keeps failureSentinels whole: each
+// sentinel, wrapped, is its own kind, and the table above has a row for
+// each of them.
+func TestEverySentinelIsClassified(t *testing.T) {
+	for _, sentinel := range failureSentinels {
+		if got := classifyFailure(fmt.Errorf("context: %w", sentinel.err)); got != sentinel.kind {
+			t.Errorf("classifyFailure(%v) = %d, want %d", sentinel.err, got, sentinel.kind)
+		}
+	}
+	const rowsAbove = 36
+	if len(failureSentinels) != rowsAbove {
+		t.Errorf("failureSentinels has %d errors, and TestClassifyFailureKeepsEveryExitCode a row for %d: add the row", len(failureSentinels), rowsAbove)
+	}
+}
 
 // explainingBootstrapper fails the way a real mmdebstrap does: it writes a
 // log whose explaining line is far above the tail the error carries.

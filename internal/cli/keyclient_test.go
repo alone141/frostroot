@@ -92,7 +92,7 @@ func TestKeyClientTrustsTheCertificatesTheWrittenRecipeNames(t *testing.T) {
 	if _, err := app.KeyClient.Get(context.Background(), server.URL); err == nil {
 		t.Fatal("KeyClient trusted the private authority before any recipe named it")
 	}
-	app.trustWrittenCertificates([]string{"certs/corp-root.pem"}, indexes)
+	app.trustWrittenCertificates(app.lines(), []string{"certs/corp-root.pem"}, indexes)
 	if _, err := app.KeyClient.Get(context.Background(), server.URL); err != nil {
 		t.Errorf("KeyClient did not trust the certificate the written recipe names: %v", err)
 	}
@@ -102,7 +102,7 @@ func TestKeyClientTrustsTheCertificatesTheWrittenRecipeNames(t *testing.T) {
 	if indexes, ok = injected.packageIndexes(&indexFlags{}); !ok {
 		t.Fatalf("packageIndexes: %s", stderr.String())
 	}
-	injected.trustWrittenCertificates([]string{"certs/corp-root.pem"}, indexes)
+	injected.trustWrittenCertificates(injected.lines(), []string{"certs/corp-root.pem"}, indexes)
 	if _, isFake := injected.KeyClient.(*fakeKeyClient); !isFake {
 		t.Errorf("KeyClient = %T, want the client the test injected kept", injected.KeyClient)
 	}

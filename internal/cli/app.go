@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	"frostroot/internal/builder"
@@ -28,31 +29,41 @@ import (
 
 // readCABundle reads the file --ca-bundle named, or returns nil when the
 // flag was not given. A bundle that is not certificates is reported before
-// the work starts rather than at the first fetch.
-func (a *App) readCABundle(path string) ([]byte, bool) {
+// the work starts rather than at the first fetch, by an error wrapping
+// errCABundle.
+func readCABundle(path string) ([]byte, error) {
 	if path == "" {
-		return nil, true
+		return nil, nil
 	}
 	bundle, err := pki.ReadBundle(path)
 	if err != nil {
-		a.stderrf("frostroot: --ca-bundle: %v\n", err)
-		return nil, false
+		return nil, fmt.Errorf("%w: %w", errCABundle, err)
 	}
-	return bundle, true
+	return bundle, nil
 }
 
 // trustPool returns the host's root certificates with the recipe's
 // certificate authorities, extraPEM, and the --ca-bundle file's added, or
-// nil for the host's alone.
-func (a *App) trustPool(extraPEM []byte, caBundlePath string) (*x509.CertPool, bool) {
-	bundle, ok := a.readCABundle(caBundlePath)
-	if !ok {
-		return nil, false
+// nil for the host's alone. Its errors are the person's to fix.
+func trustPool(extraPEM []byte, caBundlePath string) (*x509.CertPool, error) {
+	bundle, err := readCABundle(caBundlePath)
+	if err != nil {
+		return nil, err
 	}
 	if len(extraPEM) == 0 && len(bundle) == 0 {
-		return nil, true // the host's own store, which is what a fetch uses anyway
+		return nil, nil // the host's own store, which is what a fetch uses anyway
 	}
 	trusted, err := pki.SystemPoolWith(append(append([]byte(nil), extraPEM...), bundle...))
+	if err != nil {
+		return nil, fixable(err)
+	}
+	return trusted, nil
+}
+
+// printedTrustPool is trustPool for a command that prints its refusal
+// itself: ok is false once it has.
+func (a *App) printedTrustPool(extraPEM []byte, caBundlePath string) (*x509.CertPool, bool) {
+	trusted, err := trustPool(extraPEM, caBundlePath)
 	if err != nil {
 		a.stderrf("frostroot: %v\n", err)
 		return nil, false
@@ -326,34 +337,41 @@ func (a *App) parseFlags(flags *flag.FlagSet, args []string) (exitCode int, stop
 	return exitSuccess, false
 }
 
-// loadValidatedRecipe loads the recipe and checks its fields. It does not
-// require key or certificate files: edit fetches missing keys after the form.
-func (a *App) loadValidatedRecipe() (imageRecipe recipe.Recipe, ok bool) {
+// recipeError is a recipe a command cannot work from: one that is missing
+// or does not load, or one that loads and has problems, one line each.
+type recipeError struct {
+	dir      string   // the recipe directory
+	err      error    // why it did not load; os.ErrNotExist for none there
+	problems []string // what is wrong with one that loaded
+}
+
+func (e *recipeError) Error() string {
+	switch {
+	case len(e.problems) > 0:
+		return strings.Join(e.problems, "; ")
+	case errors.Is(e.err, os.ErrNotExist):
+		return fmt.Sprintf("no %s in %s; create one with: frostroot init", recipeFileName, e.dir)
+	}
+	return e.err.Error()
+}
+
+func (e *recipeError) Unwrap() error { return e.err }
+
+// readRecipe loads the recipe and checks its fields, and with requireFiles
+// that every source key and certificate file is in place too. edit
+// requires none, since it fetches missing keys after the form. Its error
+// is a *recipeError.
+func (a *App) readRecipe(requireFiles bool) (recipe.Recipe, error) {
 	recipePath := filepath.Join(a.RecipeDir, recipeFileName)
 	imageRecipe, err := recipe.Load(recipePath)
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			a.stderrf("frostroot: no %s in %s; create one with: frostroot init\n", recipeFileName, a.RecipeDir)
-		} else {
-			a.stderrf("frostroot: %v\n", err)
-		}
-		return recipe.Recipe{}, false
+		return recipe.Recipe{}, &recipeError{dir: a.RecipeDir, err: err}
 	}
-	problems := recipe.Validate(imageRecipe)
-	if len(problems) > 0 {
-		a.reportRecipeProblems(problems)
-		return recipe.Recipe{}, false
+	if problems := recipe.Validate(imageRecipe); len(problems) > 0 {
+		return recipe.Recipe{}, &recipeError{dir: a.RecipeDir, problems: problems}
 	}
-	return imageRecipe, true
-}
-
-// loadRecipe loads and validates the recipe, including that every source
-// key and certificate file is in place. ok is false when the command should
-// stop with exitUserError.
-func (a *App) loadRecipe() (imageRecipe recipe.Recipe, ok bool) {
-	imageRecipe, ok = a.loadValidatedRecipe()
-	if !ok {
-		return recipe.Recipe{}, false
+	if !requireFiles {
+		return imageRecipe, nil
 	}
 	problems := recipe.CheckSourceKeys(a.RecipeDir, imageRecipe.Sources)
 	if len(problems) > 0 {
@@ -361,10 +379,42 @@ func (a *App) loadRecipe() (imageRecipe recipe.Recipe, ok bool) {
 	}
 	problems = append(problems, recipe.CheckCertificateFiles(a.RecipeDir, imageRecipe.CertificatePaths())...)
 	if len(problems) > 0 {
-		a.reportRecipeProblems(problems)
+		return recipe.Recipe{}, &recipeError{dir: a.RecipeDir, problems: problems}
+	}
+	return imageRecipe, nil
+}
+
+// loadValidatedRecipe is readRecipe without requiring files, for a command
+// that prints its refusal itself: ok is false once it has.
+func (a *App) loadValidatedRecipe() (imageRecipe recipe.Recipe, ok bool) {
+	return a.printedRecipe(a.readRecipe(false))
+}
+
+// loadRecipe is readRecipe requiring every file, for a command that prints
+// its refusal itself: ok is false once it has, and the command should stop
+// with exitUserError.
+func (a *App) loadRecipe() (imageRecipe recipe.Recipe, ok bool) {
+	return a.printedRecipe(a.readRecipe(true))
+}
+
+// printedRecipe prints readRecipe's refusal, if any.
+func (a *App) printedRecipe(imageRecipe recipe.Recipe, err error) (recipe.Recipe, bool) {
+	if err != nil {
+		a.reportRecipeError(err)
 		return recipe.Recipe{}, false
 	}
 	return imageRecipe, true
+}
+
+// reportRecipeError prints why the recipe cannot be worked from: each
+// problem on a line of its own, or why it did not load.
+func (a *App) reportRecipeError(err error) {
+	var problemsErr *recipeError
+	if errors.As(err, &problemsErr) && len(problemsErr.problems) > 0 {
+		a.reportRecipeProblems(problemsErr.problems)
+		return
+	}
+	a.stderrf("frostroot: %v\n", err)
 }
 
 func (a *App) reportRecipeProblems(problems []string) {
