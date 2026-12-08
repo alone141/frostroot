@@ -31,6 +31,10 @@ const (
 	defaultTimezone     = "UTC"
 	sudoersDropInPath   = "/etc/sudoers.d/90-frostroot"
 	provisionScriptName = "frostroot-provision" // $0 of the script, shown in its error messages
+	// resolvedBackupPath is where systemd-resolved's maintainer script moves
+	// the resolv.conf it finds before it links its own. In a build that file
+	// is the build host's, which mmdebstrap copies in.
+	resolvedBackupPath = "/etc/.resolv.conf.systemd-resolved.bak"
 )
 
 // PackagesToInstall returns the recipe's requested packages, then what its
@@ -536,11 +540,15 @@ func CustomizeHooks(stage Stage) []string {
 	// resolves a name: deleting them in the provision script left pip with no
 	// DNS, and that is what the Python step needs the network for. A disk
 	// image writes its own in their place, in its script, which runs here
-	// for the same reason.
+	// for the same reason. The third is the copy of the build host's
+	// resolv.conf that systemd-resolved's maintainer script keeps when it
+	// puts its own link in place: an image that installs the package would
+	// otherwise carry the host's name servers and its search domain, and be
+	// another image on every host that builds it.
 	if stage.DiskScriptPath != "" {
 		hooks = append(hooks, diskHooks(stage)...)
 	} else {
-		hooks = append(hooks, `rm -f "$1/etc/resolv.conf" "$1/etc/hostname"`)
+		hooks = append(hooks, `rm -f "$1/etc/resolv.conf" "$1/etc/hostname" "$1`+resolvedBackupPath+`"`)
 	}
 	if stage.AutoMarksPath != "" {
 		// upload makes the file root's, mode 0644, as apt's own would be.

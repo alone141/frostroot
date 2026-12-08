@@ -175,7 +175,7 @@ func TestIntegrationResoluteDisk(t *testing.T) {
 		if shadow := hostRead(t, "debugfs", "-R", "cat etc/shadow", disk.root); !strings.Contains(shadow, "student:!unprovisioned:") || !regexp.MustCompile(`(?m)^root:[!*]`).MatchString(shadow) {
 			t.Errorf("etc/shadow: the user's field is not !unprovisioned, or root is not locked")
 		}
-		for _, absent := range []string{"etc/ssh/ssh_host_ed25519_key", "var/lib/systemd/random-seed", "etc/wsl.conf", "etc/resolv.conf.frostroot", "var/log/dpkg.log"} {
+		for _, absent := range []string{"etc/ssh/ssh_host_ed25519_key", "var/lib/systemd/random-seed", "etc/wsl.conf", "etc/resolv.conf.frostroot", "etc/.resolv.conf.systemd-resolved.bak", "var/log/dpkg.log"} {
 			if listing := hostRead(t, "debugfs", "-R", "stat "+absent, disk.root); !strings.Contains(listing, "File not found") {
 				t.Errorf("%s is in the image:\n%s", absent, firstLines(listing, 3))
 			}
