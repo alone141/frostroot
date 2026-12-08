@@ -453,6 +453,32 @@ func TestRefusesAWrongToken(t *testing.T) {
 	}
 }
 
+// TestOnlyTheTokenCallsOnTokenSwapped: the request that swaps the token
+// for the cookie calls OnTokenSwapped, which removes the page that opened
+// the browser, and nothing without the token does.
+func TestOnlyTheTokenCallsOnTokenSwapped(t *testing.T) {
+	server := newTestServer(t, &fakeCommands{})
+	swaps := 0
+	server.options.OnTokenSwapped = func() { swaps++ }
+	for _, req := range []request{
+		{method: http.MethodGet, target: "/?token=" + strings.Repeat("0", 2*secretBytes), noSession: true},
+		{method: http.MethodGet, target: "/?token=", noSession: true},
+		{method: http.MethodPost, target: "/?token=" + server.token, noSession: true},
+		{method: http.MethodGet, target: "/?token=" + server.token, host: "evil.example", noSession: true},
+		{method: http.MethodGet, target: "/", noSession: true},
+		{method: http.MethodGet, target: "/api/session"},
+	} {
+		readBody(t, server.do(t, req))
+	}
+	if swaps != 0 {
+		t.Fatalf("OnTokenSwapped was called %d times without the token", swaps)
+	}
+	readBody(t, server.do(t, request{method: http.MethodGet, target: "/?token=" + server.token, noSession: true}))
+	if swaps != 1 {
+		t.Errorf("OnTokenSwapped was called %d times by the token's swap, want once", swaps)
+	}
+}
+
 // TestTheTokenIsNeverInAResponseOrTheLog: whatever is asked, with the
 // token or without, refused or answered, no header, no body and no line of
 // the log carries it.

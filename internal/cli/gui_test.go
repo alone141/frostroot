@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"html"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -29,6 +30,29 @@ func newGuiRunApp(t *testing.T, stdout, stderr *bytes.Buffer) (*App, string) {
 		return environment(name)
 	}
 	return app, filepath.Join(runtimeDir, "frostroot-gui.json")
+}
+
+// readLaunchPage reads the page the browser was opened at, checks that only
+// its user can read it, and returns the address it sends the browser to.
+func readLaunchPage(t *testing.T, path string) string {
+	t.Helper()
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("the page that opens the browser: %v", err)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Errorf("%s has mode %v, want it readable by its user alone", path, info.Mode().Perm())
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, after, found := strings.Cut(string(content), `http-equiv="refresh" content="0; url=`)
+	refreshed, _, _ := strings.Cut(after, `"`)
+	if !found || !strings.Contains(string(content), `<a href="`+refreshed+`">`) || strings.Contains(string(content), "<script") {
+		t.Errorf("%s is not a page that sends the browser on with a refresh and a link, and no script:\n%s", path, content)
+	}
+	return html.UnescapeString(refreshed)
 }
 
 // readGuiState reads gui.json.
@@ -78,8 +102,10 @@ func TestGuiOpensTheServerThatRuns(t *testing.T) {
 		switch {
 		case noBrowser && (len(opened) != 0 || stdout.String() != running+"\n"):
 			t.Errorf("--no-browser opened %q and printed %q, want the address printed", opened, stdout.String())
-		case !noBrowser && (len(opened) != 1 || opened[0] != running || stdout.Len() != 0):
-			t.Errorf("opened %q and printed %q, want the browser at the running server", opened, stdout.String())
+		case !noBrowser && (len(opened) != 1 || opened[0] != strings.TrimSuffix(statePath, ".json")+"-open.html" || stdout.Len() != 0):
+			t.Errorf("opened %q and printed %q, want the browser at the page beside gui.json", opened, stdout.String())
+		case !noBrowser && readLaunchPage(t, opened[0]) != running:
+			t.Errorf("the page sends the browser elsewhere than the running server")
 		}
 		if state := readGuiState(t, statePath); state.URL != running {
 			t.Errorf("gui.json = %+v, want the running server's, untouched", state)
@@ -103,10 +129,12 @@ func TestGuiServesUntilInterrupted(t *testing.T) {
 	ctx, interrupt := context.WithCancel(context.Background())
 	defer interrupt()
 	app.interruptContext = func() (context.Context, context.CancelFunc) { return ctx, interrupt }
-	var opened string
-	app.openBrowser = func(url string) error {
+	var opened, url string
+	launchPath := strings.TrimSuffix(statePath, ".json") + "-open.html"
+	app.openBrowser = func(target string) error {
 		defer interrupt()
-		opened = url
+		opened = target
+		url = readLaunchPage(t, target)
 		state := readGuiState(t, statePath)
 		if state.URL != url || state.URL == stale || state.PID != os.Getpid() {
 			t.Errorf("gui.json = %+v, want this server's address %s", state, url)
@@ -116,6 +144,9 @@ func TestGuiServesUntilInterrupted(t *testing.T) {
 		}
 		if !probeGuiServer(t.Context(), url) {
 			t.Error("the server does not swap its token for a cookie")
+		}
+		if _, err := os.Stat(launchPath); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("the page after the token was swapped: %v, want it removed", err)
 		}
 		client := &http.Client{Transport: pki.Transport(nil, false)}
 		address, _, _ := strings.Cut(url, "?")
@@ -133,14 +164,68 @@ func TestGuiServesUntilInterrupted(t *testing.T) {
 	if exitCode := app.Run([]string{"gui"}); exitCode != exitInterrupted {
 		t.Fatalf("gui = %d, want 130; stderr %s", exitCode, stderr.String())
 	}
-	if !strings.HasPrefix(opened, "http://127.0.0.1:") || !strings.Contains(opened, "/?token=") {
-		t.Errorf("opened %q, want the address with its token", opened)
+	if opened != launchPath {
+		t.Errorf("opened %q, want the page beside gui.json, %s", opened, launchPath)
+	}
+	if !strings.HasPrefix(url, "http://127.0.0.1:") || !strings.Contains(url, "/?token=") {
+		t.Errorf("the page sends the browser to %q, want the address with its token", url)
 	}
 	if _, err := os.Stat(statePath); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("gui.json after the server stopped: %v, want it removed", err)
 	}
-	if _, token, _ := strings.Cut(opened, "token="); token == "" || strings.Contains(stderr.String(), token) {
-		t.Errorf("stderr carries the token:\n%s", stderr.String())
+	if _, token, _ := strings.Cut(url, "token="); token == "" || strings.Contains(stderr.String(), token) || strings.Contains(opened, token) {
+		t.Errorf("the opener's argument %q or stderr carries the token:\n%s", opened, stderr.String())
+	}
+}
+
+// TestGuiPageIsRemovedWhenTheServerStops: a page the browser never read is
+// removed when the server stops.
+func TestGuiPageIsRemovedWhenTheServerStops(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	app, statePath := newGuiRunApp(t, &stdout, &stderr)
+	ctx, interrupt := context.WithCancel(context.Background())
+	defer interrupt()
+	app.interruptContext = func() (context.Context, context.CancelFunc) { return ctx, interrupt }
+	var opened string
+	app.openBrowser = func(target string) error {
+		defer interrupt()
+		opened = target
+		readLaunchPage(t, target)
+		return nil
+	}
+	if exitCode := app.Run([]string{"gui"}); exitCode != exitInterrupted {
+		t.Fatalf("gui = %d, want 130; stderr %s", exitCode, stderr.String())
+	}
+	if want := strings.TrimSuffix(statePath, ".json") + "-open.html"; opened != want {
+		t.Fatalf("opened %q, want %s", opened, want)
+	}
+	if _, err := os.Stat(opened); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the page after the server stopped: %v, want it removed", err)
+	}
+}
+
+// TestGuiWithoutAPlaceForThePagePrintsTheAddress: with nowhere to write
+// the page, the browser is not opened at the address, which would put the
+// token in a program's arguments; the address is printed instead.
+func TestGuiWithoutAPlaceForThePagePrintsTheAddress(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	app, _ := newGuiApp(t, &stdout, &stderr)
+	app.Getenv = environmentWith(map[string]string{})
+	// Interrupted from the start: the server stops at once, after the
+	// browser was to be opened.
+	ctx, interrupt := context.WithCancel(context.Background())
+	interrupt()
+	app.interruptContext = func() (context.Context, context.CancelFunc) { return ctx, interrupt }
+	var opened []string
+	app.openBrowser = func(target string) error {
+		opened = append(opened, target)
+		return nil
+	}
+	if exitCode := app.Run([]string{"gui"}); exitCode != exitInterrupted {
+		t.Fatalf("gui = %d, want 130; stderr %s", exitCode, stderr.String())
+	}
+	if len(opened) != 0 || !strings.HasPrefix(stdout.String(), "http://127.0.0.1:") || !strings.Contains(stderr.String(), "could not write the page") {
+		t.Errorf("opened %q, printed %q and said %q; want no browser, the address printed and why", opened, stdout.String(), stderr.String())
 	}
 }
 

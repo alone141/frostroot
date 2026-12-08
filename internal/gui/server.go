@@ -53,6 +53,10 @@ type Options struct {
 	// enough, each carrying the time it looks at, as a time.Ticker's do;
 	// nil means it never stops for that.
 	Ticks <-chan time.Time
+	// OnTokenSwapped is called each time a request with the token is given
+	// the cookie, before it is answered; nil calls nothing. Only a request
+	// that carries the token calls it, so no page of another origin can.
+	OnTokenSwapped func()
 }
 
 // DefaultIdleTimeout is how long a server with no page and no job waits
@@ -196,6 +200,9 @@ func (s *Server) swapToken(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet || !sameSecret(r.URL.Query().Get(tokenParameter), s.token) {
 		s.refuse(w, r, "not this server's token")
 		return
+	}
+	if s.options.OnTokenSwapped != nil {
+		s.options.OnTokenSwapped()
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name:     s.cookieName,

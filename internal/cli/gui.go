@@ -3,12 +3,16 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"html"
 	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"frostroot/internal/builder"
@@ -36,7 +40,11 @@ where only you can read them, in %LOCALAPPDATA%\frostroot\gui.json on
 Windows and $XDG_RUNTIME_DIR/frostroot-gui.json on Linux (or gui.json
 beside the images where XDG_RUNTIME_DIR is not set), so that a second
 frostroot gui opens the browser at the server that runs instead of
-starting another.
+starting another. On Linux the browser is not opened at the address
+itself, since a program's arguments are readable by every local user, but
+at a page beside that file that only you can read and that sends it on;
+the page is removed when the browser has swapped the token, and when the
+server stops.
 
 New images go in %LOCALAPPDATA%\frostroot\images\<name> on Windows and
 $XDG_DATA_HOME/frostroot/images/<name>, or ~/.local/share/frostroot/images,
@@ -85,9 +93,12 @@ func (a *App) runGui(args []string) int {
 	ctx, stopSignalHandling := a.notifyInterrupt()
 	defer stopSignalHandling()
 	statePath := guiStatePath(a.Getenv, a.GOOS)
+	launchPath := guiLaunchPath(statePath, a.GOOS)
 	if running, found := a.runningGui(ctx, statePath); found {
 		a.stderrf("frostroot gui: frostroot gui is already running; opening it\n")
-		a.showGui(running.URL, *noBrowser)
+		// The server that runs removes the page, which has this name for
+		// it too, when the browser swaps the token or the server stops.
+		a.showGui(running.URL, *noBrowser, launchPath)
 		return exitSuccess
 	}
 	listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(*port)))
@@ -109,6 +120,9 @@ func (a *App) runGui(args []string) int {
 		Roots:       a.pickerRoots,
 		Log:         a.Stderr,
 		Ticks:       ticker.C,
+		// The page that sent the browser here is read once it has; the
+		// token's swap is the only request that removes it.
+		OnTokenSwapped: func() { removeLaunchPage(launchPath) },
 	})
 	if err != nil {
 		_ = listener.Close() // nothing was served on it
@@ -121,6 +135,7 @@ func (a *App) runGui(args []string) int {
 		}
 		defer removeGuiState(statePath, server.URL())
 	}
+	defer removeLaunchPage(launchPath)
 	type served struct {
 		stopped gui.Stopped
 		err     error
@@ -131,7 +146,7 @@ func (a *App) runGui(args []string) int {
 		result <- served{stopped, err}
 	}()
 	a.stderrf("frostroot gui: serving at http://127.0.0.1:%d/; Ctrl-C stops it\n", listenedPort)
-	a.showGui(server.URL(), *noBrowser)
+	a.showGui(server.URL(), *noBrowser, launchPath)
 	ended := <-result
 	switch {
 	case ended.err != nil:
@@ -149,8 +164,14 @@ func (a *App) runGui(args []string) int {
 }
 
 // showGui opens the browser at url, or prints it with --no-browser or when
-// no browser opens.
-func (a *App) showGui(url string, noBrowser bool) {
+// no browser opens. Off Windows the browser is not opened at url itself:
+// the arguments of xdg-open and of what it starts are in /proc, which every
+// local user reads, and url carries the token. It is opened at the page at
+// launchPath instead, which only this user can read and which sends the
+// browser on to url. On Windows a process's command line is read only by
+// the same user's processes and administrators, and the URL handler is
+// what opens the default browser, so it is given url.
+func (a *App) showGui(url string, noBrowser bool, launchPath string) {
 	if noBrowser {
 		a.stdoutf("%s\n", url)
 		return
@@ -159,9 +180,66 @@ func (a *App) showGui(url string, noBrowser bool) {
 	if open == nil {
 		open = a.openDefaultBrowser
 	}
-	if err := open(url); err != nil {
+	target := url
+	if a.GOOS != "windows" {
+		if err := writeLaunchPage(launchPath, url); err != nil {
+			a.stderrf("frostroot gui: could not write the page that opens a browser (%v); open this address in one:\n", err)
+			a.stdoutf("%s\n", url)
+			return
+		}
+		target = launchPath
+	}
+	if err := open(target); err != nil {
+		if target != url {
+			removeLaunchPage(target)
+		}
 		a.stderrf("frostroot gui: could not open a browser (%v); open this address in one:\n", err)
 		a.stdoutf("%s\n", url)
+	}
+}
+
+// guiLaunchPath returns where the page that sends the browser to the
+// server goes: beside gui.json, which only its user can read too; "" on
+// Windows, which opens the browser at the address itself, and when there
+// is no gui.json.
+func guiLaunchPath(statePath, goos string) string {
+	if goos == "windows" || statePath == "" {
+		return ""
+	}
+	return strings.TrimSuffix(statePath, ".json") + "-open.html"
+}
+
+// launchPage is the page that sends the browser to the server, with the
+// address, escaped, in place of each %[1]s: a refresh, and a link for a
+// browser that follows none. No script, since nothing promises one runs
+// from a file, and no referrer, so that the address goes nowhere else.
+const launchPage = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="refresh" content="0; url=%[1]s">
+<title>frostroot</title>
+</head>
+<body>
+<p><a href="%[1]s">Open frostroot</a></p>
+</body>
+</html>
+`
+
+// writeLaunchPage writes the page that sends the browser to url at path,
+// readable by its user alone.
+func writeLaunchPage(path, url string) error {
+	if path == "" {
+		return errors.New("there is no directory for it: none of XDG_RUNTIME_DIR, XDG_DATA_HOME and HOME is an absolute path")
+	}
+	return writePrivateFile(path, fmt.Appendf(nil, launchPage, html.EscapeString(url)))
+}
+
+// removeLaunchPage removes the page at path, if there is one.
+func removeLaunchPage(path string) {
+	if path != "" {
+		_ = os.Remove(path) // best effort: a page left behind holds a token no server answers
 	}
 }
 
@@ -230,11 +308,18 @@ func probeGuiServer(ctx context.Context, url string) bool {
 // it into place. The file holds the token, so it is created readable by
 // its owner alone, and its directory too when it makes one; nothing is
 // chmodded afterwards.
-func writeGuiState(path string, state guiState) (err error) {
+func writeGuiState(path string, state guiState) error {
 	content, err := json.MarshalIndent(state, "", "  ")
 	if err != nil {
 		return err
 	}
+	return writePrivateFile(path, append(content, '\n'))
+}
+
+// writePrivateFile writes content to a temporary file beside path, created
+// readable by its owner alone, and its directory too when it makes one,
+// and renames it into place; nothing is chmodded afterwards.
+func writePrivateFile(path string, content []byte) (err error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
@@ -250,7 +335,7 @@ func writeGuiState(path string, state guiState) (err error) {
 			_ = os.Remove(temporary.Name())
 		}
 	}()
-	if _, err = temporary.Write(append(content, '\n')); err != nil {
+	if _, err = temporary.Write(content); err != nil {
 		return err
 	}
 	if err = temporary.Close(); err != nil {
