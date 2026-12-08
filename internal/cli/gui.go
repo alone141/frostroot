@@ -399,10 +399,11 @@ func windowsProgram(getenv func(string) string, subdir, name string) string {
 }
 
 // startDetached starts a program and does not wait for it: a browser or a
-// file manager outlives the request that opened it. Its exit is collected
-// so that it leaves no zombie.
+// file manager outlives the request that opened it, and frostroot too. Its
+// exit is collected so that it leaves no zombie.
 func startDetached(program string, args ...string) error {
 	command := exec.Command(program, args...)
+	command.SysProcAttr = detachedAttributes()
 	if err := command.Start(); err != nil {
 		return err
 	}
