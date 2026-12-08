@@ -21,6 +21,9 @@ and `import` registers a tarball on a Windows without `wsl --import`.
 same process, with its pages embedded in the binary
 (`internal/gui/pages`), and shows them in an app-mode window of the Edge
 or Chrome installed, or a tab of the default browser without either.
+`window` runs the same commands in a window of Windows' own
+(`internal/wingui`), a Win32 program with no browser and no server, and
+is what a double-click on `frostroot.exe` opens.
 
 The README's "Layout" section maps the packages.
 
@@ -61,8 +64,8 @@ names another.
 
 Some things run on Windows itself, without the wrappers: `frostroot.exe`'s
 `build`, `guest fetch` and `import` (and `validate`, `version`, `vendor`);
-the scenarios `windows-build`, the Windows half of `cross-host-identical`
-and `import-boot`, in Git Bash; and `scripts/check.sh --only windows-test`
+the scenarios `windows-build`, the Windows half of `cross-host-identical`,
+`import-boot`, `windows-gui` and `windows-window`, in Git Bash; and `scripts/check.sh --only windows-test`
 in Git Bash, where Go for Windows is installed. Everything else goes
 through the wrappers. `scripts/check.sh` only builds and vets the Windows
 code; CI's Windows job runs its unit tests, and nothing runs `build` in a
@@ -123,6 +126,13 @@ Hand-typed alternatives break in ways that are easy to miss:
   - pip's trust flags: `pip-trust`
   - the form: `tui`, and `tui` with `E2E_DISTRO=fedora`
   - the pages: `gui-pages`, with `E2E_BROWSER=chromium` and `firefox`
+  - frostroot's own window (`internal/wingui`, `window` in
+    `internal/cli`), or what a double-click opens: `windows-window`, in
+    Git Bash on Windows, with `E2E_FROSTROOT` naming the `frostroot.exe`
+    cross-compiled from the change; and `internal/wingui`'s tests on
+    Windows, which open the real window without showing it. A change to
+    how a screen looks is looked at too: `FROSTROOT_WINDOW_DEMO` (see
+    "The native window" below)
   - the double-click, the Windows timezone or the Windows certificate
     store: `windows-gui`, in Git Bash on Windows, as an administrator for
     the store
@@ -346,6 +356,46 @@ Hand-typed alternatives break in ways that are easy to miss:
   owner; two offline builds of one lock in the guest are still the same
   bytes, Fedora's too.
 
+**The native window**
+
+- `internal/wingui` is two halves, and a change goes in the right one.
+  What a screen shows, and every decision, is plain Go: a `Page` of
+  blocks that the `Controller` builds from `gui.Commands`, tested on
+  Linux against a `Host` that records pages. The files that end in
+  `_windows.go` only draw a `Page` and report what was pressed. A new
+  screen, a new button or a new failure's fix is a change to the
+  Controller and its tests; if it needs a kind of block the window
+  cannot draw, that is a second, separate change to the renderer.
+- Nothing but the window's own thread touches a control. Work runs in a
+  goroutine (`Controller.async`, a job's `report`) and comes back through
+  `Host.Post`. The window never calls the Controller from inside a
+  message: it posts the call, because the Controller may answer by
+  replacing every control, the one that sent the message among them.
+- It calls `gui.Commands` in this process: it never starts
+  `frostroot.exe` and never talks to `gui`'s server. One job at a time,
+  as the server enforces; `Controller.startJob` is the one place a job
+  starts.
+- No dependency and no cgo: Win32 through `syscall`, every DLL by its
+  full path in the system directory (`loadAPI`), comctl32 version 6
+  through the activation context of shell32's manifest. The binary has
+  no manifest and no resource, so visual styles and DPI awareness are
+  set at run time, before the first window.
+- The form's tabs are made from `form.Fields`. Don't name a field's key
+  to lay it out unless it needs something no other field has (the
+  certificate file button, the mirror); a field the window does not
+  know must still appear, and `TestFormKeepsAQuestionItCannotDraw` holds
+  that.
+- What a screen says is `internal/gui/pages/frostroot.js`'s words where
+  both have the screen. Change them together, or say in the commit why
+  one differs.
+- `FROSTROOT_WINDOW_DEMO=screen=NAME[,tab=TITLE][,dpi=144]` opens the
+  window against `wingui.Demo`, which builds nothing, on any screen:
+  `wingui.DemoScreens` lists them, each failure kind among them. Use it
+  to look at a screen you changed, at 100% and at `dpi=144`; the README
+  does not mention it.
+- The Windows tests open the real window, never shown (`Hidden`), and
+  must stay that way: no test shows a window, a dialog or a message box.
+
 **Package boundaries**
 
 - Each dependency is imported only where CONTRIBUTING.md's "Design" says:
@@ -356,6 +406,10 @@ Hand-typed alternatives break in ways that are easy to miss:
   `x/crypto/ssh` stay where they are. It defines `Commands`, which `cli`
   implements with the commands' bodies, and decides nothing itself;
   `TestImportsOnlyFormAndTheStandardLibrary` holds the boundary.
+- `wingui` imports only `gui`, for `Commands` and its types, and `form`,
+  and nothing outside the standard library; like `gui`, it decides
+  nothing itself. `TestImportsOnlyGuiFormAndTheStandardLibrary` holds the
+  boundary. `cli` is the only package that imports it.
 - `deb`, `pgp`, `pki`, `distro`, `export`, `textdiff`, `paxstrip`,
   `wslapi` and `vm` import no other frostroot package. `deb`, `pgp`, `pki`,
   `paxstrip` and `wslapi` know nothing of recipes and hold no policy.

@@ -573,9 +573,10 @@ systemd included.
 | `frostroot import NAME INSTALL-DIR TARBALL` | On Windows, as `frostroot-windows-amd64.exe`: registers `TARBALL` as the WSL distribution `NAME` with its file system in `INSTALL-DIR`, as `wsl --import` does: needed on a Windows without it (Windows 10 before version 1903, or a machine with only WSL 1), and elsewhere giving what `wsl --import` gives. `INSTALL-DIR` must be new or empty. Registers a copy, written beside `INSTALL-DIR` and removed afterwards, without the pax records `SCHILY.xattr.system.posix_acl_*`, which WSL 1 refuses; runs a copy of itself from `INSTALL-DIR` while it does, since Windows puts the file system beside the program that registers it; then makes the user `/etc/wsl.conf` names in the image the default (root when it names none). Never prompts. A failed or interrupted import leaves nothing registered, and removes `INSTALL-DIR` if it made it. Off Windows it exits 1. |
 | `frostroot guest fetch [--from FILE] [--ca-bundle FILE] [--insecure]` | Downloads the Linux guest image this frostroot pins into `%LOCALAPPDATA%\frostroot\guest\`, or `~/.cache/frostroot/guest/` off Windows, for `build` on Windows to run in (see [The guest image](#the-guest-image)). Checks the compressed download and the image against the pinned sizes and SHA-256s before the image takes its name; a failed or interrupted fetch leaves nothing. Keeps an image already there with the pinned checksum. `--from` takes the compressed image from a file instead, without the network. Runs on Windows and Linux. |
 | `frostroot gui [--port PORT] [--tab \| --no-browser]` | Opens frostroot in a window of its own: a server at `127.0.0.1` on a random port, shown in an app-mode window of the Edge or Chrome already installed, or in a tab of the default browser with neither or with `--tab`; see [The window and its server](#the-window-and-its-server-frostroot-gui). It runs what `init`, `edit`, `build`, `vendor`, `guest fetch` and `import` run, in the same process, one job at a time. A second `frostroot gui` opens a window at the server that runs. Stops on Quit, 20 seconds after its window closed once no job runs, or after 10 minutes with no page, no job and no request. Its pages are in the binary; a new image starts with build-essential, python3 and git ticked. |
+| `frostroot window` | On Windows: opens frostroot in a window of Windows' own, a Windows program with Windows' controls, with no browser and no server, which runs what `gui`'s pages run. It is what a double-click on `frostroot.exe` opens (see [The window that is a Windows program](#the-window-that-is-a-windows-program-frostroot-window)). |
 | `frostroot version` | Prints the version and the commit it was built from. |
 
-All of them but `import`, `guest fetch` and `gui` work on the recipe in the current directory. `--plain` asks for
+All of them but `import`, `guest fetch`, `gui` and `window` work on the recipe in the current directory. `--plain` asks for
 the line interface even in a terminal. For `init` and `edit`, `--mirror`
 names a mirror of Ubuntu's archive in the recipe, as `[archive] url`, which
 every later command uses; see [Building from a mirror](#building-from-a-mirror).
@@ -604,9 +605,9 @@ before anything is fetched.
 
 | Exit code | Meaning |
 |---|---|
-| 0 | success; for `gui`, stopped by Quit or after 10 idle minutes |
-| 1 | something you can fix: for `gui`, a `--port` it cannot listen at, `--tab` with `--no-browser`, or a `FROSTROOT_GUI_BROWSER` that is not a file; invalid or missing recipe, not Linux, mmdebstrap or ubuntu-keyring missing, a mirror the recipe names that does not answer, lacks the release or answers otherwise than 200 or 404, a package no repository has (said after apt's output), a host without `mount` or one that cannot mount in the build, for Fedora mkosi or a program it runs missing, an mkosi frostroot does not know, or user namespaces restricted, or a package in its package cache twice with different contents (the work directory is kept), WSL 1, a kernel without user namespaces when building as yourself, for a disk image bubblewrap or uidmap missing or a `disk.size` too small for the image (the work directory is kept), unusable work directory, a `dist/` you cannot write to or a directory where the lock or the image goes, a source key or certificate file that cannot be read, an unusable `SOURCE_DATE_EPOCH`, another `build` or `vendor` of yours running in the same directory; for `vendor` and `--offline`, no lock, a lock that cannot be read or holds what no build writes, a lock without checksums, a recipe that changed since the lock, an incomplete `vendor/debs/` or `vendor/rpms/`, or a file in it that cannot be read; for `vendor`, a pool it cannot create, write or prune; for `init`, `edit` and `capture`, declining to write the recipe; for `capture`, Windows; for `import`, not Windows, a Windows without WSL, a name WSL cannot have or one already registered, a tarball that is missing, not a `.tar.gz` or not a tar archive it can read, an `INSTALL-DIR` that is not empty or whose directory does not exist; for `guest fetch`, a frostroot that pins no guest image, a `--from` file that is not the pinned compressed image, a guest directory that cannot be made or written, or a disk without room for the image; for `build` on Windows, no QEMU or one of another version, no guest image or not the pinned one, no `frostroot-linux-amd64` beside `frostroot.exe` or not the one it pins, less free disk than a build needs, an unusable `FROSTROOT_VM_MEMORY`, `FROSTROOT_VM_CPUS` or `FROSTROOT_VM_BOOT_TIMEOUT`, or the build in the guest exiting 1 |
-| 2 | the build failed: mmdebstrap or mkosi failed (mirror unreachable, a package dnf cannot find), provisioning failed, the tarball could not be placed, an offline build's packages differ from the lock; for `vendor`, a download failed or a file did not match its checksum; for `import`, Windows refused the tarball, or making the image's user the default failed, after which the distribution is unregistered again; for `guest fetch`, a download that failed, stalled or ran past its time, or was not the pinned image, which leaves nothing; for `build` on Windows, QEMU ended or the guest did not answer within the boot timeout, the connection to the guest was lost, a file crossed with another checksum than the guest named, the guest sent a lock this build cannot have written, or the build in the guest exiting 2 |
+| 0 | success; for `gui`, stopped by Quit or after 10 idle minutes; for `window`, closed, or another one was open and was shown |
+| 1 | something you can fix: for `window`, not Windows; for `gui`, a `--port` it cannot listen at, `--tab` with `--no-browser`, or a `FROSTROOT_GUI_BROWSER` that is not a file; invalid or missing recipe, not Linux, mmdebstrap or ubuntu-keyring missing, a mirror the recipe names that does not answer, lacks the release or answers otherwise than 200 or 404, a package no repository has (said after apt's output), a host without `mount` or one that cannot mount in the build, for Fedora mkosi or a program it runs missing, an mkosi frostroot does not know, or user namespaces restricted, or a package in its package cache twice with different contents (the work directory is kept), WSL 1, a kernel without user namespaces when building as yourself, for a disk image bubblewrap or uidmap missing or a `disk.size` too small for the image (the work directory is kept), unusable work directory, a `dist/` you cannot write to or a directory where the lock or the image goes, a source key or certificate file that cannot be read, an unusable `SOURCE_DATE_EPOCH`, another `build` or `vendor` of yours running in the same directory; for `vendor` and `--offline`, no lock, a lock that cannot be read or holds what no build writes, a lock without checksums, a recipe that changed since the lock, an incomplete `vendor/debs/` or `vendor/rpms/`, or a file in it that cannot be read; for `vendor`, a pool it cannot create, write or prune; for `init`, `edit` and `capture`, declining to write the recipe; for `capture`, Windows; for `import`, not Windows, a Windows without WSL, a name WSL cannot have or one already registered, a tarball that is missing, not a `.tar.gz` or not a tar archive it can read, an `INSTALL-DIR` that is not empty or whose directory does not exist; for `guest fetch`, a frostroot that pins no guest image, a `--from` file that is not the pinned compressed image, a guest directory that cannot be made or written, or a disk without room for the image; for `build` on Windows, no QEMU or one of another version, no guest image or not the pinned one, no `frostroot-linux-amd64` beside `frostroot.exe` or not the one it pins, less free disk than a build needs, an unusable `FROSTROOT_VM_MEMORY`, `FROSTROOT_VM_CPUS` or `FROSTROOT_VM_BOOT_TIMEOUT`, or the build in the guest exiting 1 |
+| 2 | the build failed: for `window`, Windows did not make the window; mmdebstrap or mkosi failed (mirror unreachable, a package dnf cannot find), provisioning failed, the tarball could not be placed, an offline build's packages differ from the lock; for `vendor`, a download failed or a file did not match its checksum; for `import`, Windows refused the tarball, or making the image's user the default failed, after which the distribution is unregistered again; for `guest fetch`, a download that failed, stalled or ran past its time, or was not the pinned image, which leaves nothing; for `build` on Windows, QEMU ended or the guest did not answer within the boot timeout, the connection to the guest was lost, a file crossed with another checksum than the guest named, the guest sent a lock this build cannot have written, or the build in the guest exiting 2 |
 | 130 | interrupted with Ctrl-C, at any step up to placing the image, or Ctrl-C or Esc in the form; nothing is written and the work directory is kept; `vendor` keeps finished downloads; `capture --plain` interrupted while it fetches signing keys keeps the recipe it wrote and its report, and names the keys still missing; `import` unregisters what it registered, once Windows has finished registering it; `guest fetch` leaves nothing; `build` on Windows interrupts the build in the guest and brings its logs back, and a second Ctrl-C ends the guest at once. A build killed outright may leave a hidden `.tmp` file in the recipe directory or `dist/`; the next build there removes it |
 
 ### The window and its server (`frostroot gui`)
@@ -670,13 +671,16 @@ drive it.
   says it failed on a certificate only in its lines, so the host is read
   from apt's or Go's words there.
 
-- **A double-click.** `frostroot.exe` double-clicked in Explorer runs
-  `frostroot gui`: with no arguments, on a console no other process shares,
-  which is the one Windows opens for a program Explorer starts, it frees
-  that console, so that no black window stays, and opens the window. If
-  the server cannot start, a window says what `frostroot gui` would have
-  printed. From `cmd`, PowerShell or Git Bash, `frostroot` with no
-  arguments still prints the usage and exits 1.
+- **A double-click.** `frostroot.exe` double-clicked in Explorer opens
+  [frostroot's own window](#the-window-that-is-a-windows-program-frostroot-window),
+  not this one. With `FROSTROOT_DOUBLE_CLICK=gui` in the environment it
+  runs `frostroot gui` instead, as it did before there was the other: with
+  no arguments, on a console no other process shares, which is the one
+  Windows opens for a program Explorer starts, it frees that console, so
+  that no black window stays, and opens the window. If the server cannot
+  start, a window says what `frostroot gui` would have printed. From
+  `cmd`, PowerShell or Git Bash, `frostroot` with no arguments still
+  prints the usage and exits 1.
 - **Where it listens.** `127.0.0.1` only, at a random port, or `--port`.
   On a build machine without a desktop, forward the port:
   `ssh -L 8765:127.0.0.1:8765 HOST frostroot gui --port 8765 --no-browser`,
@@ -753,6 +757,93 @@ drive it.
 | `POST /api/certificates/store/save` `{sha256}` | writes the certificate it offered as PEM under the data directory, and answers the file, which is then used as a chosen file |
 | `POST /api/show` `{dir, file}` | opens the file manager there, unless started with `--no-browser` |
 | `POST /api/quit` | stops the server |
+
+### The window that is a Windows program (`frostroot window`)
+
+On Windows, `frostroot window` opens frostroot in a window of Windows'
+own: a Win32 window with Windows' buttons, lists, tabs and progress bar,
+in the system's font and colors. There is no browser, no web view, no
+HTML, no server and no port. It runs what `frostroot gui`'s pages run,
+the bodies of `init`, `edit`, `build`, `vendor`, `guest fetch` and
+`import`, in the same process, one job at a time. It needs nothing
+installed and no administrator, and is made for Windows 10 1809 and
+later.
+
+`frostroot gui` is still there, and is the one to use on Linux, over
+`ssh -L`, or where a browser is what you want. The two do the same
+things; they look different because one is a page and the other a
+Windows program.
+
+- **A double-click.** `frostroot.exe` double-clicked in Explorer opens
+  this window: with no arguments, on a console no other process shares,
+  which is the one Windows opens for a program Explorer starts, it frees
+  that console, so that no black window stays. If the window cannot be
+  made, a message box says what `frostroot window` would have printed.
+  `FROSTROOT_DOUBLE_CLICK=gui` makes a double-click run `frostroot gui`
+  instead.
+- **Home.** Your images in a list at the left, each with its state
+  (not built, built, rebuildable offline, changed since built, cannot be
+  read), and the chosen one at the right: its system, user, packages,
+  built file and folder, and the button for what it needs next: Build;
+  Make it rebuildable offline; Rebuild exactly; Import into WSL; Change;
+  Show in folder. When this PC lacks something a build needs, home says
+  the one thing, in frostroot's words, with Get the guest image or Check
+  again.
+- **The questions.** New image and Change show the form's questions on
+  tabs, one for each page of the form (Image, User, System, Sources,
+  Packages, Trust), one for each field that searches an index, and a
+  last one with what `frostroot.toml` will say. A new image starts from
+  `init`'s answers with build-essential, python3 and git ticked and this
+  PC's timezone, as in `gui`. What keeps the answers from being saved is
+  said under the tabs as you type, in the form's own words. The tabs are
+  made from the form itself: a question frostroot gains later appears on
+  its page's tab, and one of a kind the window cannot draw yet is shown
+  with its answer, which is kept.
+- **A job.** A build, an offline rebuild, `vendor`, the guest image and
+  an import each show a progress bar, the step or phase they are in, the
+  checklist of steps, and their lines as they arrive. Cancel stops a job
+  as Ctrl-C does and the window waits for it to clean up; once a job can
+  no longer be stopped (an import that Windows is registering) the
+  button is gone and the window says why. The window stays movable and
+  answers while a job runs.
+- **How it ended.** Done, with what was made and what comes next; or the
+  failure by its kind, with the fix `gui` offers for it: a package no
+  repository has can be removed and the build started again; an archive
+  that cannot be reached asks for the network's own mirror; a certificate
+  the network puts on secure connections is offered from Windows' own
+  `ROOT` store when it is there, with its subject, issuer, validity and
+  SHA-256, and otherwise asked for as a file; no guest image leads to
+  getting it; and so on. frostroot's own words are always on the screen,
+  and the whole of what a failed job said can be saved to a file.
+- **Folders and files** are chosen in Windows' own dialogs.
+- **Closing it while a job runs** asks: Yes keeps the job running and
+  hides the window, which comes back, without taking the focus, when the
+  job ends, or when frostroot is started again; No stops the job and
+  closes when it has cleaned up; Cancel stays.
+- **One window.** A second `frostroot window`, or a second double-click,
+  shows the one that is open and exits 0. It shares nothing with a
+  running `frostroot gui` but the images on disk, which `build` and
+  `vendor` hold as they do between two command lines.
+- **What it keeps.** Images go where `gui` puts them,
+  `%LOCALAPPDATA%\frostroot\images\<name>`, and the folders opened are
+  the ones `gui` lists. The window's size and position are in
+  `%LOCALAPPDATA%\frostroot\window.json`.
+- **Keyboard, DPI, contrast.** Tab moves through the controls in the
+  order they are read, Enter presses the default button, Esc the screen's
+  cancel, and Alt with a button's underlined letter presses it. The
+  window lays itself out for the DPI of the monitor it is on, and again
+  when moved to another. Every color is the system's, so a high contrast
+  theme is used as it is. Its controls are Windows' own, which Narrator
+  and other UI Automation clients read by their names; the
+  `windows-window` scenario drives it that way.
+
+Where it does less than `gui`'s pages: it has no notification outside
+the window (it flashes in the task bar when a job ends instead), the
+questions are on tabs rather than one scrolling page with folded
+sections, and package search shows the first 50 names found rather than
+narrowing by section. `frostroot.exe` carries no resources, so Explorer
+shows the default icon for it; the window's own icon is made when it
+opens.
 
 ## The recipe
 
@@ -1946,6 +2037,7 @@ What was run for real, release by release since v0.1.0, is recorded in
 | [Windows builder plan](docs/superpowers/plans/2026-11-16-frostroot-windows-builder.md) | The forty-one tasks `build` on Windows was built from, in eight pull requests. |
 | [GUI spec](docs/superpowers/specs/2026-12-04-frostroot-gui.md) | `frostroot gui`: a local page served by frostroot itself, since the owner's decision of 2026-12-08 shown in an app window of Edge or Chrome, its security, its screens and defaults, the owner's answers, and the spike. The screens are the [mocks](docs/superpowers/mocks/gui/README.md). |
 | [GUI plan](docs/superpowers/plans/2026-12-04-frostroot-gui.md) | The tasks the GUI is built from, in five pull requests, and where it stands. |
+| [Native window spec](docs/superpowers/specs/2026-12-09-frostroot-native-gui.md) | `frostroot window`: a Win32 window through the standard library alone, the toolkits weighed, how it is built and tested, and the log of every decision made while the owner was away. |
 | [Mirrors spec](docs/superpowers/specs/2026-12-02-frostroot-mirrors.md) | `[archive]`: a mirror of Ubuntu named once in the recipe and used as it is, the owner's two answers, the lines, the lock's fields, the messages against apt's real words, and the spike that settled them. |
 | [Mirrors plan](docs/superpowers/plans/2026-12-02-frostroot-airgapped-apt.md) | An image from a mirror, smoothly: the journey, where it meets the project's rules, and the tasks it is built from, in three pull requests. |
 | [TUI plan, second round](docs/superpowers/plans/2026-09-18-frostroot-tui-2.md) | What a walk through the interface found, the six tasks v0.9 was built from, and the tasks of v0.10's package picker. |
@@ -1959,8 +2051,9 @@ What was run for real, release by release since v0.1.0, is recorded in
 
 ```
 cmd/frostroot/      main
-internal/cli/       init, edit, capture, validate, build, vendor, import, guest, gui, version; flags, exit codes, the plain line interface, and the commands gui serves
+internal/cli/       init, edit, capture, validate, build, vendor, import, guest, gui, window, version; flags, exit codes, the plain line interface, and the commands gui and window run
 internal/gui/       the local server of frostroot gui: its token, cookie, Host and Origin checks, its routes, the one job it runs, and its embedded pages in pages/ (imports only form)
+internal/wingui/    the window of frostroot window: every screen as plain pages and a controller that asks gui's Commands, and, for Windows only, the Win32 window that draws them (imports only gui and form; no dependency, every DLL by its full path)
 internal/capture/   reading an installed system: packages asked for, user, locale, and the report of the gaps
 internal/form/      the questions as data: fields and the families that ask them, each family's package catalog, timezones, locales, recipe mapping, what a package search needs of an index
 internal/index/     what the form searches: the archive's Packages files, a Fedora release's primary metadata and PyPI's simple index, fetched, checked, reduced, cached and searched, and PyPI summaries one at a time
