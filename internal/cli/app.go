@@ -188,6 +188,12 @@ type App struct {
 	// openBrowser opens the default browser at a URL, for gui; nil means
 	// the system's own way. Tests record the URL instead.
 	openBrowser func(url string) error
+	// browserHost is where gui looks for the Edge or Chrome its window
+	// opens in; nil means this machine. Tests name their own browsers.
+	browserHost *browserHost
+	// startWindow starts that browser with its arguments and does not wait
+	// for it; nil means starting it as a process. Tests record it.
+	startWindow func(program string, args ...string) error
 	// probeGui reports whether a gui server answers at a URL with its
 	// token; nil means asking it over the loopback. Tests answer it.
 	probeGui func(ctx context.Context, url string) bool
@@ -272,7 +278,8 @@ Commands:
              and where it is missing (the Windows binary)
   guest      guest fetch downloads the pinned Linux guest image that build
              on Windows runs in
-  gui        serve frostroot on this machine's loopback, for a browser
+  gui        open frostroot in a window of its own, served on this machine's
+             loopback
   version    print the version
 
 init, edit, capture, build and vendor show a full-screen interface in a terminal

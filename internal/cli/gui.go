@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"frostroot/internal/builder"
@@ -20,13 +21,23 @@ import (
 	"frostroot/internal/pki"
 )
 
-const guiUsageText = `usage: frostroot gui [--port PORT] [--no-browser]
+const guiUsageText = `usage: frostroot gui [--port PORT] [--tab | --no-browser]
 
-Serve frostroot on this machine for a browser, and open the default browser
-at it: a server at 127.0.0.1 on a random port, which runs what init, edit,
-build, vendor, guest fetch and import run, in this process, one job at a
-time. Its pages are in this binary and need nothing from the network; they
+Open frostroot in a window of its own: a server at 127.0.0.1 on a random
+port, which runs what init, edit, build, vendor, guest fetch and import
+run, in this process, one job at a time, shown in a window of the Edge or
+Chrome already installed, in its app mode, with no tabs and no address
+bar. Its pages are in this binary and need nothing from the network; they
 work in current Chrome, Edge and Firefox. The API under /api/ answers too.
+
+On Windows, Edge and Chrome are looked for where they install, for all
+users and for one, and the default browser is used when it is one of
+them; elsewhere microsoft-edge, google-chrome, google-chrome-stable,
+chromium and chromium-browser are looked for on PATH, in that order.
+FROSTROOT_GUI_BROWSER names another browser built on Chromium by its full
+path. The window is that browser's, with its own profile: frostroot
+writes no profile of its own. With none of them, a tab of the default
+browser opens instead, and frostroot says so.
 
 A new image starts from init's answers with build-essential, python3 and
 git ticked, and the timezone of this machine as init reads it. A
@@ -42,12 +53,12 @@ its own, and no POST from another site. The address and the token are kept
 where only you can read them, in %LOCALAPPDATA%\frostroot\gui.json on
 Windows and $XDG_RUNTIME_DIR/frostroot-gui.json on Linux (or gui.json
 beside the images where XDG_RUNTIME_DIR is not set), so that a second
-frostroot gui opens the browser at the server that runs instead of
-starting another. On Linux the browser is not opened at the address
-itself, since a program's arguments are readable by every local user, but
-at a page beside that file that only you can read and that sends it on;
-the page is removed when the browser has swapped the token, and when the
-server stops.
+frostroot gui, or a second double-click, opens a window at the server that
+runs instead of starting another. On Linux the browser is not opened at
+the address itself, since a program's arguments are readable by every
+local user, but at a page beside that file that only you can read and
+that sends it on; the page is removed when the browser has swapped the
+token, and when the server stops.
 
 New images go in %LOCALAPPDATA%\frostroot\images\<name> on Windows and
 $XDG_DATA_HOME/frostroot/images/<name>, or ~/.local/share/frostroot/images,
@@ -56,10 +67,16 @@ frostroot.toml anywhere else can be opened too, and is never written over.
 Import registers the distribution in %LOCALAPPDATA%\frostroot\wsl\<name>,
 or in a new or empty folder chosen for it.
 
-A build goes on when its page is closed. The server stops when a page asks
-it to, and after 10 minutes with no page, no job and no request (exit 0).
-Ctrl-C interrupts a job that runs, as build's first Ctrl-C does, waits for
-it to clean up, and exits 130.
+Closing the window closes frostroot: the server stops 20 seconds after
+the last page left (exit 0). A build goes on when its window is closed,
+and frostroot stops 20 seconds after it ends unless a window came back.
+The server also stops when a page asks it to, and after 10 minutes with
+no page, no job and no request, which is the only rule in a tab (exit 0).
+Ctrl-C interrupts a job that runs, as build's first Ctrl-C does, waits
+for it to clean up, and exits 130.
+
+--tab opens a tab of the default browser instead of a window, as frostroot
+does when it finds neither Edge nor Chrome.
 
 --no-browser prints the address, with its token, on standard output instead
 of opening a browser, and Show in folder is not offered: the server may be
@@ -70,8 +87,24 @@ then open the printed address on your own machine.
 `
 
 // guiIdleCheck is how often the server looks at whether it has been idle
-// long enough to stop.
-const guiIdleCheck = 30 * time.Second
+// long enough to stop, or its window closed long enough ago: a quarter of
+// the window's grace, so that a closed window ends frostroot within 25
+// seconds.
+const guiIdleCheck = 5 * time.Second
+
+// guiShowing is how gui shows its pages.
+type guiShowing int
+
+// The ways gui shows its pages.
+const (
+	// showInWindow opens a window of Edge or Chrome, or a tab of the
+	// default browser when there is neither.
+	showInWindow guiShowing = iota
+	// showInTab opens a tab of the default browser: --tab.
+	showInTab
+	// showAddress prints the address: --no-browser.
+	showAddress
+)
 
 // guiProbeTimeout bounds the question a second frostroot gui asks the
 // first.
@@ -88,12 +121,39 @@ func (a *App) runGui(args []string) int {
 	flags := a.newFlagSet("gui", guiUsageText)
 	port := flags.Int("port", 0, "listen on this `PORT` of 127.0.0.1 instead of a random one, for ssh -L")
 	noBrowser := flags.Bool("no-browser", false, "print the address instead of opening a browser, and offer no Show in folder")
+	// --tab, the words the usage uses for what it opens: a tab of the
+	// default browser, the opposite of the window.
+	tab := flags.Bool("tab", false, "open a tab of the default browser instead of a window of Edge or Chrome")
 	if exitCode, stop := a.parseFlags(flags, args); stop {
 		return exitCode
 	}
 	if *port < 0 || *port > 65535 {
 		a.stderrf("frostroot gui: --port %d is not a TCP port\n", *port)
 		return exitUserError
+	}
+	showing := showInWindow
+	switch {
+	case *tab && *noBrowser:
+		a.stderrf("frostroot gui: --tab opens a browser and --no-browser opens none; give one of them\n")
+		return exitUserError
+	case *tab:
+		showing = showInTab
+	case *noBrowser:
+		showing = showAddress
+	}
+	browser := ""
+	if showing == showInWindow {
+		host := a.browserHost
+		if host == nil {
+			system := systemBrowserHost()
+			host = &system
+		}
+		found, err := findWindowBrowser(a.GOOS, a.Getenv, *host)
+		if err != nil {
+			a.stderrf("frostroot gui: %v\n", err)
+			return exitUserError
+		}
+		browser = found
 	}
 	ctx, stopSignalHandling := a.notifyInterrupt()
 	defer stopSignalHandling()
@@ -103,7 +163,7 @@ func (a *App) runGui(args []string) int {
 		a.stderrf("frostroot gui: frostroot gui is already running; opening it\n")
 		// The server that runs removes the page, which has this name for
 		// it too, when the browser swaps the token or the server stops.
-		a.showGui(running.URL, *noBrowser, launchPath)
+		a.showGui(running.URL, showing, browser, launchPath)
 		return exitSuccess
 	}
 	listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(*port)))
@@ -117,14 +177,18 @@ func (a *App) runGui(args []string) int {
 	}
 	ticker := time.NewTicker(guiIdleCheck)
 	defer ticker.Stop()
+	// Set once the window has opened, which is after the server is made:
+	// until then, and in a tab, the ten idle minutes alone stop it.
+	var inWindow atomic.Bool
 	server, err := gui.New(gui.Options{
 		Port:        listenedPort,
 		Commands:    newGuiCommands(a, a.showInFolder),
 		Version:     builder.Version,
-		ShowFolders: !*noBrowser,
+		ShowFolders: showing != showAddress,
 		Roots:       a.pickerRoots,
 		Log:         a.Stderr,
 		Ticks:       ticker.C,
+		InWindow:    inWindow.Load,
 		// The page that sent the browser here is read once it has; the
 		// token's swap is the only request that removes it.
 		OnTokenSwapped: func() { removeLaunchPage(launchPath) },
@@ -151,7 +215,7 @@ func (a *App) runGui(args []string) int {
 		result <- served{stopped, err}
 	}()
 	a.stderrf("frostroot gui: serving at http://127.0.0.1:%d/; Ctrl-C stops it\n", listenedPort)
-	a.showGui(server.URL(), *noBrowser, launchPath)
+	inWindow.Store(a.showGui(server.URL(), showing, browser, launchPath))
 	ended := <-result
 	switch {
 	case ended.err != nil:
@@ -162,37 +226,59 @@ func (a *App) runGui(args []string) int {
 		return exitInterrupted
 	case ended.stopped == gui.StoppedIdle:
 		a.stderrf("frostroot gui: no page and no job for %d minutes; stopped\n", int(gui.DefaultIdleTimeout.Minutes()))
+	case ended.stopped == gui.StoppedWindowClosed:
+		a.stderrf("frostroot gui: its window was closed; stopped\n")
 	default:
 		a.stderrf("frostroot gui: stopped\n")
 	}
 	return exitSuccess
 }
 
-// showGui opens the browser at url, or prints it with --no-browser or when
-// no browser opens. Off Windows the browser is not opened at url itself:
-// the arguments of xdg-open and of what it starts are in /proc, which every
-// local user reads, and url carries the token. It is opened at the page at
-// launchPath instead, which only this user can read and which sends the
-// browser on to url. On Windows a process's command line is read only by
-// the same user's processes and administrators, and the URL handler is
-// what opens the default browser, so it is given url.
-func (a *App) showGui(url string, noBrowser bool, launchPath string) {
-	if noBrowser {
+// showGui shows the pages at url as showing says: in a window of browser,
+// in a tab of the default browser when there is no browser for a window or
+// it did not start, or by printing url, as --no-browser does and as is
+// done when no browser opens. It reports whether the pages are in a
+// window.
+//
+// Off Windows no browser is given url itself: the arguments of a browser,
+// and of xdg-open, are in /proc, which every local user reads, and url
+// carries the token. It is given the page at launchPath instead, which
+// only this user can read and which sends the browser on to url. On
+// Windows a process's command line is read only by the same user's
+// processes and administrators, and both the window's browser and the URL
+// handler that opens the default browser are given url.
+func (a *App) showGui(url string, showing guiShowing, browser string, launchPath string) bool {
+	if showing == showAddress {
 		a.stdoutf("%s\n", url)
-		return
-	}
-	open := a.openBrowser
-	if open == nil {
-		open = a.openDefaultBrowser
+		return false
 	}
 	target := url
 	if a.GOOS != "windows" {
 		if err := writeLaunchPage(launchPath, url); err != nil {
 			a.stderrf("frostroot gui: could not write the page that opens a browser (%v); open this address in one:\n", err)
 			a.stdoutf("%s\n", url)
-			return
+			return false
 		}
 		target = launchPath
+	}
+	if showing == showInWindow {
+		address := url
+		if target != url {
+			address = fileURL(target)
+		}
+		err := a.openWindow(browser, address)
+		if err == nil {
+			return true
+		}
+		if browser == "" {
+			a.stderrf("frostroot gui: opening a tab of the default browser; with Edge or Chrome installed, frostroot opens in a window of its own\n")
+		} else {
+			a.stderrf("frostroot gui: could not start %s (%v); opening a tab of the default browser instead\n", browser, err)
+		}
+	}
+	open := a.openBrowser
+	if open == nil {
+		open = a.openDefaultBrowser
 	}
 	if err := open(target); err != nil {
 		if target != url {
@@ -201,6 +287,28 @@ func (a *App) showGui(url string, noBrowser bool, launchPath string) {
 		a.stderrf("frostroot gui: could not open a browser (%v); open this address in one:\n", err)
 		a.stdoutf("%s\n", url)
 	}
+	return false
+}
+
+// errNoWindowBrowser is openWindow's answer when there is no browser to
+// open a window with.
+var errNoWindowBrowser = errors.New("neither Edge nor Chrome was found")
+
+// openWindow starts browser in its app mode at address: a window of its
+// own, with no tabs and no address bar. No --user-data-dir is given, so
+// the window is of the browser's own profile, as the browser's other
+// windows are: frostroot writes no profile anywhere and no first-run
+// screens appear, and a browser that already runs opens the window and
+// the process started here exits.
+func (a *App) openWindow(browser, address string) error {
+	if browser == "" {
+		return errNoWindowBrowser
+	}
+	start := a.startWindow
+	if start == nil {
+		start = startDetached
+	}
+	return start(browser, "--app="+address, "--window-size="+guiWindowSize)
 }
 
 // guiLaunchPath returns where the page that sends the browser to the

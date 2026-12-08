@@ -21,32 +21,39 @@ const (
 const maxTimezoneNameBytes = 2 * 128
 
 // windowsTimezoneName returns the name of this Windows machine's timezone,
-// such as "Turkey Standard Time", from the registry, with the standard
-// library's syscall package: golang.org/x/sys is only an indirect
-// dependency, and this one read does not make it worth a direct one.
+// such as "Turkey Standard Time", from the registry.
 func windowsTimezoneName() (string, error) {
-	keyPath, err := syscall.UTF16PtrFromString(timezoneKeyPath)
+	return registryString(syscall.HKEY_LOCAL_MACHINE, "HKLM", timezoneKeyPath, timezoneValueName, maxTimezoneNameBytes)
+}
+
+// registryString reads the string valueName of the key at keyPath under
+// root, which rootName names in errors, with at most maxBytes of UTF-16,
+// with the standard library's syscall package: golang.org/x/sys is only an
+// indirect dependency, and these few reads do not make it worth a direct
+// one.
+func registryString(root syscall.Handle, rootName, keyPath, valueName string, maxBytes int) (string, error) {
+	keyPointer, err := syscall.UTF16PtrFromString(keyPath)
 	if err != nil {
 		return "", err
 	}
-	valueName, err := syscall.UTF16PtrFromString(timezoneValueName)
+	valuePointer, err := syscall.UTF16PtrFromString(valueName)
 	if err != nil {
 		return "", err
 	}
 	var key syscall.Handle
-	if err := syscall.RegOpenKeyEx(syscall.HKEY_LOCAL_MACHINE, keyPath, 0, syscall.KEY_QUERY_VALUE, &key); err != nil {
-		return "", fmt.Errorf("opening HKLM\\%s: %w", timezoneKeyPath, err)
+	if err := syscall.RegOpenKeyEx(root, keyPointer, 0, syscall.KEY_QUERY_VALUE, &key); err != nil {
+		return "", fmt.Errorf("opening %s\\%s: %w", rootName, keyPath, err)
 	}
 	defer func() { _ = syscall.RegCloseKey(key) }() // read-only: closing cannot lose data
-	buffer := make([]uint16, maxTimezoneNameBytes/2+1)
-	size := uint32(maxTimezoneNameBytes)
+	buffer := make([]uint16, maxBytes/2+1)
+	size := uint32(maxBytes)
 	var valueType uint32
-	err = syscall.RegQueryValueEx(key, valueName, nil, &valueType, (*byte)(unsafe.Pointer(&buffer[0])), &size)
+	err = syscall.RegQueryValueEx(key, valuePointer, nil, &valueType, (*byte)(unsafe.Pointer(&buffer[0])), &size)
 	if err != nil {
-		return "", fmt.Errorf("reading %s of HKLM\\%s: %w", timezoneValueName, timezoneKeyPath, err)
+		return "", fmt.Errorf("reading %s of %s\\%s: %w", valueName, rootName, keyPath, err)
 	}
 	if valueType != syscall.REG_SZ {
-		return "", fmt.Errorf("%s of HKLM\\%s is of registry type %d, not a string", timezoneValueName, timezoneKeyPath, valueType)
+		return "", fmt.Errorf("%s of %s\\%s is of registry type %d, not a string", valueName, rootName, keyPath, valueType)
 	}
 	return syscall.UTF16ToString(buffer[:size/2]), nil
 }

@@ -57,6 +57,9 @@ func newGuiApp(t *testing.T, stdout, stderr *bytes.Buffer) (*App, *guiCommands) 
 		},
 		Builder:  &builder.Builder{Bootstrapper: &fakeBootstrapper{}, Tools: &fakeToolRunner{}},
 		holdRoot: t.TempDir(),
+		// No Edge or Chrome: gui opens a tab, which a test records, and
+		// never a real browser's window.
+		browserHost: noBrowserHost(),
 	}
 	app.withDefaults()
 	return app, newGuiCommands(app, nil)

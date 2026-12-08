@@ -7,9 +7,11 @@ import (
 	"errors"
 	"html"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -81,12 +83,12 @@ func TestGuiOpensTheServerThatRuns(t *testing.T) {
 			t.Fatal(err)
 		}
 		var probed, opened []string
-		app.probeGui = func(_ context.Context, url string) bool {
-			probed = append(probed, url)
+		app.probeGui = func(_ context.Context, address string) bool {
+			probed = append(probed, address)
 			return true
 		}
-		app.openBrowser = func(url string) error {
-			opened = append(opened, url)
+		app.openBrowser = func(address string) error {
+			opened = append(opened, address)
 			return nil
 		}
 		args := []string{"gui"}
@@ -129,27 +131,27 @@ func TestGuiServesUntilInterrupted(t *testing.T) {
 	ctx, interrupt := context.WithCancel(context.Background())
 	defer interrupt()
 	app.interruptContext = func() (context.Context, context.CancelFunc) { return ctx, interrupt }
-	var opened, url string
+	var opened, sentTo string
 	launchPath := strings.TrimSuffix(statePath, ".json") + "-open.html"
 	app.openBrowser = func(target string) error {
 		defer interrupt()
 		opened = target
-		url = readLaunchPage(t, target)
+		sentTo = readLaunchPage(t, target)
 		state := readGuiState(t, statePath)
-		if state.URL != url || state.URL == stale || state.PID != os.Getpid() {
-			t.Errorf("gui.json = %+v, want this server's address %s", state, url)
+		if state.URL != sentTo || state.URL == stale || state.PID != os.Getpid() {
+			t.Errorf("gui.json = %+v, want this server's address %s", state, sentTo)
 		}
 		if info, err := os.Stat(statePath); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 			t.Errorf("gui.json: %v, %v; want it readable by its user alone", info, err)
 		}
-		if !probeGuiServer(t.Context(), url) {
+		if !probeGuiServer(t.Context(), sentTo) {
 			t.Error("the server does not swap its token for a cookie")
 		}
 		if _, err := os.Stat(launchPath); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("the page after the token was swapped: %v, want it removed", err)
 		}
 		client := &http.Client{Transport: pki.Transport(nil, false)}
-		address, _, _ := strings.Cut(url, "?")
+		address, _, _ := strings.Cut(sentTo, "?")
 		response, err := client.Get(address + "api/session")
 		if err != nil {
 			t.Error(err)
@@ -167,13 +169,13 @@ func TestGuiServesUntilInterrupted(t *testing.T) {
 	if opened != launchPath {
 		t.Errorf("opened %q, want the page beside gui.json, %s", opened, launchPath)
 	}
-	if !strings.HasPrefix(url, "http://127.0.0.1:") || !strings.Contains(url, "/?token=") {
-		t.Errorf("the page sends the browser to %q, want the address with its token", url)
+	if !strings.HasPrefix(sentTo, "http://127.0.0.1:") || !strings.Contains(sentTo, "/?token=") {
+		t.Errorf("the page sends the browser to %q, want the address with its token", sentTo)
 	}
 	if _, err := os.Stat(statePath); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("gui.json after the server stopped: %v, want it removed", err)
 	}
-	if _, token, _ := strings.Cut(url, "token="); token == "" || strings.Contains(stderr.String(), token) || strings.Contains(opened, token) {
+	if _, token, _ := strings.Cut(sentTo, "token="); token == "" || strings.Contains(stderr.String(), token) || strings.Contains(opened, token) {
 		t.Errorf("the opener's argument %q or stderr carries the token:\n%s", opened, stderr.String())
 	}
 }
@@ -246,6 +248,224 @@ func TestGuiPrintsTheAddressWhenNoBrowserOpens(t *testing.T) {
 	}
 	if !strings.HasPrefix(stdout.String(), "http://127.0.0.1:") || !strings.Contains(stderr.String(), "could not open a browser") {
 		t.Errorf("stdout %q, stderr %q; want the address printed and why", stdout.String(), stderr.String())
+	}
+}
+
+// startedWindow is what gui started a window's browser with.
+type startedWindow struct {
+	program string
+	args    []string
+}
+
+// interruptedOnShow makes app's gui interrupted once it has shown its pages
+// in a window or a tab, which it records, and fails the test at a tab when
+// wantTab is false or at a window when it is true.
+func interruptedOnShow(t *testing.T, app *App, wantTab bool) (windows *[]startedWindow, tabs *[]string) {
+	t.Helper()
+	ctx, interrupt := context.WithCancel(context.Background())
+	t.Cleanup(interrupt)
+	app.interruptContext = func() (context.Context, context.CancelFunc) { return ctx, interrupt }
+	windows, tabs = &[]startedWindow{}, &[]string{}
+	app.startWindow = func(program string, args ...string) error {
+		defer interrupt()
+		if wantTab {
+			t.Errorf("a window was opened with %s %q, want a tab", program, args)
+		}
+		*windows = append(*windows, startedWindow{program, args})
+		return nil
+	}
+	app.openBrowser = func(target string) error {
+		defer interrupt()
+		if !wantTab {
+			t.Errorf("a tab was opened at %s, want a window", target)
+		}
+		*tabs = append(*tabs, target)
+		return nil
+	}
+	return windows, tabs
+}
+
+// TestGuiOpensAWindowOnLinux: with Chrome on PATH, gui starts it in its app
+// mode at the file:// address of the page that sends it on, and never with
+// the token; the page sends it to the server.
+func TestGuiOpensAWindowOnLinux(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	app, statePath := newGuiRunApp(t, &stdout, &stderr)
+	host := fakeBrowserHost(nil, map[string]string{"google-chrome": "/usr/bin/google-chrome"}, "")
+	app.browserHost = &host
+	windows, _ := interruptedOnShow(t, app, false)
+	var sentTo string
+	app.startWindow = func(program string, args ...string) error {
+		*windows = append(*windows, startedWindow{program, args})
+		if len(args) > 0 {
+			if parsed, err := url.Parse(strings.TrimPrefix(args[0], "--app=")); err == nil && parsed.Scheme == "file" {
+				path := parsed.Path
+				if runtime.GOOS == "windows" {
+					path = strings.TrimPrefix(path, "/") // /C:/x is C:/x
+				}
+				sentTo = readLaunchPage(t, filepath.FromSlash(path))
+			}
+		}
+		_, cancel := app.interruptContext()
+		cancel()
+		return nil
+	}
+	if exitCode := app.Run([]string{"gui"}); exitCode != exitInterrupted {
+		t.Fatalf("gui = %d, want 130; stderr %s", exitCode, stderr.String())
+	}
+	launchPath := strings.TrimSuffix(statePath, ".json") + "-open.html"
+	want := []string{"--app=" + fileURL(launchPath), "--window-size=" + guiWindowSize}
+	if len(*windows) != 1 || (*windows)[0].program != "/usr/bin/google-chrome" || !slices.Equal((*windows)[0].args, want) {
+		t.Fatalf("started %+v, want /usr/bin/google-chrome %q", *windows, want)
+	}
+	_, token, _ := strings.Cut(sentTo, "token=")
+	if !strings.HasPrefix(sentTo, "http://127.0.0.1:") || token == "" {
+		t.Errorf("the page sends the window to %q, want the address with its token", sentTo)
+	}
+	if strings.Contains(strings.Join((*windows)[0].args, " "), token) || strings.Contains(stderr.String(), token) {
+		t.Errorf("the browser's arguments %q or stderr carry the token", (*windows)[0].args)
+	}
+	if strings.Contains(stderr.String(), "tab") {
+		t.Errorf("stderr speaks of a tab with a window opened:\n%s", stderr.String())
+	}
+}
+
+// TestGuiOpensAWindowOnWindows: on Windows the browser found where it
+// installs is started in its app mode at the address that carries the
+// token, as the URL handler is given it in a tab.
+func TestGuiOpensAWindowOnWindows(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	app, _ := newGuiApp(t, &stdout, &stderr)
+	root := t.TempDir()
+	localAppData, programFiles := filepath.Join(root, "Local"), filepath.Join(root, "Program Files")
+	app.GOOS = "windows"
+	app.Getenv = environmentWith(map[string]string{"LOCALAPPDATA": localAppData, "ProgramFiles": programFiles})
+	chrome := filepath.Join(programFiles, "Google", "Chrome", "Application", "chrome.exe")
+	host := fakeBrowserHost([]string{chrome}, nil, "FirefoxURL-308046B0AF4A39CB")
+	app.browserHost = &host
+	windows, _ := interruptedOnShow(t, app, false)
+	if exitCode := app.Run([]string{"gui"}); exitCode != exitInterrupted {
+		t.Fatalf("gui = %d, want 130; stderr %s", exitCode, stderr.String())
+	}
+	if len(*windows) != 1 || (*windows)[0].program != chrome || len((*windows)[0].args) != 2 {
+		t.Fatalf("started %+v, want %s with two arguments", *windows, chrome)
+	}
+	address := strings.TrimPrefix((*windows)[0].args[0], "--app=")
+	if !strings.HasPrefix(address, "http://127.0.0.1:") || !strings.Contains(address, "/?token=") || (*windows)[0].args[1] != "--window-size="+guiWindowSize {
+		t.Errorf("started %s with %q, want --app= the address with its token, and the window's size", chrome, (*windows)[0].args)
+	}
+}
+
+// TestGuiFallsBackToATab: with neither Edge nor Chrome, or with one that
+// does not start, gui opens a tab of the default browser as it did before
+// it had a window, and says so once.
+func TestGuiFallsBackToATab(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		host   browserHost
+		start  error
+		saying string
+	}{
+		{"no browser", fakeBrowserHost(nil, nil, ""), nil, "with Edge or Chrome installed, frostroot opens in a window of its own"},
+		{"a browser that does not start", fakeBrowserHost(nil, map[string]string{"chromium": "/usr/bin/chromium"}, ""), errors.New("exec format error"), "could not start /usr/bin/chromium (exec format error); opening a tab"},
+	} {
+		var stdout, stderr bytes.Buffer
+		app, statePath := newGuiRunApp(t, &stdout, &stderr)
+		app.browserHost = &test.host
+		_, tabs := interruptedOnShow(t, app, true)
+		app.startWindow = func(string, ...string) error { return test.start }
+		if exitCode := app.Run([]string{"gui"}); exitCode != exitInterrupted {
+			t.Fatalf("%s: gui = %d, want 130; stderr %s", test.name, exitCode, stderr.String())
+		}
+		if want := strings.TrimSuffix(statePath, ".json") + "-open.html"; len(*tabs) != 1 || (*tabs)[0] != want {
+			t.Errorf("%s: tabs opened at %q, want one at %s", test.name, *tabs, want)
+		}
+		if strings.Count(stderr.String(), test.saying) != 1 || strings.Count(stderr.String(), "tab") != 1 {
+			t.Errorf("%s: stderr says\n%s\nwant %q once", test.name, stderr.String(), test.saying)
+		}
+	}
+}
+
+// TestGuiTabOpensATabWithABrowserThere: --tab opens a tab of the default
+// browser even with Chrome installed, and says nothing of a window.
+func TestGuiTabOpensATabWithABrowserThere(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	app, _ := newGuiRunApp(t, &stdout, &stderr)
+	host := fakeBrowserHost(nil, map[string]string{"google-chrome": "/usr/bin/google-chrome"}, "")
+	app.browserHost = &host
+	_, tabs := interruptedOnShow(t, app, true)
+	if exitCode := app.Run([]string{"gui", "--tab"}); exitCode != exitInterrupted {
+		t.Fatalf("gui --tab = %d, want 130; stderr %s", exitCode, stderr.String())
+	}
+	if len(*tabs) != 1 || strings.Contains(stderr.String(), "window") {
+		t.Errorf("tabs opened at %q, stderr %q; want one tab and no word of a window", *tabs, stderr.String())
+	}
+}
+
+// TestGuiOpensAWindowAtTheServerThatRuns: a second frostroot gui opens a
+// window at the server that runs, as it opens a tab without a browser.
+func TestGuiOpensAWindowAtTheServerThatRuns(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	app, statePath := newGuiRunApp(t, &stdout, &stderr)
+	running := "http://127.0.0.1:1/?token=" + strings.Repeat("ef", 32)
+	if err := writeGuiState(statePath, guiState{URL: running, PID: 1}); err != nil {
+		t.Fatal(err)
+	}
+	app.probeGui = func(context.Context, string) bool { return true }
+	host := fakeBrowserHost(nil, map[string]string{"microsoft-edge": "/usr/bin/microsoft-edge"}, "")
+	app.browserHost = &host
+	windows, _ := interruptedOnShow(t, app, false)
+	if exitCode := app.Run([]string{"gui"}); exitCode != exitSuccess {
+		t.Fatalf("gui = %d, want 0; stderr %s", exitCode, stderr.String())
+	}
+	launchPath := strings.TrimSuffix(statePath, ".json") + "-open.html"
+	if len(*windows) != 1 || (*windows)[0].program != "/usr/bin/microsoft-edge" || (*windows)[0].args[0] != "--app="+fileURL(launchPath) {
+		t.Fatalf("started %+v, want Edge at the page beside gui.json", *windows)
+	}
+	if readLaunchPage(t, launchPath) != running {
+		t.Error("the page sends the window elsewhere than the running server")
+	}
+}
+
+// TestGuiRefusesWhatCannotBeOpened: --tab and --no-browser together, and a
+// FROSTROOT_GUI_BROWSER that names no file, are refused before anything is
+// served.
+func TestGuiRefusesWhatCannotBeOpened(t *testing.T) {
+	for _, test := range []struct {
+		args     []string
+		variable string
+		saying   string
+	}{
+		{[]string{"gui", "--tab", "--no-browser"}, "", "give one of them"},
+		{[]string{"gui"}, filepath.Join(t.TempDir(), "brave"), guiBrowserVariable},
+		{[]string{"gui"}, "brave", "not an absolute path"},
+	} {
+		var stdout, stderr bytes.Buffer
+		app, statePath := newGuiRunApp(t, &stdout, &stderr)
+		environment := app.Getenv
+		app.Getenv = func(name string) string {
+			if name == guiBrowserVariable {
+				return test.variable
+			}
+			return environment(name)
+		}
+		app.startWindow = func(program string, _ ...string) error {
+			t.Errorf("%q started %s", test.args, program)
+			return nil
+		}
+		app.openBrowser = func(target string) error {
+			t.Errorf("%q opened a tab at %s", test.args, target)
+			return nil
+		}
+		if exitCode := app.Run(test.args); exitCode != exitUserError {
+			t.Errorf("%q with %s=%q = %d, want 1", test.args, guiBrowserVariable, test.variable, exitCode)
+		}
+		if !strings.Contains(stderr.String(), test.saying) {
+			t.Errorf("%q: stderr %q, want it to say %q", test.args, stderr.String(), test.saying)
+		}
+		if _, err := os.Stat(statePath); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%q wrote gui.json: %v", test.args, err)
+		}
 	}
 }
 
