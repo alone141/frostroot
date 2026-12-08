@@ -40,8 +40,10 @@ starting another.
 
 New images go in %LOCALAPPDATA%\frostroot\images\<name> on Windows and
 $XDG_DATA_HOME/frostroot/images/<name>, or ~/.local/share/frostroot/images,
-on Linux; a folder with a frostroot.toml anywhere else can be opened too.
-Import registers the distribution in %LOCALAPPDATA%\frostroot\wsl\<name>.
+on Linux, unless a new or empty folder is chosen for one; a folder with a
+frostroot.toml anywhere else can be opened too, and is never written over.
+Import registers the distribution in %LOCALAPPDATA%\frostroot\wsl\<name>,
+or in a new or empty folder chosen for it.
 
 A build goes on when its page is closed. The server stops when a page asks
 it to, and after 10 minutes with no page, no job and no request (exit 0).

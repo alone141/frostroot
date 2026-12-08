@@ -263,7 +263,7 @@ func TestGuiVendorFillsThePoolAndSaysSo(t *testing.T) {
 	app.withDefaults()
 	commands := newGuiCommands(app, nil)
 	lockPath := filepath.Join(fixture.recipeDir, builder.LockFileName)
-	if isVendored(fixture.recipeDir, lockPath) {
+	if vendored, _ := vendoredPool(fixture.recipeDir, lockPath); vendored {
 		t.Error("an empty pool counts as vendored")
 	}
 	events := &eventLog{}
@@ -274,13 +274,17 @@ func TestGuiVendorFillsThePoolAndSaysSo(t *testing.T) {
 	if len(events.ofKind(gui.EventStarted)) != 1 {
 		t.Error("vendor did not say it started")
 	}
-	if !isVendored(fixture.recipeDir, lockPath) {
+	vendored, vendoredBytes := vendoredPool(fixture.recipeDir, lockPath)
+	if !vendored {
 		t.Error("a full pool does not count as vendored")
+	}
+	if want := lockedPoolBytes(t, lockPath); vendoredBytes != want || want == 0 {
+		t.Errorf("the vendored pool's size = %d, want the lock's sizes summed, %d", vendoredBytes, want)
 	}
 	if err := os.Remove(filepath.Join(fixture.poolDir(), "curl_1_amd64.deb")); err != nil {
 		t.Fatal(err)
 	}
-	if isVendored(fixture.recipeDir, lockPath) {
+	if vendored, _ := vendoredPool(fixture.recipeDir, lockPath); vendored {
 		t.Error("a pool without a file counts as vendored")
 	}
 	outcome = commands.Vendor(t.Context(), gui.VendorRequest{Dir: t.TempDir()}, events.report)

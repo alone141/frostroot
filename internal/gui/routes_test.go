@@ -302,3 +302,54 @@ func TestAddCertificateNeedsAKnownImageAndAFile(t *testing.T) {
 		t.Errorf("AddCertificate ran %d times, want 1", added)
 	}
 }
+
+// TestNewImageGoesInTheFolderChosen: a new image with a folder is written
+// there, by its whole path; without one it goes where it always did.
+func TestNewImageGoesInTheFolderChosen(t *testing.T) {
+	for _, test := range []struct {
+		name, body string
+		wantStatus int
+		wantCall   string
+	}{
+		{"no folder", `{"answers":{}}`, http.StatusOK, "WriteAnswers"},
+		{"a folder", `{"answers":{},"folder":` + knownDirJSON + `}`, http.StatusOK, "WriteNewImage"},
+		{"a relative folder", `{"answers":{},"folder":"images/lab"}`, http.StatusBadRequest, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			server := newTestServer(t, &fakeCommands{})
+			response := server.do(t, request{method: http.MethodPost, target: "/api/images/new", body: test.body})
+			readBody(t, response)
+			if response.StatusCode != test.wantStatus {
+				t.Errorf("POST /api/images/new %s = %d, want %d", test.body, response.StatusCode, test.wantStatus)
+			}
+			changed := server.commands.changed()
+			if test.wantCall == "" && len(changed) > 0 || test.wantCall != "" && !slices.Equal(changed, []string{test.wantCall}) {
+				t.Errorf("POST /api/images/new %s changed %v, want %q", test.body, changed, test.wantCall)
+			}
+		})
+	}
+}
+
+// TestFolderAndNameChecksOnlyRead: the folder check takes a whole path,
+// and both checks answer what Commands says, changing nothing.
+func TestFolderAndNameChecksOnlyRead(t *testing.T) {
+	server := newTestServer(t, &fakeCommands{})
+	response := server.do(t, request{method: http.MethodGet, target: "/api/images/folder?dir=images%2Flab"})
+	readBody(t, response)
+	if response.StatusCode != http.StatusBadRequest || slices.Contains(server.commands.called(), "CheckFolder") {
+		t.Errorf("checking a relative folder = %d, want 400 and no check", response.StatusCode)
+	}
+	response = server.do(t, request{method: http.MethodGet, target: "/api/images/folder?dir=" + url.QueryEscape(knownDir)})
+	var folder FolderCheck
+	if err := json.Unmarshal([]byte(readBody(t, response)), &folder); err != nil || !folder.Usable || folder.Folder != knownDir {
+		t.Errorf("checking %s = %+v, %v; want it usable", knownDir, folder, err)
+	}
+	response = server.do(t, request{method: http.MethodGet, target: "/api/import/name?name=taken"})
+	var name NameCheck
+	if err := json.Unmarshal([]byte(readBody(t, response)), &name); err != nil || name.Free || name.Name != "taken" {
+		t.Errorf("checking the name taken = %+v, %v; want it not free", name, err)
+	}
+	if changed := server.commands.changed(); len(changed) > 0 {
+		t.Errorf("the checks changed %v", changed)
+	}
+}

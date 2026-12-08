@@ -43,6 +43,8 @@ func (s *Server) routeTable() []route {
 		{http.MethodGet, "/api/browse", s.browse},
 		{http.MethodPost, "/api/certificates/add", s.addCertificate},
 		{http.MethodPost, "/api/quit", s.quitServer},
+		{http.MethodGet, "/api/images/folder", s.checkFolder},
+		{http.MethodGet, "/api/import/name", s.checkImportName},
 	}...)
 }
 
@@ -249,6 +251,23 @@ func (s *Server) addCertificate(w http.ResponseWriter, r *http.Request) {
 	s.writeJSON(w, http.StatusOK, struct {
 		Path string `json:"path"`
 	}{path})
+}
+
+// checkFolder answers GET /api/images/folder?dir=: whether a folder the
+// picker chose can take a new image. It only reads.
+func (s *Server) checkFolder(w http.ResponseWriter, r *http.Request) {
+	dir := r.URL.Query().Get("dir")
+	if !filepath.IsAbs(dir) {
+		s.writeError(w, http.StatusBadRequest, "the folder is not an absolute path")
+		return
+	}
+	s.writeJSON(w, http.StatusOK, s.options.Commands.CheckFolder(filepath.Clean(dir)))
+}
+
+// checkImportName answers GET /api/import/name?name=: whether import would
+// take the name, asked before the import starts. It only reads.
+func (s *Server) checkImportName(w http.ResponseWriter, r *http.Request) {
+	s.writeJSON(w, http.StatusOK, s.options.Commands.CheckImportName(r.URL.Query().Get("name")))
 }
 
 // hasAnySuffix reports whether name ends in one of suffixes.

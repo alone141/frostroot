@@ -139,7 +139,7 @@ func (a *App) runImport(args []string) int {
 		return exitUserError
 	}
 	if a.GOOS != "windows" {
-		a.stderrf("frostroot: import registers a WSL distribution, which only Windows does: run the Windows binary, %s, on the Windows machine\n", windowsBinaryName)
+		a.stderrf("frostroot: %v\n", errImportNeedsWindows())
 		return exitUserError
 	}
 	ctx, stopSignalHandling := a.notifyInterrupt()
@@ -154,6 +154,11 @@ func (a *App) runImport(args []string) int {
 		a.stderrf("%s", line)
 	}
 	return exitCode
+}
+
+// errImportNeedsWindows is import's refusal anywhere but on Windows.
+func errImportNeedsWindows() error {
+	return fmt.Errorf("import registers a WSL distribution, which only Windows does: run the Windows binary, %s, on the Windows machine", windowsBinaryName)
 }
 
 // importOptions are import's arguments.
@@ -229,8 +234,8 @@ func (a *App) importTarball(ctx context.Context, options importOptions, out sink
 // checkImport checks everything it can before import touches anything,
 // and returns the job.
 func (a *App) checkImport(name, installDirArg, tarballArg string) (importJob, error) {
-	if err := recipe.CheckImageName(name); err != nil {
-		return importJob{}, failImport(exitUserError, fmt.Errorf("NAME: %w", err))
+	if err := checkImportName(name); err != nil {
+		return importJob{}, err
 	}
 	tarballPath, err := filepath.Abs(tarballArg)
 	if err != nil {
@@ -252,14 +257,41 @@ func (a *App) checkImport(name, installDirArg, tarballArg string) (importJob, er
 	if err := checkInstallDir(installDirArg, &job); err != nil {
 		return importJob{}, failImport(exitUserError, err)
 	}
-	registered, err := a.wsl.IsRegistered(name)
-	if err != nil {
-		return importJob{}, failImport(importExitCode(err), err)
-	}
-	if registered {
-		return importJob{}, failImport(exitUserError, fmt.Errorf("a distribution named %s is already registered; choose another name, or unregister it first with: wslconfig /unregister %s", name, name))
+	if err := a.checkNameUnregistered(name); err != nil {
+		return importJob{}, err
 	}
 	return job, nil
+}
+
+// checkImportName refuses a name no distribution can have, as import
+// refuses its NAME.
+func checkImportName(name string) error {
+	if err := recipe.CheckImageName(name); err != nil {
+		return failImport(exitUserError, fmt.Errorf("NAME: %w", err))
+	}
+	return nil
+}
+
+// nameRegisteredError is a name a distribution already has.
+type nameRegisteredError struct {
+	name string
+}
+
+func (e *nameRegisteredError) Error() string {
+	return fmt.Sprintf("a distribution named %s is already registered; choose another name, or unregister it first with: wslconfig /unregister %s", e.name, e.name)
+}
+
+// checkNameUnregistered asks Windows whether a distribution has the name,
+// and refuses it when one has, or when Windows cannot say.
+func (a *App) checkNameUnregistered(name string) error {
+	registered, err := a.wsl.IsRegistered(name)
+	if err != nil {
+		return failImport(importExitCode(err), err)
+	}
+	if registered {
+		return failImport(exitUserError, &nameRegisteredError{name: name})
+	}
+	return nil
 }
 
 // checkInstallDir checks that the install directory is absent or empty, in

@@ -52,6 +52,43 @@ type Commands interface {
 	// into dir's certs/ folder as PEM, and returns the path, relative to dir,
 	// that the recipe's certificates name it by. It changes no recipe.
 	AddCertificate(dir, file string) (string, error)
+	// CheckFolder says whether folder, an absolute path, can take a new
+	// image, without changing anything.
+	CheckFolder(folder string) FolderCheck
+	// WriteNewImage writes the recipe the answers make into folder, which
+	// CheckFolder accepts, as init does, and lists it as an opened folder;
+	// with folder "" it is WriteAnswers of a new image, under the data
+	// directory.
+	WriteNewImage(ctx context.Context, folder string, answers form.Values) (Written, error)
+	// CheckImportName says whether import would take name for a new WSL
+	// distribution, by import's own check, without changing anything.
+	CheckImportName(name string) NameCheck
+}
+
+// FolderCheck is what CheckFolder says of a folder for a new image.
+type FolderCheck struct {
+	Folder string `json:"folder"`
+	// Usable is true when the folder is new, empty, or holds only what
+	// frostroot writes beside a recipe; Problem says why not otherwise.
+	Usable  bool   `json:"usable"`
+	Problem string `json:"problem,omitempty"`
+	// HasImage is true when the folder holds a frostroot.toml already: it
+	// is opened, never written over.
+	HasImage bool `json:"hasImage,omitempty"`
+}
+
+// NameCheck is what CheckImportName says of a name for a WSL distribution.
+type NameCheck struct {
+	Name string `json:"name"`
+	// Offered is false where import is not offered: off Windows. Problem
+	// then says so in import's words.
+	Offered bool `json:"offered"`
+	// Free is true when import would take the name; Problem says why not
+	// otherwise, in import's words.
+	Free    bool   `json:"free"`
+	Problem string `json:"problem,omitempty"`
+	// Suggestion is a free name like it, offered when Name is taken.
+	Suggestion string `json:"suggestion,omitempty"`
 }
 
 // Readiness is what a build needs of this host and whether it has it.
@@ -71,6 +108,10 @@ type Readiness struct {
 	LinuxBinary string `json:"linuxBinary,omitempty"`
 	GuestDir    string `json:"guestDir,omitempty"`
 	WorkRoot    string `json:"workRoot,omitempty"`
+	// GuestDownloadBytes and GuestDiskBytes are the pinned guest image's
+	// sizes, compressed and on disk, where a build runs in the guest.
+	GuestDownloadBytes int64 `json:"guestDownloadBytes,omitempty"`
+	GuestDiskBytes     int64 `json:"guestDiskBytes,omitempty"`
 }
 
 // Image is an image folder: its recipe, and what has been made from it.
@@ -96,6 +137,13 @@ type Image struct {
 	// the size the lock records: what an offline build reads. It is not a
 	// check of the checksums, which build --offline makes.
 	Vendored bool `json:"vendored"`
+	// VendoredBytes is the sum of the sizes the lock records for the files
+	// it names, once Vendored, and 0 when the lock leaves a size out.
+	VendoredBytes int64 `json:"vendoredBytes,omitempty"`
+	// Changed is true when the recipe changed since the lock was written,
+	// in a way build --offline refuses; ChangedBecause is what it says.
+	Changed        bool   `json:"changed,omitempty"`
+	ChangedBecause string `json:"changedBecause,omitempty"`
 }
 
 // Form is the questions of the recipe form and the answers they start from.
@@ -197,6 +245,9 @@ type GuestFetchRequest struct {
 	// download it.
 	From     string `json:"from,omitempty"`
 	CABundle string `json:"caBundle,omitempty"`
+	// Insecure skips certificate verification of the download: guest
+	// fetch --insecure. The image is checked against its pin either way.
+	Insecure bool `json:"insecure,omitempty"`
 }
 
 // ImportRequest asks for the tarball the image in Dir built to be
@@ -204,6 +255,9 @@ type GuestFetchRequest struct {
 type ImportRequest struct {
 	Dir  string `json:"dir"`
 	Name string `json:"name"`
+	// InstallDir is where the distribution's files go, import's
+	// INSTALL-DIR, or "" for a folder of its own under the data directory.
+	InstallDir string `json:"installDir,omitempty"`
 }
 
 // Outcome is how a job ended: with a result, or with a failure.
