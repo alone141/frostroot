@@ -66,8 +66,23 @@ const (
 // (docs/superpowers/specs/2026-11-16-frostroot-windows-builder.md, spikes
 // 1 to 7); spike 12, the oldest version to support, waits on the owner.
 // Widen it only for a version a person has run the windows-build scenario
-// with.
-var measuredQEMU = [2]Version{{Major: 11, Minor: 1, Patch: 0}, {Major: 11, Minor: 1, Patch: 0}}
+// with, and keep the pinned version, the one the release zip carries,
+// inside it.
+var measuredQEMU = [2]Version{pinnedQEMU, pinnedQEMU}
+
+// pinnedQEMU is qemuVersion, the version of the pinned QEMU (qemupin.go).
+var pinnedQEMU = versionOf(qemuVersion)
+
+// versionOf returns text, a version such as "11.1.0", as a Version. Only a
+// mistake in this package's constants can give it another form, so that
+// panics.
+func versionOf(text string) Version {
+	version, ok := parseVersion("QEMU emulator version " + text)
+	if !ok {
+		panic(fmt.Sprintf("vm: %q is not a QEMU version", text))
+	}
+	return version
+}
 
 // Version is a QEMU version, as `--version` says it.
 type Version struct {
