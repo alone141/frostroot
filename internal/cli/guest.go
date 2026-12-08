@@ -25,9 +25,10 @@ import (
 const guestUsageText = `usage: frostroot guest receive [--max-file-size BYTES] [--max-total-size BYTES] DIR
        frostroot guest send DIR
        frostroot guest send --logs
+       frostroot guest build [build's flags]
 
 What the Windows launcher runs inside its Linux build guest, over SSH, to
-move files in and out without a shell. Linux only.
+move files in and out without a shell, and to build. Linux only.
 
 receive reads from standard input the names it may receive, one per line,
 then an empty line, then a set of files in frostroot's transfer framing, and
@@ -42,6 +43,13 @@ send --logs writes instead the logs a failed build kept: those in the one
 work directory under the work root, named relative to it, or none when the
 build failed before it made one. A work root holding more than one work
 directory is refused.
+
+build is frostroot build, with the same flags, words and exit codes, and
+after a failure one more line on standard error that tells the launcher its
+kind: "frostroot guest build: failure " and a JSON object, whose "kind" is
+the failure's kind as the GUI names it, and for a package no repository has
+or an archive apt could not reach, "missing" and "explanation" too. The
+launcher reads that line in place of relaying it.
 
 `
 
@@ -80,6 +88,11 @@ func (a *App) runGuest(args []string) int {
 		return a.runGuestReceive(subcommandArgs)
 	case "send":
 		return a.runGuestSend(subcommandArgs)
+	case "build":
+		if a.refuseGuestOffLinux("build") {
+			return exitUserError
+		}
+		return a.runBuildCommand(subcommandArgs, true)
 	case "help", "-h", "--help":
 		a.stdoutf("%s", guestFetchUsageText)
 		return exitSuccess

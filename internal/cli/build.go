@@ -125,6 +125,13 @@ const vendorDebsDisplayName = "vendor/debs"
 const fedoraMirrorsDisplayName = "Fedora's mirrors"
 
 func (a *App) runBuild(args []string) int {
+	return a.runBuildCommand(args, false)
+}
+
+// runBuildCommand is build with args. inGuest is guest build, the build the
+// Windows launcher runs in its guest, which after a failure tells the
+// launcher its kind in one more line (reportGuestFailureKind).
+func (a *App) runBuildCommand(args []string, inGuest bool) int {
 	flags := a.newFlagSet("build", buildUsageText)
 	mirrorURL := flags.String("mirror", "", "archive base `URL` to use for this build instead of http://archive.ubuntu.com/ubuntu, or of the recipe's [archive] url")
 	offline := flags.Bool("offline", false, "rebuild from frostroot.lock and vendor/, without the network")
@@ -154,6 +161,7 @@ func (a *App) runBuild(args []string) int {
 	options := buildOptions{
 		mirrorURL: *mirrorURL, caBundlePath: *caBundlePath,
 		offline: *offline, keepWork: *keepWork, insecure: *insecure,
+		reportKind: inGuest,
 	}
 	if a.GOOS == "windows" {
 		return a.runBuildInGuest(options)
@@ -176,6 +184,9 @@ type buildOptions struct {
 	// abandoned is closed at a second Ctrl-C on Windows, which ends the
 	// guest at once; nil for none.
 	abandoned <-chan struct{}
+	// reportKind is guest build's: a failure's kind is told to the
+	// launcher too.
+	reportKind bool
 }
 
 // buildOutcome is what a build did, finished or not: what reports it
@@ -397,7 +408,11 @@ func (a *App) runBuildPlain(ctx context.Context, stopSignalHandling func(), opti
 	buildFinished.Store(true)
 
 	if err != nil {
-		return a.reportBuildFailure(err, interrupted, outcome.result.WorkDir)
+		exitCode := a.reportBuildFailure(err, interrupted, outcome.result.WorkDir)
+		if options.reportKind {
+			a.reportGuestFailureKind(err, interrupted)
+		}
+		return exitCode
 	}
 	a.reportBuildSuccess(outcome.imageRecipe, outcome.result)
 	return exitSuccess
@@ -420,7 +435,11 @@ func (a *App) runBuildFullScreen(ctx context.Context, options buildOptions) int 
 	// to.
 	if screenOutcome.Err != nil {
 		interrupted := shown && (screenOutcome.Interrupted || ctx.Err() != nil)
-		return a.reportBuildFailure(screenOutcome.Err, interrupted, outcome.result.WorkDir)
+		exitCode := a.reportBuildFailure(screenOutcome.Err, interrupted, outcome.result.WorkDir)
+		if options.reportKind {
+			a.reportGuestFailureKind(screenOutcome.Err, interrupted)
+		}
+		return exitCode
 	}
 	a.reportBuildSuccess(outcome.imageRecipe, outcome.result)
 	return exitSuccess

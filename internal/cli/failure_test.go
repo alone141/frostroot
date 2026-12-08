@@ -77,6 +77,10 @@ func TestClassifyFailureKeepsEveryExitCode(t *testing.T) {
 		{"ErrOutputInTheWay", fmt.Errorf("%w: detail", remote.ErrOutputInTheWay), failureOutputInTheWay, exitUserError},
 		{"ErrMissingInput", fmt.Errorf("%w: detail", remote.ErrMissingInput), failureMissingInput, exitUserError},
 		{"a sentinel in apt's words", &aptError{err: fmt.Errorf("%w: Could not resolve", builder.ErrSourceKey)}, failureSourceKey, exitUserError},
+		{"a guest build that told a package no repository has", &aptError{err: &guestFailureError{err: &remote.GuestExitError{Code: exitUserError}, kind: failurePackageMissing}, missing: []string{"ninja-buld"}}, failurePackageMissing, exitUserError},
+		{"a guest build that told an archive not reached", &aptError{err: &guestFailureError{err: &remote.GuestExitError{Code: exitBuildFailed}, kind: failureArchiveUnreachable}}, failureArchiveUnreachable, exitBuildFailed},
+		{"a guest build that told a kind the person can fix", &guestFailureError{err: &remote.GuestExitError{Code: exitUserError}, kind: failureNoKeyring}, failureNoKeyring, exitUserError},
+		{"a guest build that told it failed", &guestFailureError{err: &remote.GuestExitError{Code: exitBuildFailed}, kind: failureBuildFailed}, failureBuildFailed, exitBuildFailed},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

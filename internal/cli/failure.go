@@ -120,6 +120,11 @@ func classifyFailure(err error) failureKind {
 	if errors.Is(err, context.Canceled) {
 		return failureInterrupted
 	}
+	// A build in the guest whose frostroot told its kind is that kind.
+	var reported *guestFailureError
+	if errors.As(err, &reported) {
+		return reported.kind
+	}
 	for _, sentinel := range failureSentinels {
 		if errors.Is(err, sentinel.err) {
 			return sentinel.kind
