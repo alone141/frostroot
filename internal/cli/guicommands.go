@@ -44,6 +44,19 @@ type guiCommands struct {
 	// image and the trust they were opened with, kept for the server's life
 	// as one form keeps them for its own.
 	indexes map[string]*packageIndexes
+	// storeOffers are the certificates StoreCertificate offered, by their
+	// SHA-256, which SaveStoreCertificate takes no other.
+	storeOffers map[string]*x509.Certificate
+
+	// rootStore is this machine's store of trusted authorities; nil means
+	// Windows' ROOT stores. Tests fake it.
+	rootStore rootStore
+	// readChain reads the certificates a host presents; nil means
+	// pki.PresentedChain. Tests answer it.
+	readChain func(ctx context.Context, host string) ([]*x509.Certificate, error)
+	// clock is the time a certificate's validity is judged at; nil means
+	// the system's.
+	clock func() time.Time
 }
 
 // newGuiCommands returns the commands for the App the gui command runs in.
@@ -53,6 +66,7 @@ func newGuiCommands(a *App, showInFolder func(path string) error) *guiCommands {
 		dataDir:      guiDataDir(a.Getenv, a.GOOS),
 		showInFolder: showInFolder,
 		indexes:      map[string]*packageIndexes{},
+		storeOffers:  map[string]*x509.Certificate{},
 	}
 }
 
@@ -290,7 +304,7 @@ var guiFailureKinds = map[failureKind]gui.FailureKind{
 // failureOf returns err as a page reads it: the classifier's kind, the exit
 // code the command line gives it, and frostroot's words.
 func failureOf(err error, kind failureKind) *gui.Failure {
-	failure := &gui.Failure{Kind: guiFailureKinds[kind], ExitCode: kind.exitCode(), Message: err.Error()}
+	failure := &gui.Failure{Kind: guiFailureKinds[kind], ExitCode: kind.exitCode(), Message: err.Error(), Host: certificateHost(err)}
 	var explained *aptError
 	if errors.As(err, &explained) {
 		failure.Explanation, failure.Missing = explained.explanation, explained.missing
@@ -760,6 +774,16 @@ func absoluteOrEmpty(path, what string) error {
 
 // Build implements gui.Commands with build's body.
 func (c *guiCommands) Build(ctx context.Context, request gui.BuildRequest, report func(gui.Event)) gui.Outcome {
+	watch := &certificateWatch{}
+	outcome := c.build(ctx, request, watch.watching(report))
+	if outcome.Failure != nil && outcome.Failure.Host == "" {
+		outcome.Failure.Host = watch.failedHost()
+	}
+	return outcome
+}
+
+// build is Build, without the watch over its lines.
+func (c *guiCommands) build(ctx context.Context, request gui.BuildRequest, report func(gui.Event)) gui.Outcome {
 	output := notes(report)
 	defer output.flush()
 	if err := absoluteOrEmpty(request.CABundle, "--ca-bundle"); err != nil {

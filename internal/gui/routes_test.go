@@ -353,3 +353,33 @@ func TestFolderAndNameChecksOnlyRead(t *testing.T) {
 		t.Errorf("the checks changed %v", changed)
 	}
 }
+
+// TestStoreCertificateAsksOnlyForTheHostThatFailed: the store is asked
+// about the host the last job failed on, and about no host while none has;
+// a certificate it did not offer is not saved.
+func TestStoreCertificateAsksOnlyForTheHostThatFailed(t *testing.T) {
+	commands := &fakeCommands{jobOutcome: Outcome{Failure: &Failure{Kind: FailureCertificate, ExitCode: 2, Message: "x509", Host: "archive.ubuntu.com:443"}}}
+	server := newTestServer(t, commands)
+	response := server.do(t, request{method: http.MethodGet, target: "/api/certificates/store?host=evil.example:443"})
+	readBody(t, response)
+	if response.StatusCode != http.StatusNotFound {
+		t.Errorf("the store before any failure = %d, want 404", response.StatusCode)
+	}
+	readBody(t, server.do(t, request{method: http.MethodPost, target: "/api/jobs/vendor", body: `{"dir":` + knownDirJSON + `}`}))
+	waitForJob(t, server)
+	response = server.do(t, request{method: http.MethodGet, target: "/api/certificates/store?host=evil.example:443"})
+	var offer StoreCertificate
+	if err := json.Unmarshal([]byte(readBody(t, response)), &offer); err != nil || !offer.Found || offer.Host != "archive.ubuntu.com:443" {
+		t.Errorf("the store after the failure = %+v, %v; want the failed host's offer", offer, err)
+	}
+	if !slices.Contains(commands.called(), "StoreCertificate archive.ubuntu.com:443") {
+		t.Errorf("calls %v, want the store asked about the failed host alone", commands.called())
+	}
+	for body, want := range map[string]int{`{"sha256":"ab12"}`: http.StatusOK, `{"sha256":"ffff"}`: http.StatusUnprocessableEntity} {
+		response := server.do(t, request{method: http.MethodPost, target: "/api/certificates/store/save", body: body})
+		readBody(t, response)
+		if response.StatusCode != want {
+			t.Errorf("saving %s = %d, want %d", body, response.StatusCode, want)
+		}
+	}
+}
