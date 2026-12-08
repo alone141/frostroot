@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"testing"
 
 	"frostroot/internal/builder"
+	"frostroot/internal/gui"
 	"frostroot/internal/pool"
 	"frostroot/internal/remote"
 	"frostroot/internal/vm"
@@ -178,5 +180,135 @@ func TestBuildFailureWithoutAnExplainingLineStillPrintsTheTail(t *testing.T) {
 		if !strings.Contains(output, wantText) {
 			t.Errorf("stderr lacks %q:\n%s", wantText, output)
 		}
+	}
+}
+
+// TestClassifyVendorFailureKeepsEveryExitCode holds vendor's command line
+// and a page to one classification: one row for each error vendor returns,
+// with the exit code the command line gave it before the two shared one
+// classifier, and the kind a page reads.
+func TestClassifyVendorFailureKeepsEveryExitCode(t *testing.T) {
+	unknownAuthority := fmt.Errorf("fetching curl: %w", x509.UnknownAuthorityError{})
+	tests := []struct {
+		name        string
+		err         error
+		started     bool
+		interrupted bool
+		wantKind    failureKind
+		wantExit    int
+		wantPage    gui.FailureKind
+		wantWords   string
+	}{
+		{"no lock", fmt.Errorf("%w in /r; run frostroot build first", builder.ErrNoLock), false, false, failureNoLock, exitUserError, gui.FailureNoLock, "frostroot: no frostroot.lock in /r; run frostroot build first\n"},
+		{"a build holds the directory", fmt.Errorf("%w: build", builder.ErrRecipeDirBusy), false, false, failureRecipeDirBusy, exitUserError, gui.FailureRecipeDirBusy, "frostroot: "},
+		{"a lock that does not load", errors.New("frostroot.lock: unknown field"), false, false, failureFixable, exitUserError, gui.FailureFixable, "frostroot: frostroot.lock"},
+		{"a lock without checksums", errors.New("frostroot.lock was written by frostroot 0.3.0 and records no checksums"), false, false, failureFixable, exitUserError, gui.FailureFixable, "frostroot: "},
+		{"an unusable lock", fmt.Errorf("%w: detail", pool.ErrBadLock), false, false, failureBadLock, exitUserError, gui.FailureBadLock, "frostroot: "},
+		{"--mirror for a Fedora lock", errors.New("--mirror replaces Ubuntu's archive"), false, false, failureFixable, exitUserError, gui.FailureFixable, "frostroot: --mirror"},
+		{"a lock certificate that cannot be read", fmt.Errorf("%w: certs/a.crt", builder.ErrCertificate), false, false, failureCertificate, exitUserError, gui.FailureCertificate, "frostroot: "},
+		{"a --ca-bundle that is not one", fmt.Errorf("%w: no certificate in this file", errCABundle), false, false, failureCertificate, exitUserError, gui.FailureCertificate, "frostroot: --ca-bundle"},
+		{"a refusal while interrupted", context.Canceled, false, true, failureFixable, exitUserError, gui.FailureFixable, "frostroot: context canceled\n"},
+		{"interrupted while fetching", fmt.Errorf("fetching: %w", context.Canceled), true, false, failureInterrupted, exitInterrupted, gui.FailureInterrupted, "vendor interrupted"},
+		{"interrupted as the fetch finished", nil, true, true, failureInterrupted, exitInterrupted, gui.FailureInterrupted, "vendor interrupted"},
+		{"interrupted with a download's error", errors.New("connection reset"), true, true, failureInterrupted, exitInterrupted, gui.FailureInterrupted, "vendor interrupted"},
+		{"a pool that cannot be created", fmt.Errorf("%w: permission denied", errVendorFiles), true, false, failureFixable, exitUserError, gui.FailureFixable, "frostroot vendor: cannot write"},
+		{"a download that cannot be written", fmt.Errorf("%w: curl: no space", pool.ErrPoolWrite), true, false, failureFixable, exitUserError, gui.FailureFixable, "frostroot vendor: "},
+		{"a pool that cannot be read", fmt.Errorf("%w: curl: permission denied", pool.ErrPoolRead), true, false, failurePoolRead, exitUserError, gui.FailurePoolRead, "frostroot vendor: "},
+		{"a file the archive dropped", fmt.Errorf("curl: %w", pool.ErrNotFound), true, false, failureBuildFailed, exitBuildFailed, gui.FailureFailed, "frostroot: the archive drops superseded packages"},
+		{"a file that is not the lock's", fmt.Errorf("curl: %w", pool.ErrMismatch), true, false, failureBuildFailed, exitBuildFailed, gui.FailureFailed, "frostroot vendor: "},
+		{"a download that stalled", fmt.Errorf("curl: %w", pool.ErrStalled), true, false, failureBuildFailed, exitBuildFailed, gui.FailureFailed, "frostroot vendor: "},
+		{"a certificate a download met", unknownAuthority, true, false, failureBuildFailed, exitBuildFailed, gui.FailureCertificate, "frostroot vendor: "},
+		{"a sentinel after the fetch began", fmt.Errorf("%w: detail", builder.ErrCertificate), true, false, failureBuildFailed, exitBuildFailed, gui.FailureFailed, "frostroot vendor: "},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := classifyVendorFailure(test.err, test.started, test.interrupted); got != test.wantKind {
+				t.Errorf("classifyVendorFailure(%v, %t, %t) = %d, want %d", test.err, test.started, test.interrupted, got, test.wantKind)
+			}
+			var outcome vendorOutcome
+			if test.started {
+				outcome.run = &vendorRun{poolName: pool.DebsDirName}
+			}
+			var stderr bytes.Buffer
+			app := &App{Stdout: &bytes.Buffer{}, Stderr: &stderr}
+			if got := app.reportVendorFailure(test.err, outcome, test.interrupted); got != test.wantExit {
+				t.Errorf("reportVendorFailure(%v) = %d, want %d", test.err, got, test.wantExit)
+			}
+			if !strings.Contains(stderr.String(), test.wantWords) {
+				t.Errorf("reportVendorFailure(%v) said %q, want it to say %q", test.err, stderr.String(), test.wantWords)
+			}
+			if test.err == nil {
+				return // a page's run that returned no error succeeded
+			}
+			failure := vendorFailure(test.err, outcome, test.interrupted)
+			if failure.Kind != test.wantPage || failure.ExitCode != test.wantExit {
+				t.Errorf("vendorFailure(%v) = %s exit %d, want %s exit %d", test.err, failure.Kind, failure.ExitCode, test.wantPage, test.wantExit)
+			}
+		})
+	}
+}
+
+// TestClassifyGuestFetchFailureKeepsEveryExitCode is the same for guest
+// fetch: one row for each error it returns.
+func TestClassifyGuestFetchFailureKeepsEveryExitCode(t *testing.T) {
+	unknownAuthority := fmt.Errorf("fetching the guest image: %w", x509.UnknownAuthorityError{})
+	tests := []struct {
+		name        string
+		err         error
+		fetching    bool
+		fromFile    bool
+		interrupted bool
+		wantKind    failureKind
+		wantExit    int
+		wantPage    gui.FailureKind
+		wantWords   string
+		wantFromSay bool
+	}{
+		{"a binary without a pin", fmt.Errorf("%w, so there is nothing to fetch", remote.ErrGuestUnpinned), false, false, false, failureFixable, exitUserError, gui.FailureFixable, "frostroot guest fetch: this frostroot names no guest image", false},
+		{"--from with --insecure", errors.New("--from reads a file and fetches nothing"), false, true, false, failureFixable, exitUserError, gui.FailureFixable, "frostroot guest fetch: --from", false},
+		{"no cache directory", errors.New("neither XDG_CACHE_HOME nor HOME is an absolute path"), false, false, false, failureFixable, exitUserError, gui.FailureFixable, "frostroot guest fetch: neither", false},
+		{"a --ca-bundle that is not one", fmt.Errorf("%w: no certificate", errCABundle), false, false, false, failureCertificate, exitUserError, gui.FailureCertificate, "frostroot: --ca-bundle", false},
+		{"a host store that does not load", fixable(errors.New("no system roots")), false, false, false, failureFixable, exitUserError, gui.FailureFixable, "frostroot: no system roots", false},
+		{"a refusal while interrupted", context.Canceled, false, false, true, failureFixable, exitUserError, gui.FailureFixable, "frostroot guest fetch: context canceled", false},
+		{"interrupted", fmt.Errorf("downloading: %w", context.Canceled), true, false, false, failureInterrupted, exitInterrupted, gui.FailureInterrupted, "frostroot guest fetch: interrupted; nothing was written", false},
+		{"interrupted with another error", errors.New("connection reset"), true, false, true, failureInterrupted, exitInterrupted, gui.FailureInterrupted, "frostroot guest fetch: interrupted; nothing was written", false},
+		{"a disk without room", fmt.Errorf("%w: 1 GB free", remote.ErrGuestNoSpace), true, false, false, failureNoRoom, exitUserError, gui.FailureNoRoom, "frostroot guest fetch: not enough", false},
+		{"a disk without room for --from", fmt.Errorf("%w: 1 GB free", remote.ErrGuestNoSpace), true, true, false, failureNoRoom, exitUserError, gui.FailureNoRoom, "frostroot guest fetch: not enough", false},
+		{"a directory it cannot write", fmt.Errorf("%w: permission denied", remote.ErrGuestWrite), true, false, false, failureFixable, exitUserError, gui.FailureFixable, "frostroot guest fetch: cannot write", false},
+		{"a directory it cannot write for --from", fmt.Errorf("%w: permission denied", remote.ErrGuestWrite), true, true, false, failureFixable, exitUserError, gui.FailureFixable, "frostroot guest fetch: cannot write", false},
+		{"a --from file that is not the image", fmt.Errorf("%w: size", remote.ErrGuestMismatch), true, true, false, failureFixable, exitUserError, gui.FailureFixable, "frostroot guest fetch: not the pinned", true},
+		{"a --from file that cannot be read", errors.New("open x.img.gz: no such file"), true, true, false, failureFixable, exitUserError, gui.FailureFixable, "frostroot guest fetch: open", true},
+		{"a download that is not the image", fmt.Errorf("%w: sha256", remote.ErrGuestMismatch), true, false, false, failureBuildFailed, exitBuildFailed, gui.FailureFailed, "frostroot guest fetch: not the pinned", false},
+		{"a download that stalled", remote.ErrGuestStalled, true, false, false, failureBuildFailed, exitBuildFailed, gui.FailureFailed, "frostroot guest fetch: the download stalled", false},
+		{"a download that took too long", remote.ErrGuestTimedOut, true, false, false, failureBuildFailed, exitBuildFailed, gui.FailureFailed, "frostroot guest fetch: the download did not", false},
+		{"a server that answers 404", errors.New("404 Not Found"), true, false, false, failureBuildFailed, exitBuildFailed, gui.FailureFailed, "frostroot guest fetch: 404", false},
+		{"a certificate the download met", unknownAuthority, true, false, false, failureBuildFailed, exitBuildFailed, gui.FailureCertificate, "frostroot guest fetch: fetching", false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := classifyGuestFetchFailure(test.err, test.fetching, test.fromFile, test.interrupted); got != test.wantKind {
+				t.Errorf("classifyGuestFetchFailure(%v) = %d, want %d", test.err, got, test.wantKind)
+			}
+			outcome := guestFetchOutcome{fetching: test.fetching}
+			var stderr bytes.Buffer
+			app := &App{Stdout: &bytes.Buffer{}, Stderr: &stderr}
+			if got := app.reportGuestFetchFailure(test.err, outcome, test.fromFile, test.interrupted); got != test.wantExit {
+				t.Errorf("reportGuestFetchFailure(%v) = %d, want %d", test.err, got, test.wantExit)
+			}
+			said := stderr.String()
+			if !strings.Contains(said, test.wantWords) {
+				t.Errorf("reportGuestFetchFailure(%v) said %q, want it to say %q", test.err, said, test.wantWords)
+			}
+			if got := strings.Contains(said, fromFileExplanation); got != test.wantFromSay {
+				t.Errorf("reportGuestFetchFailure(%v) said %q; explains --from: %t, want %t", test.err, said, got, test.wantFromSay)
+			}
+			failure := guestFetchFailure(test.err, outcome, test.interrupted, test.fromFile)
+			if failure.Kind != test.wantPage || failure.ExitCode != test.wantExit {
+				t.Errorf("guestFetchFailure(%v) = %s exit %d, want %s exit %d", test.err, failure.Kind, failure.ExitCode, test.wantPage, test.wantExit)
+			}
+			if got := failure.Explanation == fromFileExplanation; got != test.wantFromSay {
+				t.Errorf("guestFetchFailure(%v) explanation %q; explains --from: %t, want %t", test.err, failure.Explanation, got, test.wantFromSay)
+			}
+		})
 	}
 }

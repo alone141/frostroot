@@ -821,32 +821,15 @@ func (c *guiCommands) Vendor(ctx context.Context, request gui.VendorRequest, rep
 }
 
 // vendorFailure returns a failed vendor run as a page reads it, with the
-// exit code vendor gives it.
+// kind and exit code classifyVendorFailure gives it.
 func vendorFailure(err error, outcome vendorOutcome, ctxDone bool) *gui.Failure {
-	kind := classifyFailure(err)
-	switch {
-	case outcome.run == nil:
-		// Refused before anything was fetched: the person's to fix.
-		if kind == failureBuildFailed || kind == failureInterrupted {
-			kind = failureFixable
-		}
-	case errors.Is(err, context.Canceled) || ctxDone:
-		kind = failureInterrupted
-	case errors.Is(err, errVendorFiles), errors.Is(err, pool.ErrPoolWrite), errors.Is(err, pool.ErrPoolRead):
-		if kind == failureBuildFailed {
-			kind = failureFixable
-		}
-	}
+	kind := classifyVendorFailure(err, outcome.run != nil, ctxDone)
 	failure := failureOf(err, kind)
 	if kind == failureBuildFailed && isCertificateFailure(err) {
 		failure.Kind = gui.FailureCertificate // a download's, which still exits 2
 	}
 	if kind == failureBuildFailed && errors.Is(err, pool.ErrNotFound) {
-		archive := "the archive"
-		if outcome.run.poolName == pool.RPMsDirName {
-			archive = "Fedora's updates repository"
-		}
-		failure.Explanation = archive + " drops superseded packages after a while; vendor soon after building, or rebuild and vendor again"
+		failure.Explanation = supersededExplanation(outcome.run)
 	}
 	return failure
 }
@@ -870,28 +853,15 @@ func (c *guiCommands) GuestFetch(ctx context.Context, request gui.GuestFetchRequ
 }
 
 // guestFetchFailure returns a failed guest fetch as a page reads it, with
-// the exit code guest fetch gives it.
+// the kind and exit code classifyGuestFetchFailure gives it.
 func guestFetchFailure(err error, outcome guestFetchOutcome, ctxDone, fromFile bool) *gui.Failure {
-	kind := failureFixable
-	switch {
-	case !outcome.fetching && errors.Is(err, errCABundle):
-		kind = failureCertificate
-	case !outcome.fetching:
-	case errors.Is(err, context.Canceled) || ctxDone:
-		kind = failureInterrupted
-	case errors.Is(err, remote.ErrGuestNoSpace):
-		kind = failureNoRoom
-	case errors.Is(err, remote.ErrGuestUnpinned), errors.Is(err, remote.ErrGuestWrite):
-	case fromFile:
-	default:
-		kind = failureBuildFailed
-	}
+	kind := classifyGuestFetchFailure(err, outcome.fetching, fromFile, ctxDone)
 	failure := failureOf(err, kind)
 	switch {
 	case kind == failureBuildFailed && isCertificateFailure(err):
 		failure.Kind = gui.FailureCertificate // a download's, which still exits 2
-	case outcome.fetching && fromFile && kind == failureFixable:
-		failure.Explanation = "--from takes the .img.gz the release publishes for this version of frostroot"
+	case fromFileRefused(err, outcome.fetching, fromFile, ctxDone):
+		failure.Explanation = fromFileExplanation
 	}
 	return failure
 }
