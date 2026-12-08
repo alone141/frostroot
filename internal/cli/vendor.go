@@ -83,31 +83,42 @@ func (a *App) runVendor(args []string) int {
 		return exitInterrupted
 	}
 	// vendor has returned, so outcome is complete and no longer written to.
-	err := screenOutcome.Err
-	switch {
-	case err != nil && outcome.run == nil:
-		// Refused before anything was fetched: the person's to fix.
-		a.stderrf("frostroot: %v\n", err)
-		return exitUserError
-	case errors.Is(err, context.Canceled) || screenOutcome.Interrupted:
-		a.stderrf("frostroot: vendor interrupted; finished downloads are kept, so rerunning resumes\n")
-		return exitInterrupted
-	case errors.Is(err, errVendorFiles), errors.Is(err, pool.ErrPoolWrite), errors.Is(err, pool.ErrPoolRead):
-		a.stderrf("frostroot vendor: %v\n", err)
-		return exitUserError
-	case err != nil:
-		a.stderrf("frostroot vendor: %v\n", err)
-		if errors.Is(err, pool.ErrNotFound) {
-			archive := "the archive"
-			if outcome.run.poolName == pool.RPMsDirName {
-				archive = "Fedora's updates repository"
-			}
-			a.stderrf("frostroot: %s drops superseded packages after a while; vendor soon after building, or rebuild and vendor again\n", archive)
-		}
-		return exitBuildFailed
+	if err := screenOutcome.Err; err != nil || screenOutcome.Interrupted {
+		return a.reportVendorFailure(err, outcome, screenOutcome.Interrupted)
 	}
 	a.reportVendorSuccess(outcome.run)
 	return exitSuccess
+}
+
+// reportVendorFailure explains a vendor run that failed, or was interrupted
+// after it finished, and returns the exit code classifyVendorFailure gives
+// it.
+func (a *App) reportVendorFailure(err error, outcome vendorOutcome, interrupted bool) int {
+	started := err == nil || outcome.run != nil
+	kind := classifyVendorFailure(err, started, interrupted)
+	switch {
+	case !started:
+		// Refused before anything was fetched: the person's to fix.
+		a.stderrf("frostroot: %v\n", err)
+	case kind == failureInterrupted:
+		a.stderrf("frostroot: vendor interrupted; finished downloads are kept, so rerunning resumes\n")
+	default:
+		a.stderrf("frostroot vendor: %v\n", err)
+		if kind == failureBuildFailed && errors.Is(err, pool.ErrNotFound) {
+			a.stderrf("frostroot: %s\n", supersededExplanation(outcome.run))
+		}
+	}
+	return kind.exitCode()
+}
+
+// supersededExplanation says why a file the lock names was not found where
+// it was published.
+func supersededExplanation(run *vendorRun) string {
+	archive := "the archive"
+	if run.poolName == pool.RPMsDirName {
+		archive = "Fedora's updates repository"
+	}
+	return archive + " drops superseded packages after a while; vendor soon after building, or rebuild and vendor again"
 }
 
 // vendorOptions are vendor's flags, parsed.
@@ -138,7 +149,9 @@ func (a *App) vendor(ctx context.Context, options vendorOptions, out sink) (vend
 	lockPath := filepath.Join(a.RecipeDir, builder.LockFileName)
 	lock, err := recipe.LoadLock(lockPath)
 	if errors.Is(err, os.ErrNotExist) {
-		return vendorOutcome{}, fmt.Errorf("no %s in %s; run frostroot build first", builder.LockFileName, a.RecipeDir)
+		// builder.ErrNoLock says "no frostroot.lock", so the words are the
+		// ones vendor always said, and a page reads the kind.
+		return vendorOutcome{}, fmt.Errorf("%w in %s; run frostroot build first", builder.ErrNoLock, a.RecipeDir)
 	}
 	if err != nil {
 		return vendorOutcome{}, err
