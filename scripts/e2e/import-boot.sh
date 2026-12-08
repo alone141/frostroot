@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# proves: frostroot import registers a tarball built elsewhere on a Windows without wsl --import, and the distribution starts: the user, passwordless sudo, DNS, the locale, the timezone, the capability on ping kept; a name already taken and a file that is not a tarball are refused and leave nothing; nothing of the import stays beside the install directory
+# proves: frostroot import registers a tarball built elsewhere, as wsl --import does and where it is missing, and the distribution starts: the user, passwordless sudo, DNS, the locale, the timezone, the capability on ping kept; a name already taken and a file that is not a tarball are refused and leave nothing; nothing of the import stays beside the install directory
 # needs: Windows: Git Bash there, or a WSL distribution on a Windows that starts one distribution from inside another; E2E_TARBALL and E2E_FROSTROOT_WINDOWS
 # takes: about 2 minutes: three imports, of which one registers
 #
@@ -149,7 +149,16 @@ registered || e2e_abort "nothing to start"
 e2e_check "import said what it registered" e2e_contains "$LAB/import.out" "Registered $distro"
 e2e_check "it left the two ACL records out of its copy" e2e_matches "$LAB/import.err" 'left out 2 such records'
 e2e_check "its copy of the tarball is gone from beside the install directory" holds_only "$parentDir" "$distro"
-e2e_check "and its copy of itself from inside it" holds_only "$installDir" rootfs temp
+# What Windows made of the tarball, and nothing of import's: WSL 1's rootfs
+# and temp, or, on a Windows that registers WSL 2 distributions, as Windows
+# 11 does, ext4.vhdx alone.
+installLayout=
+if holds_only "$installDir" rootfs temp; then
+	installLayout="WSL 1's rootfs and temp"
+elif holds_only "$installDir" ext4.vhdx; then
+	installLayout="WSL 2's ext4.vhdx alone"
+fi
+e2e_check "and its copy of itself from inside it, which holds ${installLayout:-neither WSL 1's rootfs and temp nor WSL 2's ext4.vhdx}" test -n "$installLayout"
 
 # wsl-boot's checks, but for systemd.
 whoami=$(in_image whoami)

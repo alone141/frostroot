@@ -50,16 +50,8 @@ func (a *App) runGuestFetch(args []string) int {
 	defer stopSignalHandling()
 	options := guestFetchOptions{fromPath: *fromPath, caBundlePath: *caBundlePath, insecure: *insecure}
 	outcome, err := a.guestFetch(ctx, options, a.lines())
-	var fixableErr *fixableError
-	switch {
-	case err != nil && !outcome.fetching && (errors.Is(err, errCABundle) || errors.As(err, &fixableErr)):
-		a.stderrf("frostroot: %v\n", err)
-		return exitUserError
-	case err != nil && !outcome.fetching:
-		a.stderrf("frostroot guest fetch: %v\n", err)
-		return exitUserError
-	case err != nil:
-		return a.reportGuestFetchFailure(ctx, err, *fromPath != "")
+	if err != nil {
+		return a.reportGuestFetchFailure(err, outcome, *fromPath != "", ctx.Err() != nil)
 	}
 	if outcome.result.AlreadyThere {
 		a.stdoutf("The guest image is already in place, with the pinned checksum: %s\n", outcome.result.Path)
@@ -169,25 +161,26 @@ func guestProgress(out sink) func(readBytes, totalBytes int64) {
 	}
 }
 
-// reportGuestFetchFailure explains a fetch that failed and returns its exit
-// code. What the person can change is exit 1: a binary without a pin, a
-// directory or a disk the image cannot be written to, a disk without room,
-// and a --from file that is not the image. A download that failed or was
-// not the pinned image is exit 2, as vendor's are: the server or the
-// network sent it.
-func (a *App) reportGuestFetchFailure(ctx context.Context, err error, fromFile bool) int {
-	if errors.Is(err, context.Canceled) || ctx.Err() != nil {
-		a.stderrf("frostroot guest fetch: interrupted; nothing was written\n")
-		return exitInterrupted
-	}
-	a.stderrf("frostroot guest fetch: %v\n", err)
+// fromFileExplanation is what is said of a --from file that is not the
+// image.
+const fromFileExplanation = "--from takes the .img.gz the release publishes for this version of frostroot"
+
+// reportGuestFetchFailure explains a guest fetch that failed and returns
+// the exit code classifyGuestFetchFailure gives it. interrupted says
+// whether the context is done.
+func (a *App) reportGuestFetchFailure(err error, outcome guestFetchOutcome, fromFile, interrupted bool) int {
+	kind := classifyGuestFetchFailure(err, outcome.fetching, fromFile, interrupted)
+	var fixableErr *fixableError
 	switch {
-	case errors.Is(err, remote.ErrGuestUnpinned), errors.Is(err, remote.ErrGuestWrite), errors.Is(err, remote.ErrGuestNoSpace):
-		return exitUserError
-	case fromFile:
-		a.stderrf("frostroot guest fetch: --from takes the .img.gz the release publishes for this version of frostroot\n")
-		return exitUserError
+	case !outcome.fetching && (errors.Is(err, errCABundle) || errors.As(err, &fixableErr)):
+		a.stderrf("frostroot: %v\n", err)
+	case kind == failureInterrupted:
+		a.stderrf("frostroot guest fetch: interrupted; nothing was written\n")
 	default:
-		return exitBuildFailed
+		a.stderrf("frostroot guest fetch: %v\n", err)
+		if fromFileRefused(err, outcome.fetching, fromFile, interrupted) {
+			a.stderrf("frostroot guest fetch: %s\n", fromFileExplanation)
+		}
 	}
+	return kind.exitCode()
 }

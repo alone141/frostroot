@@ -255,7 +255,7 @@ func TestBuildOnWindowsRunsInTheGuest(t *testing.T) {
 			t.Errorf("stderr lacks %q:\n%s", want, build.stderr.String())
 		}
 	}
-	if want := []string{"build", "--plain"}; !slices.Equal(build.guest.args, want) {
+	if want := []string{"guest", "build", "--plain"}; !slices.Equal(build.guest.args, want) {
 		t.Errorf("the guest ran frostroot %q, want %q", build.guest.args, want)
 	}
 }

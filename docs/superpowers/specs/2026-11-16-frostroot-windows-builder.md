@@ -129,7 +129,7 @@ frostroot.exe build                         (Windows, internal/cli)
   ├─ over SSH on a forwarded loopback port:
   │    puts the Linux binary in, checks its SHA-256
   │    sends the recipe directory's files
-  │    runs  frostroot build --plain …   as root, relaying its lines
+  │    runs  frostroot guest build --plain …   as root, relaying its lines
   │    brings back the lock and the image, each checked by SHA-256
   ├─ places the image and the lock in the recipe directory, atomically
   └─ stops QEMU and deletes the overlay
@@ -242,9 +242,19 @@ image and what the project already trusts its test VM with. Windows'
   the key and certificate files the recipe names, which validation
   already confines to the recipe directory; `--ca-bundle`'s file; and for
   `--offline` the pool under `vendor\`. Nothing else in the directory.
-- **What the guest runs:** `frostroot build --plain` with the flags the
-  user gave, each rebuilt from its parsed value and quoted. Its standard
-  error and output are relayed line by line.
+- **What the guest runs:** `frostroot guest build --plain` with the flags
+  the user gave, each rebuilt from its parsed value and quoted. guest
+  build is build, and after a failure writes one more line, the prefix
+  `frostroot guest build: failure ` and a JSON object of the failure's
+  kind (as the GUI names it) and, for apt's failures, the packages and
+  the explanation. frostroot.exe reads that line as hostile input instead
+  of relaying it: a line of at most 16 KiB, exactly the fields `kind`,
+  `missing` and `explanation`, a kind the guest can fail with whose exit
+  code is the guest's, at most 20 package names and one line of printable
+  text of at most 8 KiB. A line it cannot take leaves the failure of no
+  known kind, as before. The command line's words and exit codes do not
+  change; a page reads the kind. Its standard error and output are
+  otherwise relayed line by line.
 - **The environment** is a list: `SOURCE_DATE_EPOCH`, and the proxy
   variables, sent inside the conversation and never printed. A proxy on
   the host's loopback is reachable from the guest as `10.0.2.2` and not

@@ -120,6 +120,11 @@ func classifyFailure(err error) failureKind {
 	if errors.Is(err, context.Canceled) {
 		return failureInterrupted
 	}
+	// A build in the guest whose frostroot told its kind is that kind.
+	var reported *guestFailureError
+	if errors.As(err, &reported) {
+		return reported.kind
+	}
 	for _, sentinel := range failureSentinels {
 		if errors.Is(err, sentinel.err) {
 			return sentinel.kind
@@ -142,6 +147,63 @@ func classifyFailure(err error) failureKind {
 		return failureFixable
 	}
 	return failureBuildFailed
+}
+
+// classifyVendorFailure returns the kind of a vendor run that failed with
+// err, which the command line and a page both read its exit code from.
+// started says whether the fetch began, and interrupted whether the run's
+// context is done. A refusal before the fetch is the person's to fix, and so
+// is a pool that cannot be written or read; any other failure of the fetch
+// is a failed run, exit 2, as a download the server or the network spoiled.
+func classifyVendorFailure(err error, started, interrupted bool) failureKind {
+	kind := classifyFailure(err)
+	switch {
+	case !started:
+		if kind.exitCode() != exitUserError {
+			return failureFixable
+		}
+		return kind
+	case errors.Is(err, context.Canceled) || interrupted:
+		return failureInterrupted
+	case errors.Is(err, errVendorFiles), errors.Is(err, pool.ErrPoolWrite), errors.Is(err, pool.ErrPoolRead):
+		if kind.exitCode() != exitUserError {
+			return failureFixable
+		}
+		return kind
+	}
+	return failureBuildFailed
+}
+
+// classifyGuestFetchFailure returns the kind of a guest fetch that failed
+// with err, which the command line and a page both read its exit code from.
+// fetching says whether the download, or the read of --from's file, began;
+// fromFile whether --from named one; interrupted whether the context is
+// done. What the person can change is exit 1: a refusal before the fetch, a
+// binary without a pin, a directory or a disk the image cannot be written
+// to, a disk without room, and a --from file that is not the image. A
+// download that failed or was not the pinned image is exit 2, as vendor's
+// are: the server or the network sent it.
+func classifyGuestFetchFailure(err error, fetching, fromFile, interrupted bool) failureKind {
+	switch {
+	case !fetching && errors.Is(err, errCABundle):
+		return failureCertificate
+	case !fetching:
+		return failureFixable
+	case errors.Is(err, context.Canceled) || interrupted:
+		return failureInterrupted
+	case errors.Is(err, remote.ErrGuestNoSpace):
+		return failureNoRoom
+	case errors.Is(err, remote.ErrGuestUnpinned), errors.Is(err, remote.ErrGuestWrite), fromFile:
+		return failureFixable
+	}
+	return failureBuildFailed
+}
+
+// fromFileRefused reports whether a guest fetch that read --from's file
+// failed because the file is not the image, which is then said.
+func fromFileRefused(err error, fetching, fromFile, interrupted bool) bool {
+	return fetching && fromFile && classifyGuestFetchFailure(err, fetching, fromFile, interrupted) == failureFixable &&
+		!errors.Is(err, remote.ErrGuestUnpinned) && !errors.Is(err, remote.ErrGuestWrite)
 }
 
 // exitCode is the exit code of a failure of kind k: 130 interrupted, 2 for

@@ -131,6 +131,8 @@ func (a *App) buildInGuest(ctx context.Context, options buildOptions, out sink) 
 	}
 	// Whether the guest's own frostroot said the build was interrupted.
 	var guestSaidInterrupted atomic.Bool
+	// The last line in which the guest's frostroot told a failure's kind.
+	var failureLine atomic.Pointer[string]
 	request := remote.Request{
 		RecipeDir:         a.RecipeDir,
 		Inputs:            inputs,
@@ -154,6 +156,12 @@ func (a *App) buildInGuest(ctx context.Context, options buildOptions, out sink) 
 			out.GuestStep(guestStep{step: step, inputCount: len(inputs), outputNoun: outcome.outputNoun})
 		},
 		OnGuestLine: func(line string) {
+			if strings.HasPrefix(line, guestFailurePrefix) {
+				// For the launcher, not the person: the guest's own words
+				// for the failure came before it.
+				failureLine.Store(&line)
+				return
+			}
 			if strings.HasPrefix(line, interruptedLinePrefix) {
 				guestSaidInterrupted.Store(true)
 			}
@@ -172,6 +180,9 @@ func (a *App) buildInGuest(ctx context.Context, options buildOptions, out sink) 
 	outcome.guest = result
 	outcome.guestSaidInterrupted = guestSaidInterrupted.Load()
 	if err != nil {
+		if line := failureLine.Load(); line != nil {
+			err = withGuestFailureKind(err, *line)
+		}
 		return outcome, err
 	}
 	outcome.result = builder.Result{

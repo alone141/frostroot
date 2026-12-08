@@ -284,8 +284,8 @@ func TestGuiVendorFillsThePoolAndSaysSo(t *testing.T) {
 		t.Error("a pool without a file counts as vendored")
 	}
 	outcome = commands.Vendor(t.Context(), gui.VendorRequest{Dir: t.TempDir()}, events.report)
-	if failure := outcome.Failure; failure == nil || failure.ExitCode != exitUserError || !strings.Contains(failure.Message, "run frostroot build first") {
-		t.Errorf("Vendor without a lock = %+v, want vendor's refusal, exit 1", failure)
+	if failure := outcome.Failure; failure == nil || failure.Kind != gui.FailureNoLock || failure.ExitCode != exitUserError || !strings.Contains(failure.Message, "run frostroot build first") {
+		t.Errorf("Vendor without a lock = %+v, want vendor's refusal, kind no-lock, exit 1", failure)
 	}
 }
 

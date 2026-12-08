@@ -55,6 +55,11 @@ func TestRunHelp(t *testing.T) {
 				t.Errorf("Run(%q): usage should list %s: %q", args, command, stdout.String())
 			}
 		}
+		// import is offered on every Windows, not only one without
+		// wsl --import.
+		if !strings.Contains(stdout.String(), "as wsl --import does") || strings.Contains(stdout.String(), "on a Windows without") {
+			t.Errorf("Run(%q): usage should offer import as wsl --import does, on every Windows: %q", args, stdout.String())
+		}
 		// What build writes and vendor fills, for every family and target:
 		// the usage once named Ubuntu's tarball and vendor/debs alone.
 		for _, output := range []string{"<distro>", ".img", "vendor/debs", "vendor/rpms", "vendor/wheels"} {

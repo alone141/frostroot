@@ -148,7 +148,7 @@ all and no administrator (see [On Windows](#on-windows) and
 [Building on Windows](#building-on-windows)). The images it builds
 are imported into WSL, but they do not have to be built there. `import`
 runs on Windows itself too: see
-[On a Windows without `wsl --import`](#on-a-windows-without-wsl---import)
+[Registering with `frostroot import`](#registering-with-frostroot-import)
 below.
 
 From a [release](https://github.com/alone141/frostroot/releases): download
@@ -278,12 +278,15 @@ minutes, Fedora about 21 and an Ubuntu disk image about 29. No build
 with the Hypervisor Platform has been measured yet; it is expected to be
 much faster, and how much is not known.
 
-### On a Windows without `wsl --import`
+### Registering with `frostroot import`
 
-A Windows 10 before version 1903, or a machine with only WSL 1, takes the
-tarball with `frostroot import`, a command of the Windows build of
-frostroot. It needs no administrator, no QEMU and no guest, and builds
-nothing. Releases after v0.15.1 carry
+`frostroot import`, a command of the Windows build of frostroot, registers
+a tarball as `wsl --import` does. It is needed where there is no
+`wsl --import`: Windows 10 before version 1903, or a machine with only
+WSL 1. Elsewhere it gives what `wsl --import` gives: on Windows 11, with
+24.04 and 26.04 images, both register a WSL 2 distribution whose default
+user is the one the image's `wsl.conf` names, with systemd as process 1.
+It needs no administrator, no QEMU and no guest, and builds nothing. Releases after v0.15.1 carry
 `frostroot-windows-amd64.exe` beside the Linux binary, named in the same
 `SHA256SUMS` and attested with it; from the release after v0.16.0 it is
 the zip's `frostroot.exe` under another name, and it alone is enough for
@@ -537,11 +540,12 @@ wsl -d cpp-lab
 You are logged in as `student`, with passwordless `sudo`, systemd running, and
 `apt install` working against the same three pockets the image was built from.
 
-On a Windows without `wsl --import`, copy the tarball over and register it
-with the Windows binary instead, as an ordinary user, from PowerShell or
-`cmd` (not from a shell inside a WSL distribution: such a Windows starts no
-distribution from inside another, and `import` runs two commands in the
-new one):
+Or register it with the Windows binary, which a Windows without
+`wsl --import` needs and any other Windows takes too: copy the tarball over
+and run it as an ordinary user, from PowerShell or `cmd` (on Windows 10
+before version 1903 not from a shell inside a WSL distribution: such a
+Windows starts no distribution from inside another, and `import` runs two
+commands in the new one):
 
 ```powershell
 .\frostroot-windows-amd64.exe import cpp-lab C:\wsl\cpp-lab cpp-lab-ubuntu-22.04-amd64.tar.gz
@@ -550,8 +554,10 @@ wsl -d cpp-lab
 
 `import` registers a copy of the tarball without the two ACLs
 systemd-tmpfiles puts on `/var/log/journal`, which WSL 1 refuses, and makes
-the user the image's `/etc/wsl.conf` names the default, which that Windows
-does not read from the file. WSL 1 starts no systemd.
+the user the image's `/etc/wsl.conf` names the default, which Windows 10
+before version 1903 does not read from the file. WSL 1 starts no systemd;
+on a Windows with WSL 2 the distribution is what `wsl --import` makes,
+systemd included.
 
 ## Commands
 
@@ -564,7 +570,7 @@ does not read from the file. WSL 1 starts no systemd.
 | `frostroot build [--mirror URL] [--ca-bundle FILE] [--insecure] [--keep-work] [--plain]` | Recipe to `frostroot.lock` plus `dist/<name>-<distro>-<release>-amd64.tar.gz`, such as `dist/lab-ubuntu-24.04-amd64.tar.gz`. A recipe with `[python]` also gets a virtual environment at `/opt/frostroot/venv`. Never prompts. Overwrites the previous lock and tarball. A disk recipe gets `dist/<name>-<distro>-<release>-amd64.img` instead, a raw GPT image that boots with Secure Boot on (see [Disk images](#disk-images)). With `[archive]`, installs from that mirror, unverified, with the pockets it has (see [Building from a mirror](#building-from-a-mirror)). On Windows, builds in a Linux guest under QEMU and brings the lock and the image back (see [Building on Windows](#building-on-windows)). |
 | `frostroot vendor [--mirror URL] [--ca-bundle FILE] [--insecure] [--prune] [--plain]` | Downloads every package `frostroot.lock` names into `vendor/debs/`, a disk image's tools tree's included, or `vendor/rpms/` for Fedora, and every wheel it names into `vendor/wheels/`, checked against the lock's checksums. Keeps what is already there and correct, so rerunning resumes. `--prune` removes files the lock does not name, including the partial download an abandoned run leaves behind. |
 | `frostroot build --offline [--keep-work] [--plain]` | Rebuilds the image from `frostroot.lock` and `vendor/debs/` or `vendor/rpms/`, without the network. Fails unless the result has exactly the lock's packages. The lock is read, not written. A disk recipe's rebuild makes the same image, byte for byte. |
-| `frostroot import NAME INSTALL-DIR TARBALL` | On Windows, as `frostroot-windows-amd64.exe`: registers `TARBALL` as the WSL distribution `NAME` with its file system in `INSTALL-DIR`, as `wsl --import` does, for a Windows without it (Windows 10 before version 1903, or a machine with only WSL 1). `INSTALL-DIR` must be new or empty. Registers a copy, written beside `INSTALL-DIR` and removed afterwards, without the pax records `SCHILY.xattr.system.posix_acl_*`, which WSL 1 refuses; runs a copy of itself from `INSTALL-DIR` while it does, since Windows puts the file system beside the program that registers it; then makes the user `/etc/wsl.conf` names in the image the default (root when it names none). Never prompts. A failed or interrupted import leaves nothing registered, and removes `INSTALL-DIR` if it made it. Off Windows it exits 1. |
+| `frostroot import NAME INSTALL-DIR TARBALL` | On Windows, as `frostroot-windows-amd64.exe`: registers `TARBALL` as the WSL distribution `NAME` with its file system in `INSTALL-DIR`, as `wsl --import` does: needed on a Windows without it (Windows 10 before version 1903, or a machine with only WSL 1), and elsewhere giving what `wsl --import` gives. `INSTALL-DIR` must be new or empty. Registers a copy, written beside `INSTALL-DIR` and removed afterwards, without the pax records `SCHILY.xattr.system.posix_acl_*`, which WSL 1 refuses; runs a copy of itself from `INSTALL-DIR` while it does, since Windows puts the file system beside the program that registers it; then makes the user `/etc/wsl.conf` names in the image the default (root when it names none). Never prompts. A failed or interrupted import leaves nothing registered, and removes `INSTALL-DIR` if it made it. Off Windows it exits 1. |
 | `frostroot guest fetch [--from FILE] [--ca-bundle FILE] [--insecure]` | Downloads the Linux guest image this frostroot pins into `%LOCALAPPDATA%\frostroot\guest\`, or `~/.cache/frostroot/guest/` off Windows, for `build` on Windows to run in (see [The guest image](#the-guest-image)). Checks the compressed download and the image against the pinned sizes and SHA-256s before the image takes its name; a failed or interrupted fetch leaves nothing. Keeps an image already there with the pinned checksum. `--from` takes the compressed image from a file instead, without the network. Runs on Windows and Linux. |
 | `frostroot gui [--port PORT] [--no-browser]` | Serves frostroot at `127.0.0.1` on a random port and opens the default browser there; see [The local server](#the-local-server-frostroot-gui). It runs what `init`, `edit`, `build`, `vendor`, `guest fetch` and `import` run, in the same process, one job at a time. A second `frostroot gui` opens the browser at the server that runs. Stops on Quit, or after 10 minutes with no page, no job and no request. Its pages are in the binary; a new image starts with build-essential, python3 and git ticked. |
 | `frostroot version` | Prints the version and the commit it was built from. |
@@ -641,6 +647,16 @@ the API under `/api/`, which is also how the tests, the `gui` scenario and
   `127.0.0.1:PORT` or `localhost:PORT`, and no `POST` whose `Origin` is not
   its own. Every response carries `Content-Security-Policy: default-src
   'self'`, and none a CORS header. Only a `POST` changes anything.
+- **How the browser gets the token.** On Linux, a program's arguments are
+  in `/proc` for every local user to read while it runs, so `xdg-open` is
+  never given the address: it is given a page beside `gui.json`
+  (`$XDG_RUNTIME_DIR/frostroot-gui-open.html`), written readable by you
+  alone, that sends the browser on to the address with a refresh, and a
+  link where the refresh is not followed. The server removes the page when
+  the token is swapped for the cookie, and when it stops. On Windows the
+  address goes to the URL handler, `rundll32 url.dll,FileProtocolHandler`,
+  as it is: there a process's command line is read only by your own
+  processes and by administrators.
 - **Where it keeps things.** The address and its token go in
   `%LOCALAPPDATA%\frostroot\gui.json` on Windows and
   `$XDG_RUNTIME_DIR/frostroot-gui.json` on Linux, readable by you alone, so
