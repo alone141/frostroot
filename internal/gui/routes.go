@@ -45,6 +45,8 @@ func (s *Server) routeTable() []route {
 		{http.MethodPost, "/api/quit", s.quitServer},
 		{http.MethodGet, "/api/images/folder", s.checkFolder},
 		{http.MethodGet, "/api/import/name", s.checkImportName},
+		{http.MethodGet, "/api/certificates/store", s.storeCertificate},
+		{http.MethodPost, "/api/certificates/store/save", s.saveStoreCertificate},
 	}...)
 }
 
@@ -268,6 +270,55 @@ func (s *Server) checkFolder(w http.ResponseWriter, r *http.Request) {
 // take the name, asked before the import starts. It only reads.
 func (s *Server) checkImportName(w http.ResponseWriter, r *http.Request) {
 	s.writeJSON(w, http.StatusOK, s.options.Commands.CheckImportName(r.URL.Query().Get("name")))
+}
+
+// failedHost returns the host whose certificate the last job's failure
+// says was not trusted, or "".
+func (s *Server) failedHost() string {
+	job := s.jobs.snapshot()
+	if job == nil || job.Outcome == nil || job.Outcome.Failure == nil {
+		return ""
+	}
+	return job.Outcome.Failure.Host
+}
+
+// storeCertificate answers GET /api/certificates/store: the authority in
+// this machine's store that signed what the host the last job failed on
+// presents. Only that host is asked, never one a page names, and the one
+// connection reads its certificates and sends nothing.
+func (s *Server) storeCertificate(w http.ResponseWriter, r *http.Request) {
+	host := s.failedHost()
+	if host == "" {
+		s.writeError(w, http.StatusNotFound, "no job failed on a host's certificate")
+		return
+	}
+	offer, err := s.options.Commands.StoreCertificate(r.Context(), host)
+	if err != nil {
+		s.writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	s.writeJSON(w, http.StatusOK, offer)
+}
+
+// saveStoreCertificate answers POST /api/certificates/store/save {sha256}:
+// the certificate the store offered is written as PEM, and the answer is
+// its file, which the page uses as a file it chose.
+func (s *Server) saveStoreCertificate(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		SHA256 string `json:"sha256"`
+	}
+	if err := readJSON(w, r, &request); err != nil {
+		s.writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	file, err := s.options.Commands.SaveStoreCertificate(request.SHA256)
+	if err != nil {
+		s.writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	s.writeJSON(w, http.StatusOK, struct {
+		File string `json:"file"`
+	}{file})
 }
 
 // hasAnySuffix reports whether name ends in one of suffixes.

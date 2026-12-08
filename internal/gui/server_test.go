@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -157,6 +158,19 @@ func (f *fakeCommands) CheckFolder(folder string) FolderCheck {
 func (f *fakeCommands) WriteNewImage(_ context.Context, folder string, _ form.Values) (Written, error) {
 	f.record("WriteNewImage")
 	return Written{Wrote: true, Image: &Image{Dir: folder}}, nil
+}
+
+func (f *fakeCommands) StoreCertificate(_ context.Context, host string) (StoreCertificate, error) {
+	f.record("StoreCertificate " + host)
+	return StoreCertificate{Host: host, Found: true, Subject: "CN=Proxy Root", SHA256: "ab12"}, nil
+}
+
+func (f *fakeCommands) SaveStoreCertificate(sha256 string) (string, error) {
+	f.record("SaveStoreCertificate")
+	if sha256 != "ab12" {
+		return "", errors.New("that certificate was not offered")
+	}
+	return "/data/certificates/store-ab12.pem", nil
 }
 
 func (f *fakeCommands) CheckImportName(name string) NameCheck {
@@ -321,6 +335,8 @@ var exampleBody = map[string]string{
 	"/api/show":             `{"dir":` + knownDirJSON + `}`,
 	"/api/certificates/add": `{"dir":` + knownDirJSON + `,"file":` + knownDirJSON + `}`,
 	"/api/quit":             `{}`,
+
+	"/api/certificates/store/save": `{"sha256":"ab12"}`,
 }
 
 // TestRefusesARequestWithoutTheSession: every route, read or write, wants

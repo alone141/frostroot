@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -197,5 +198,26 @@ func TestTransportInsecureAcceptsAnyCertificate(t *testing.T) {
 	}
 	if insecureTransport.TLSClientConfig.MinVersion != tls.VersionTLS12 {
 		t.Error("the insecure transport lost the TLS 1.2 floor")
+	}
+}
+
+// TestPresentedChainReadsTheCertificatesAndSendsNothing: the chain a server
+// presents is read, whoever signed it, and the server is sent no request.
+func TestPresentedChainReadsTheCertificatesAndSendsNothing(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { requests.Add(1) }))
+	defer server.Close()
+	t.Setenv("HTTPS_PROXY", "")
+	t.Setenv("https_proxy", "")
+	chain, err := PresentedChain(t.Context(), server.Listener.Addr().String())
+	if err != nil {
+		t.Fatalf("PresentedChain = %v", err)
+	}
+	if len(chain) == 0 || !chain[0].Equal(server.Certificate()) {
+		t.Errorf("PresentedChain = %d certificates, want the server's first", len(chain))
+	}
+	server.Close()
+	if sent := requests.Load(); sent != 0 {
+		t.Errorf("the server was sent %d requests, want none", sent)
 	}
 }

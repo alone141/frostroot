@@ -63,6 +63,31 @@ type Commands interface {
 	// CheckImportName says whether import would take name for a new WSL
 	// distribution, by import's own check, without changing anything.
 	CheckImportName(name string) NameCheck
+	// StoreCertificate reads the certificates host presents and offers the
+	// authority in this machine's own store that issued them, trusting
+	// nothing; the server asks it only for the host the last job's failure
+	// names.
+	StoreCertificate(ctx context.Context, host string) (StoreCertificate, error)
+	// SaveStoreCertificate writes the certificate StoreCertificate offered
+	// with that SHA-256 to a file of its own, as PEM, and returns its path,
+	// which is then used as a file the picker chose.
+	SaveStoreCertificate(sha256 string) (string, error)
+}
+
+// StoreCertificate is the certificate authority this machine's store
+// holds that signed what a host presented, said as text.
+type StoreCertificate struct {
+	Host string `json:"host"`
+	// Found is false when there is none; Problem then says why.
+	Found   bool   `json:"found"`
+	Problem string `json:"problem,omitempty"`
+	Subject string `json:"subject,omitempty"`
+	Issuer  string `json:"issuer,omitempty"`
+	// NotBefore and NotAfter are its validity, in RFC 3339.
+	NotBefore string `json:"notBefore,omitempty"`
+	NotAfter  string `json:"notAfter,omitempty"`
+	// SHA256 is its fingerprint, the SHA-256 of its DER, in hex.
+	SHA256 string `json:"sha256,omitempty"`
 }
 
 // FolderCheck is what CheckFolder says of a folder for a new image.
@@ -317,6 +342,9 @@ type Failure struct {
 	// and LogsDir where a build in the guest brought its logs back.
 	KeptWorkDir string `json:"keptWorkDir,omitempty"`
 	LogsDir     string `json:"logsDir,omitempty"`
+	// Host is the host and port whose certificate was not trusted, when
+	// the failure names one.
+	Host string `json:"host,omitempty"`
 }
 
 // FailureKind is what a failure is, which decides the screen that explains

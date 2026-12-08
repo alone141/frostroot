@@ -2066,39 +2066,84 @@
     // certificateFix asks for the network's certificate after a failure
     // on one: into the image for an Ubuntu image's build, and for this one
     // run otherwise, as --ca-bundle.
-    function certificateFix(job, status) {
+    function certificateIntoImage(job) {
         var image = imageOf(job.dir);
-        var intoImage = (job.name === "build" || job.name === "offline-build") && image && image.distro === "ubuntu";
+        return (job.name === "build" || job.name === "offline-build") && image && image.distro === "ubuntu";
+    }
+
+    function certificateFix(job, status) {
+        var intoImage = certificateIntoImage(job);
         pick({
             title: "Choose your network's certificate",
             lead: intoImage ? "It is copied into the image's folder, and the image trusts it too." : "It is used for this run only. A .pem or .crt file.",
             files: intoImage ? ".pem,.crt,.cer,.der" : ".pem,.crt"
         }).then(function (file) {
-            if (!file) {
+            if (file) {
+                useCertificateFile(job, file, status);
+            }
+        });
+    }
+
+    // storeOffer asks the server for the authority this PC's own store
+    // holds that signed what the failing host presented, and offers it,
+    // said as text, before the file. Using it does what choosing its file
+    // does. It fills holder, and leaves it empty when there is none.
+    function storeOffer(job, holder, status, onFound) {
+        api("GET", "/api/certificates/store").then(function (answer) {
+            if (!answer.ok || !answer.body || !answer.body.found || !document.body.contains(holder)) {
                 return;
             }
-            if (!intoImage) {
-                if (job.name === "vendor") {
-                    startJob("/api/jobs/vendor", {dir: job.dir, prune: false, caBundle: file});
-                } else if (job.name === "guest-fetch") {
-                    startJob("/api/jobs/guest-fetch", {caBundle: file});
-                } else {
-                    startJob("/api/jobs/build", {dir: job.dir, offline: job.name === "offline-build", caBundle: file});
-                }
-                return;
-            }
-            api("POST", "/api/certificates/add", {dir: job.dir, file: file}).then(function (added) {
-                if (!added.ok) {
-                    status.textContent = errorOf(added);
-                    return;
-                }
-                api("GET", "/api/form?dir=" + encode(job.dir)).then(function (answer) {
-                    var names = splitNames(answer.ok ? answer.body.values.certificates : "");
-                    if (names.indexOf(added.body.path) < 0) {
-                        names.push(added.body.path);
+            var offer = answer.body;
+            var subject = offer.subject;
+            holder.appendChild(el("h2", {text: "This PC already trusts your network's certificate"}));
+            holder.appendChild(paragraph("Your network re-signs secure connections with a certificate called " + subject + ", which this PC already trusts. Use it for frostroot too?", "lead"));
+            holder.appendChild(summaryGrid([
+                ["Subject", subject],
+                ["Issued by", offer.issuer],
+                ["Valid", formatWhen(offer.notBefore) + " to " + formatWhen(offer.notAfter)],
+                ["SHA-256", el("span", {className: "mono", text: offer.sha256})],
+                ["Seen on", offer.host]
+            ]));
+            holder.appendChild(actions([button("Use it", {primary: true, onClick: function () {
+                api("POST", "/api/certificates/store/save", {sha256: offer.sha256}).then(function (saved) {
+                    if (!saved.ok) {
+                        status.textContent = errorOf(saved);
+                        return;
                     }
-                    writeThenBuild(job.dir, {certificates: names.join(" ")}, status);
+                    useCertificateFile(job, saved.body.file, status);
                 });
+            }})]));
+            holder.appendChild(paragraph(certificateIntoImage(job) ? "It is copied into the image's folder, and the image trusts it too." : "It is used for this run only.", "small muted"));
+            if (onFound) {
+                onFound();
+            }
+        });
+    }
+
+    // useCertificateFile trusts the certificate in file as the failed job
+    // needs it: copied into an Ubuntu image's folder, or for this run.
+    function useCertificateFile(job, file, status) {
+        if (!certificateIntoImage(job)) {
+            if (job.name === "vendor") {
+                startJob("/api/jobs/vendor", {dir: job.dir, prune: false, caBundle: file});
+            } else if (job.name === "guest-fetch") {
+                startJob("/api/jobs/guest-fetch", {caBundle: file});
+            } else {
+                startJob("/api/jobs/build", {dir: job.dir, offline: job.name === "offline-build", caBundle: file});
+            }
+            return;
+        }
+        api("POST", "/api/certificates/add", {dir: job.dir, file: file}).then(function (added) {
+            if (!added.ok) {
+                status.textContent = errorOf(added);
+                return;
+            }
+            api("GET", "/api/form?dir=" + encode(job.dir)).then(function (answer) {
+                var names = splitNames(answer.ok ? answer.body.values.certificates : "");
+                if (names.indexOf(added.body.path) < 0) {
+                    names.push(added.body.path);
+                }
+                writeThenBuild(job.dir, {certificates: names.join(" ")}, status);
             });
         });
     }
@@ -2188,11 +2233,21 @@
             return;
         case "certificate":
             screen.appendChild(banner("warn", "The download was stopped by this network.", "This network puts its own certificate on secure connections, which many company networks do to inspect traffic. frostroot doesn't trust that certificate yet."));
-            screen.appendChild(el("h1", {text: "Choose your network's certificate"}));
-            screen.appendChild(paragraph("Your IT department has it: ask for the root certificate of the proxy, as a .pem, .crt or .cer file. frostroot keeps trusting everything it trusted before and adds this one.", "lead"));
-            screen.appendChild(actions([button("Choose the certificate file…", {primary: true, onClick: function () {
+            var fromStore = el("div");
+            screen.appendChild(fromStore);
+            var fileHeading = el("h1", {text: "Choose your network's certificate"});
+            var fileButton = button("Choose the certificate file…", {primary: true, onClick: function () {
                 certificateFix(job, status);
-            }}), tryAgain(job, false)]));
+            }});
+            screen.appendChild(fileHeading);
+            screen.appendChild(paragraph("Your IT department has it: ask for the root certificate of the proxy, as a .pem, .crt or .cer file. frostroot keeps trusting everything it trusted before and adds this one.", "lead"));
+            screen.appendChild(actions([fileButton, tryAgain(job, false)]));
+            if (failure.host) {
+                storeOffer(job, fromStore, status, function () {
+                    fileHeading.textContent = "Or choose a certificate file";
+                    fileButton.classList.remove("primary");
+                });
+            }
             screen.appendChild(status);
             if (job.name === "guest-fetch") {
                 // guest fetch --insecure: only for the guest image, whose
@@ -2209,6 +2264,12 @@
         case "in-guest":
             var lines = notesOf();
             screen.appendChild(banner("bad", "The build in the guest stopped on something you can fix.", nothing));
+            if (failure.host) {
+                var guestStore = el("div");
+                screen.appendChild(guestStore);
+                screen.appendChild(status);
+                storeOffer(job, guestStore, status);
+            }
             screen.appendChild(el("h1", {text: "What frostroot said in the guest"}));
             screen.appendChild(paragraph("These are its own lines; the fix is in them.", "lead"));
             screen.appendChild(logBlock(lines.length ? lines.join("\n") : stripped(failure.message)));
@@ -2243,6 +2304,12 @@
             return;
         case "failed":
             screen.appendChild(banner("bad", isBuild ? "The build failed." : "It failed.", nothing));
+            if (failure.host) {
+                var failedStore = el("div");
+                screen.appendChild(failedStore);
+                screen.appendChild(status);
+                storeOffer(job, failedStore, status);
+            }
             screen.appendChild(el("h1", {text: isBuild ? "The build failed" : "It did not finish"}));
             screen.appendChild(paragraph("What frostroot said:", "lead"));
             screen.appendChild(logBlock(failure.message + (failure.explanation ? "\n" + failure.explanation : "")));
