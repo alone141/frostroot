@@ -310,6 +310,13 @@ func (w *window) loop() {
 // reports whether the key was taken.
 func (w *window) keyDown(key uintptr) bool {
 	switch key {
+	case vkTab:
+		// Ctrl+Tab and Ctrl+Shift+Tab turn the tabs, as in any dialog with
+		// tabs; Tab alone is IsDialogMessageW's.
+		if int16(w.api.user("GetKeyState", vkControl)) >= 0 {
+			return false
+		}
+		return w.turnTab(int16(w.api.user("GetKeyState", vkShift)) < 0)
 	case vkEscape:
 		// Never passed on: a multi-line edit control answers Esc by closing
 		// its parent.
@@ -337,6 +344,34 @@ func (w *window) keyDown(key uintptr) bool {
 		}
 	}
 	return false
+}
+
+// turnTab shows the next tab of the page's tabs, or the one before, and
+// reports whether the page has tabs.
+func (w *window) turnTab(back bool) bool {
+	for _, it := range w.items {
+		count := len(it.tabs)
+		if it.block.Kind != BlockTabs || count == 0 {
+			continue
+		}
+		step := 1
+		if back {
+			step = count - 1
+		}
+		w.showTab(it, (it.block.Tab+step)%count)
+		return true
+	}
+	return false
+}
+
+// showTab shows the tab index of a tabs block and tells the Controller.
+func (w *window) showTab(it *item, index int) {
+	it.block.Tab = index
+	w.api.send(it.main, tcmSetCurSel, uintptr(index), 0)
+	w.layout()
+	w.api.user("SetFocus", it.main)
+	id := it.block.ID
+	w.Post(func() { w.controller.TabChanged(id, index) })
 }
 
 // wndProc is the window's procedure.

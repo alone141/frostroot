@@ -396,6 +396,31 @@ func TestASecondWindowShowsTheFirst(t *testing.T) {
 	}
 }
 
+func TestCtrlTabTurnsTheFormsTabs(t *testing.T) {
+	opened := openTestWindow(t, DemoSpec{Screen: "new"})
+	opened.settle()
+	expectSaid(t, opened.texts(), "Image name")
+	opened.do(func() {
+		if !opened.window().turnTab(false) {
+			t.Error("the form has no tabs to turn")
+		}
+	})
+	opened.settle()
+	said := opened.texts()
+	expectSaid(t, said, "User name", "Passwordless sudo")
+	if slices.Contains(said, "Image name") {
+		t.Errorf("the first tab's question is still shown beside the second's: %q", said)
+	}
+	opened.do(func() { opened.window().turnTab(true) })
+	opened.settle()
+	expectSaid(t, opened.texts(), "Image name")
+	var tab string
+	opened.do(func() { tab = opened.controller.form.tab })
+	if tab != "Image" {
+		t.Errorf("the Controller thinks the form is on the tab %q", tab)
+	}
+}
+
 func TestEscPressesThePagesCancel(t *testing.T) {
 	opened := openTestWindow(t, DemoSpec{Screen: "new"})
 	opened.settle()

@@ -377,7 +377,9 @@ func (w *window) focus(id string) {
 // page can be made again as it stands: for another DPI.
 func (w *window) capture() {
 	for _, it := range w.byID {
-		if it.block.Kind == BlockInput {
+		// An input's text is what was typed, and a log's what was added to
+		// it since the page was shown.
+		if it.block.Kind == BlockInput || it.block.Kind == BlockMono {
 			it.block.Text = w.api.windowText(it.main)
 		}
 	}
@@ -420,10 +422,47 @@ func (w *window) AppendText(id, text string) {
 			length = w.api.user("GetWindowTextLengthW", it.main)
 		}
 	}
+	// The log follows its end while its end is in sight. Someone who
+	// scrolled back to read is left where they are: the text is added with
+	// drawing off, and the first line they saw is put back.
+	following := w.atEnd(it.main)
+	first := w.api.send(it.main, emGetFirstVisible, 0, 0)
+	if !following {
+		w.api.send(it.main, wmSetRedraw, 0, 0)
+	}
 	w.api.send(it.main, emSetSel, length, length)
 	w.api.send(it.main, emReplaceSel, 0, uintptr(unsafe.Pointer(utf16(text))))
-	w.api.send(it.main, emScrollCaret, 0, 0)
-	it.block.Text = w.api.windowText(it.main)
+	if following {
+		w.api.send(it.main, emScrollCaret, 0, 0)
+		return
+	}
+	now := w.api.send(it.main, emGetFirstVisible, 0, 0)
+	w.api.send(it.main, emLineScroll, 0, first-now)
+	w.api.send(it.main, wmSetRedraw, 1, 0)
+	w.api.user("InvalidateRect", it.main, 0, 1)
+}
+
+// scrollInfo is SCROLLINFO.
+type scrollInfo struct {
+	size     uint32
+	mask     uint32
+	minimum  int32
+	maximum  int32
+	page     uint32
+	position int32
+	track    int32
+}
+
+// atEnd reports whether a text box shows its last line: it has no scroll
+// bar to scroll, or the bar is at its end.
+func (w *window) atEnd(edit uintptr) bool {
+	const vertical, all = 1, 0x17 // SB_VERT, SIF_ALL
+	info := scrollInfo{mask: all}
+	info.size = uint32(unsafe.Sizeof(info))
+	if w.api.user("GetScrollInfo", edit, vertical, uintptr(unsafe.Pointer(&info))) == 0 {
+		return true
+	}
+	return info.maximum <= info.minimum || int(info.position)+int(info.page) >= int(info.maximum)-1
 }
 
 // SetBanner implements Host.

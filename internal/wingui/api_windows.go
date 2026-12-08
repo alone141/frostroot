@@ -60,20 +60,22 @@ const (
 	bmSetStyle     = 0x00F4
 	bnClicked      = 0
 
-	esAutoHScroll = 0x0080
-	esMultiline   = 0x0004
-	esAutoVScroll = 0x0040
-	esReadOnly    = 0x0800
-	esNoHideSel   = 0x0100
-	enChange      = 0x0300
-	emSetSel      = 0x00B1
-	emGetSel      = 0x00B0
-	emReplaceSel  = 0x00C2
-	emScrollCaret = 0x00B7
-	emSetLimit    = 0x00C5
-	emSetCue      = 0x1501
-	emLineIndex   = 0x00BB
-	emGetLineCnt  = 0x00BA
+	esAutoHScroll     = 0x0080
+	esMultiline       = 0x0004
+	esAutoVScroll     = 0x0040
+	esReadOnly        = 0x0800
+	esNoHideSel       = 0x0100
+	enChange          = 0x0300
+	emSetSel          = 0x00B1
+	emGetSel          = 0x00B0
+	emReplaceSel      = 0x00C2
+	emScrollCaret     = 0x00B7
+	emSetLimit        = 0x00C5
+	emSetCue          = 0x1501
+	emLineIndex       = 0x00BB
+	emLineScroll      = 0x00B6
+	emGetFirstVisible = 0x00CE
+	emGetLineCnt      = 0x00BA
 
 	cbsDropDownList = 0x0003
 	cbAddString     = 0x0143
@@ -157,8 +159,11 @@ const (
 	idYes         = 6
 	idNo          = 7
 
-	vkReturn = 0x0D
-	vkEscape = 0x1B
+	vkTab     = 0x09
+	vkControl = 0x11
+	vkShift   = 0x10
+	vkReturn  = 0x0D
+	vkEscape  = 0x1B
 
 	spiGetNonClientMetrics = 0x0029
 	spiGetHighContrast     = 0x0042
