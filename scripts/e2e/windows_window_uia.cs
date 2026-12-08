@@ -80,6 +80,9 @@ namespace Frostroot.E2E
         public string Kind;
         public string Class;
         public string Name;
+        // Id is the control's identifier in its window: for a control of a
+        // Windows dialog, the number the dialog gives it, such as 1 for OK.
+        public string Id;
 
         // Press presses a button, as Enter or a click does.
         public void Press()
@@ -102,7 +105,7 @@ namespace Frostroot.E2E
 
     public static class Uia
     {
-        const int NameProperty = 30005, ControlTypeProperty = 30003, ClassNameProperty = 30012;
+        const int NameProperty = 30005, ControlTypeProperty = 30003, ClassNameProperty = 30012, AutomationIdProperty = 30011;
         const int Descendants = 4;
 
         static readonly Dictionary<int, string> Kinds = new Dictionary<int, string> {
@@ -157,6 +160,7 @@ namespace Frostroot.E2E
                 Kind = kindName,
                 Class = Convert.ToString(element.GetCurrentPropertyValue(ClassNameProperty)),
                 Name = Convert.ToString(element.GetCurrentPropertyValue(NameProperty)),
+                Id = Convert.ToString(element.GetCurrentPropertyValue(AutomationIdProperty)),
             };
         }
 

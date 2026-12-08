@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# proves: on Windows, frostroot.exe started as Explorer's double-click starts it (ShellExecute, no arguments, a console of its own) opens frostroot's own window, a Win32 window with Windows' controls, with no console window and no conhost left, no gui.json and no server; that Windows UI Automation, which is what a screen reader reads, finds the window, its title, the images list, what this PC lacks for a build and the buttons by their names; that New image, a name typed into the field UI Automation calls "Image name" and Only save it write that image's frostroot.toml under LOCALAPPDATA with init's answers and the GUI's three packages; that a second double-click opens no second window and exits 0; and that the window's own Close ends the process with exit 0, its size and position kept in window.json and nothing left running
+# proves: on Windows, frostroot.exe started as Explorer's double-click starts it (ShellExecute, no arguments, a console of its own) opens frostroot's own window, a Win32 window with Windows' controls, with no console window and no conhost left, no gui.json and no server; that Windows UI Automation, which is what a screen reader reads, finds the window, its title, the images list, what this PC lacks for a build and the buttons by their names; that New image, a name typed into the field UI Automation calls "Image name" and Only save it write that image's frostroot.toml under LOCALAPPDATA with init's answers and the GUI's three packages; that Open an image folder opens Windows' own folder dialog, and the folder given there is opened and remembered; that a second double-click opens no second window and exits 0; and that the window's own Close ends the process with exit 0, its size and position kept in window.json and nothing left running
 # needs: Windows: Git Bash, E2E_FROSTROOT naming frostroot.exe, FROSTROOT_E2E_ROOT, powershell.exe (Windows PowerShell 5.1, which compiles the C# beside this file), a desktop to show a window on
 # takes: about 1 minute
 #
@@ -70,7 +70,9 @@ driver='Invoke-Expression (Get-Content -Raw -Encoding UTF8 $env:E2E_WW_DRIVER)'
 
 : > "$LAB/facts.txt"
 here=$(cd "$(dirname "$0")" && pwd)
-export E2E_WW_FACTS E2E_WW_APPDATA E2E_WW_EXE E2E_WW_DIR E2E_WW_IMAGE E2E_WW_DRIVER E2E_WW_UIA
+export E2E_WW_FACTS E2E_WW_APPDATA E2E_WW_EXE E2E_WW_DIR E2E_WW_IMAGE E2E_WW_DRIVER E2E_WW_UIA E2E_WW_RECIPE E2E_WW_SHARED
+mkdir -p "$LAB/elsewhere"
+E2E_WW_RECIPE=$(win "$recipe") E2E_WW_SHARED=$(win "$LAB/elsewhere/shared-image")
 E2E_WW_FACTS=$(win "$LAB/facts.txt") E2E_WW_APPDATA=$(win "$LAB/appdata") E2E_WW_EXE=$(win "$FROSTROOT") E2E_WW_DIR=$(win "$LAB/work") E2E_WW_IMAGE=$imageName
 E2E_WW_DRIVER=$(win "$here/windows_window.ps1") E2E_WW_UIA=$(win "$here/windows_window_uia.cs")
 powershell "$driver" > "$LAB/driver.out" 2> "$LAB/driver.err"
@@ -125,6 +127,15 @@ if [ -s "$recipe" ]; then
 	e2e_run validate "$(dirname "$recipe")" "$FROSTROOT" validate
 	e2e_check "frostroot validate accepts it" test "$e2eStatus" = 0
 fi
+
+# ---- An image folder, opened through Windows' folder dialog ----
+e2e_check "Open an image folder is a button UI Automation presses by its name" fact pressed-open-folder True
+e2e_check "it opens a dialog of Windows' own" fact dialog True
+e2e_check "titled with what to choose" e2e_matches "$LAB/facts" '^dialog-title=Open an image folder'
+e2e_check "which has Windows' field for a folder's name" fact dialog-folder-field True
+e2e_check "the folder given there is opened: home lists its image" fact opened-lists-image True
+e2e_check "and the dialog is gone" fact dialog-closed True
+e2e_check "the folder is remembered in opened.json" e2e_contains "$LAB/appdata/frostroot/opened.json" "shared-image"
 
 # ---- Quit ----
 e2e_check "the window's own Close ends the process" fact closed True

@@ -6,7 +6,9 @@
 #
 # windows-window.sh reads this file and runs its text, so that no execution
 # policy stands in the way. What it needs comes in E2E_WW_* variables:
-# EXE, APPDATA, DIR, FACTS, IMAGE, and UIA, the C# beside this file.
+# EXE, APPDATA, DIR, FACTS, IMAGE, RECIPE (where the image's frostroot.toml
+# is written), SHARED (a folder to make an image in and open), and UIA, the
+# C# beside this file.
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 Add-Type -Path $env:E2E_WW_UIA
@@ -107,6 +109,35 @@ if ($field) {
     Fact "saved-says-not-built" ([bool]$saved)
     Fact "saved-lists-image" ([bool](Find-Control $window "ListItem" $env:E2E_WW_IMAGE))
     Fact "saved-build-button" ([bool](Find-Control $window "Button" "Build"))
+}
+
+# An image folder from elsewhere, opened through Windows' own folder
+# dialog: a copy of the image just saved, under another name. In the
+# dialog, the field for the folder's name and the button that takes it have
+# had the same numbers since Windows Vista, whatever language Windows
+# speaks: 1152 and 1.
+if ($field -and (Test-Path $env:E2E_WW_RECIPE)) {
+    $shared = $env:E2E_WW_SHARED
+    New-Item -ItemType Directory -Force $shared | Out-Null
+    $text = [IO.File]::ReadAllText($env:E2E_WW_RECIPE).Replace($env:E2E_WW_IMAGE, "e2e-shared")
+    [IO.File]::WriteAllText((Join-Path $shared "frostroot.toml"), $text)
+    Fact "pressed-open-folder" (Press $window "Open an image folder*")
+    $dialog = Wait-Until 30 { $uia::WindowsOf($process.Id, "#32770") | Select-Object -First 1 }
+    Fact "dialog" ([bool]$dialog)
+    if ($dialog) {
+        Fact "dialog-title" ($uia::Window($dialog)).Name
+        $folderName = Wait-Until 30 { $uia::Controls($dialog) | Where-Object { $_.Kind -eq "Edit" -and $_.Id -eq "1152" } | Select-Object -First 1 }
+        Fact "dialog-folder-field" ([bool]$folderName)
+        if ($folderName) {
+            $folderName.SetValue($shared)
+            ($uia::Controls($dialog) | Where-Object { $_.Kind -eq "Button" -and $_.Id -eq "1" } | Select-Object -First 1).Press()
+            $opened = Wait-Until 30 { Find-Control $window "ListItem" "e2e-shared" }
+            Dump $window "opened"
+            Fact "opened-lists-image" ([bool]$opened)
+        }
+        $gone = Wait-Until 10 { @($uia::WindowsOf($process.Id, "#32770")).Count -eq 0 }
+        Fact "dialog-closed" ([bool]$gone)
+    }
 }
 
 # Quit, with the window's own Close.
