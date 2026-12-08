@@ -120,6 +120,7 @@ Hand-typed alternatives break in ways that are easy to miss:
   - hook text: `apt-trust`
   - pip's trust flags: `pip-trust`
   - the form: `tui`, and `tui` with `E2E_DISTRO=fedora`
+  - the pages: `gui-pages`, with `E2E_BROWSER=chromium` and `firefox`
   - the double-click, the Windows timezone or the Windows certificate
     store: `windows-gui`, in Git Bash on Windows, as an administrator for
     the store
