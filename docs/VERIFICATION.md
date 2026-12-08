@@ -615,14 +615,15 @@ Its branch was checked on 2026-12-08 on Windows 10 Enterprise LTSC 2019
 Ubuntu 24.04 test VM: `scripts/check.sh --only fmt,vet,windows,shellcheck,lint`
 passed there, and so did `go test -race` of `internal/wingui` and of
 `internal/cli`'s tests of the command and the double-click;
-`internal/wingui`'s tests passed on Windows, where seven of them open the
-real window without showing it; and `windows-window` passed with 32
+`internal/wingui`'s tests passed on Windows, where eight of them open the
+real window without showing it; and `windows-window` passed with 39
 checks, driving the real `frostroot.exe`, started as a double-click starts
 it, through UI Automation: the window, what the PC lacks, a new image
-saved and accepted by `validate`, a second double-click, and Close. Its
+saved and accepted by `validate`, a folder opened through Windows' folder
+dialog, a second double-click, and Close. Its
 screens were looked at in screenshots at 100% and, laid out for 144 DPI,
 at 150%. No build, import, `vendor` or `guest fetch` was run through the
-window, no dialog was opened, and high contrast, a real 150% monitor and
-the keyboard were not tried: the
+window, no file dialog or message box was opened, and high contrast, a
+real 150% monitor and the keyboard were not tried: the
 [native window spec](superpowers/specs/2026-12-09-frostroot-native-gui.md#what-was-verified-and-how)
 says what stands on a test and what on nothing yet.

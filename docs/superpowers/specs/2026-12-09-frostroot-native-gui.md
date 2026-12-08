@@ -188,16 +188,21 @@ the Windows binaries.
   package boundary) and `internal/cli`'s tests of `window` and of the
   double-click pass.
 - **The Windows tests, on this machine:** `internal/wingui`'s test binary,
-  cross-compiled, passes all of its tests, the seven that open the real
+  cross-compiled, passes all of its tests, the eight that open the real
   window among them. Those open it hidden, so nothing appeared on the
   desktop: home and a new image saved through the controls' own messages;
   a refused name; a job followed from its own goroutine and canceled; the
   layout at 96 and at 144 DPI; every control inside the window on seven
   screens; a second `Run` for the same data directory returning without a
-  window; Esc.
-- **The scenario, on this machine:** `windows-window` passes, 32 checks:
+  window; the form's tabs turned; Esc. `internal/cli`'s tests pass on
+  Windows too.
+- **The scenario, on this machine:** `windows-window` passes, 39 checks:
   the real `frostroot.exe`, started as a double-click starts it, against
-  frostroot's real commands in a data directory of the scenario's own.
+  frostroot's real commands in a data directory of the scenario's own. It
+  opens Windows' folder dialog from the window, gives it a folder and
+  presses its button, so the COM calls behind the dialogs have run for
+  the folder dialog; the file and save dialogs are the same code with
+  other options, and have not been opened.
 - **By eye, in screenshots** taken with `PrintWindow` and read back: at
   100%, home, home with the guest image missing, the form's Image,
   Packages and Other packages tabs, a running build, the failure for a
@@ -231,9 +236,11 @@ What was **not** verified, and why:
   default button and Alt with a letter are `IsDialogMessageW`'s, and no
   key was pressed in the visible window: sending keys would have typed
   into whatever the person at the desk had in front.
-- **The folder and file dialogs, the message boxes, and Show in folder.**
-  They are modal windows that wait for a person; no test opens one. The
-  COM calls behind the dialogs compile and vet, and have never run.
+- **The file and save dialogs, the message boxes, and Show in folder.**
+  They are modal windows that wait for a person. The folder dialog is
+  opened by the scenario; the file dialog (a certificate, the guest
+  image) and the save dialog (the log) go through the same function with
+  other options and were never opened, and no message box was shown.
 - **Import, vendor and guest fetch for real**, and the certificate found
   in Windows' store: only against scripted commands.
 - **Hiding the window under a running job and its coming back**: tested
@@ -256,10 +263,6 @@ keyboard before this is released.
   fit; a failure page with a very long text shows it in a box that
   scrolls, but a page with many blocks on a small window is cut at the
   bottom, above the buttons, which always stay in sight.
-- The log follows its end always: someone reading an earlier line is
-  taken back to the end when the next line arrives.
-- Ctrl+Tab does not turn the form's tabs; the tab strip is reached with
-  Tab and turned with the arrow keys.
 - The chosen names of a search field are text in a field, not chips.
 - The steps of a job say "done" and "now" in words, not marks.
 - Explorer shows the default program icon for `frostroot.exe`.
@@ -353,14 +356,20 @@ Appended as the work went. Each line: the choice, the alternatives, why.
 18. **CONTRIBUTING.md's list of dependencies is unchanged**: there is no
     new dependency to list. The package boundary is in AGENTS.md.
 
+19. **The log stays where it was scrolled.** While its last line is in
+    sight it follows new lines; scrolled back, it adds them without moving.
+    This is written and compiles, and no test or eye has checked it: the
+    demo's build was only looked at while it followed.
+20. **Ctrl+Tab and Ctrl+Shift+Tab turn the form's tabs.** The turning is
+    tested; the key itself is read with `GetKeyState` and was not pressed.
+
 ## What I would do next
 
 1. Have a person try it: a real build with Cancel, a folder dialog, the
    keyboard, high contrast, a monitor at 150%.
 2. A scrolling page, so that small windows and long pages are not cut.
-3. Let the log stay where the reader scrolled it.
-4. A manifest and an icon in the `.exe` (a `.syso`), if the owner accepts
+3. A manifest and an icon in the `.exe` (a `.syso`), if the owner accepts
    a generated binary file in the repository: Explorer's icon, and DPI
    awareness and visual styles without the run-time calls.
-5. `windows-window` on the E2E workflow's Windows runner.
-6. A tray icon while a job runs with the window hidden.
+4. `windows-window` on the E2E workflow's Windows runner.
+5. A tray icon while a job runs with the window hidden.
