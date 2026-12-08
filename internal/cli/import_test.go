@@ -778,6 +778,22 @@ func TestImportUsage(t *testing.T) {
 	if strings.Contains(usage, importSecondStageFlag) {
 		t.Errorf("usage names the second stage, which only import runs:\n%s", usage)
 	}
+	// import is offered on every Windows: the usage says where it is
+	// needed, and that elsewhere it gives what wsl --import gives, as
+	// issue #196 measured on Windows 11.
+	for _, want := range []string{
+		"It is needed where there is no\nwsl --import: Windows 10 before version 1903, or a machine with only WSL 1.",
+		"Elsewhere it gives what wsl --import gives",
+		"WSL 2 distribution",
+		"systemd as process 1",
+	} {
+		if !strings.Contains(usage, want) {
+			t.Errorf("usage lacks %q:\n%s", want, usage)
+		}
+	}
+	if strings.Contains(usage, "for a Windows without") {
+		t.Errorf("usage still offers import only for a Windows without wsl --import:\n%s", usage)
+	}
 }
 
 func TestWSLConfDefaultUser(t *testing.T) {

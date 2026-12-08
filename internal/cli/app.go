@@ -254,8 +254,8 @@ Commands:
              or a disk recipe's .img
   vendor     download what the lock names into vendor/debs, vendor/rpms and
              vendor/wheels, for build --offline
-  import     register a tarball as a WSL distribution, on a Windows without
-             wsl --import (the Windows binary)
+  import     register a tarball as a WSL distribution, as wsl --import does,
+             and where it is missing (the Windows binary)
   guest      guest fetch downloads the pinned Linux guest image that build
              on Windows runs in
   gui        serve frostroot on this machine's loopback, for a browser
