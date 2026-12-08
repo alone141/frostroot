@@ -22,7 +22,7 @@ scenarios() {
 	for file in "$here"/*.sh; do
 		name=$(basename "$file" .sh)
 		case "$name" in
-		lib | run | clean) ;;
+		lib | run | clean | ci-*) ;; # ci-* are the e2e workflow's helpers
 		*) echo "$name" ;;
 		esac
 	done
