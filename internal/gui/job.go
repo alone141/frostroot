@@ -33,6 +33,8 @@ type jobs struct {
 	// closed is true once the server stops: no job starts after it.
 	closed      bool
 	subscribers map[*subscriber]struct{}
+	// pageSeen is true once a page has followed the events.
+	pageSeen bool
 	// lastActive is when a request last came, a page last left, or a job
 	// last ended.
 	lastActive time.Time
@@ -234,6 +236,7 @@ func (j *jobs) subscribe(afterID uint64) (*subscriber, *Job, []Event) {
 	defer j.mutex.Unlock()
 	page := &subscriber{events: make(chan Event, subscriberBuffer), dropped: make(chan struct{})}
 	j.subscribers[page] = struct{}{}
+	j.pageSeen = true
 	if afterID > j.lastID {
 		afterID = 0
 	}
@@ -263,4 +266,12 @@ func (j *jobs) idleAt(at time.Time) time.Duration {
 		return 0
 	}
 	return at.Sub(j.lastActive)
+}
+
+// pageEverFollowed reports whether a page has followed the events since
+// the server started.
+func (j *jobs) pageEverFollowed() bool {
+	j.mutex.Lock()
+	defer j.mutex.Unlock()
+	return j.pageSeen
 }

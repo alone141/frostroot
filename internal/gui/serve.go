@@ -18,6 +18,10 @@ const (
 	StoppedQuit Stopped = "quit"
 	// StoppedIdle is no page, no job and no request for the idle timeout.
 	StoppedIdle Stopped = "idle"
+	// StoppedWindowClosed is the window the pages were in closed: no page,
+	// no job and no request for the window grace, after a page had been
+	// there.
+	StoppedWindowClosed Stopped = "window-closed"
 	// StoppedInterrupted is the context Serve was given ending: Ctrl-C.
 	StoppedInterrupted Stopped = "interrupted"
 )
@@ -31,9 +35,10 @@ const shutdownTimeout = 5 * time.Second
 
 // Serve answers on listener, which listens at 127.0.0.1 on the port the
 // server was made for, until a page quits, the server has been idle for the
-// idle timeout, or ctx ends. A job that runs when ctx ends has its context
-// ended too, as one Ctrl-C ends a command's, and Serve waits for it to
-// return, so that no mmdebstrap or guest outlives the server.
+// idle timeout, the window its pages were in has closed, or ctx ends. A job
+// that runs when ctx ends has its context ended too, as one Ctrl-C ends a
+// command's, and Serve waits for it to return, so that no mmdebstrap or
+// guest outlives the server.
 func (s *Server) Serve(ctx context.Context, listener net.Listener) (Stopped, error) {
 	address, isTCP := listener.Addr().(*net.TCPAddr)
 	if !isTCP || !address.IP.Equal(net.IPv4(127, 0, 0, 1)) || address.Port != s.options.Port {
@@ -73,8 +78,12 @@ func (s *Server) wait(ctx context.Context, served <-chan error) (Stopped, error)
 		case at := <-s.options.Ticks:
 			// At the tick's time: a ticker's tick is at most one interval
 			// old, and the check then depends on nothing that moves after.
-			if s.jobs.idleAt(at) >= s.options.IdleTimeout {
+			idle := s.jobs.idleAt(at)
+			if idle >= s.options.IdleTimeout {
 				return StoppedIdle, nil
+			}
+			if idle >= s.options.WindowGrace && s.options.InWindow() && s.jobs.pageEverFollowed() {
+				return StoppedWindowClosed, nil
 			}
 		}
 	}
