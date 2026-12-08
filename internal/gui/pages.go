@@ -18,13 +18,18 @@ type pageFile struct {
 }
 
 // servedPages returns every embedded file the server serves. The page at
-// "/" draws every screen from the API; its stylesheet and its script are
-// the only other files, and the page names nothing else.
+// "/" draws every screen from the API; its stylesheet, its script and its
+// icon, which a window shows in its title bar and the task bar, are the
+// only other files, and the page names nothing else. The icon is at
+// /favicon.svg, behind the guard as every file is; a browser's own ask for
+// /favicon.ico, which carries no cookie, is refused as any other request
+// without one.
 func servedPages() []pageFile {
 	return []pageFile{
 		{"/", "pages/index.html", "text/html; charset=utf-8"},
 		{"/frostroot.css", "pages/frostroot.css", "text/css; charset=utf-8"},
 		{"/frostroot.js", "pages/frostroot.js", "text/javascript; charset=utf-8"},
+		{"/favicon.svg", "pages/favicon.svg", "image/svg+xml"},
 	}
 }
 

@@ -23,9 +23,9 @@ func embeddedPage(t *testing.T, name string) string {
 	return string(content)
 }
 
-// TestServesThePages: the page, its stylesheet and its script are served to
-// a session, each with its own type, the policy and nosniff, and are the
-// embedded bytes.
+// TestServesThePages: the page, its stylesheet, its script and its icon
+// are served to a session, each with its own type, the policy and nosniff,
+// and are the embedded bytes; /favicon.ico is not served.
 func TestServesThePages(t *testing.T) {
 	server := newTestServer(t, &fakeCommands{})
 	for _, file := range servedPages() {
@@ -144,6 +144,33 @@ func TestPagesHoldNoInlineScriptOrStyle(t *testing.T) {
 		if strings.Contains(stylesheet, forbidden) {
 			t.Errorf("the stylesheet holds %q", forbidden)
 		}
+	}
+}
+
+// svgNamespace is the one URL the icon holds: the name SVG's elements are
+// in, which an SVG file must declare and which nothing fetches.
+const svgNamespace = `xmlns="http://www.w3.org/2000/svg"`
+
+// TestIconNamesNothing: the icon is a picture and nothing else: no script,
+// no style, no link and nothing outside the server, its namespace aside.
+func TestIconNamesNothing(t *testing.T) {
+	icon := embeddedPage(t, "pages/favicon.svg")
+	if strings.Count(icon, svgNamespace) != 1 {
+		t.Errorf("the icon does not declare SVG's namespace once")
+	}
+	if found := externalURL.FindString(strings.Replace(icon, svgNamespace, "", 1)); found != "" {
+		t.Errorf("the icon names something outside the server: %q", found)
+	}
+	for _, forbidden := range []string{"<script", "<style", " style=", "href", "<foreignObject", "<image", "@import"} {
+		if strings.Contains(icon, forbidden) {
+			t.Errorf("the icon holds %q", forbidden)
+		}
+	}
+	if inlineHandler.MatchString(icon) {
+		t.Errorf("the icon holds an event handler: %q", inlineHandler.FindString(icon))
+	}
+	if !strings.Contains(embeddedPage(t, "pages/index.html"), `<link rel="icon" href="/favicon.svg" type="image/svg+xml">`) {
+		t.Error("the page does not name the icon")
 	}
 }
 

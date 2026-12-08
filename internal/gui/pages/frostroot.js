@@ -109,7 +109,7 @@
             return answer.body.error;
         }
         if (answer.status === 403) {
-            return "This page's session has ended. Start frostroot again and open the address it gives.";
+            return "This page's session has ended. Close it and start frostroot again.";
         }
         return "frostroot answered " + answer.status + ".";
     }
@@ -178,6 +178,9 @@
 
     // ---- Pieces of a screen ----
 
+    // setWhere shows where the screen is, each step back a link, and names
+    // the screen in the title, which a window shows in its title bar and
+    // the task bar.
     function setWhere(parts) {
         clear(where);
         parts.forEach(function (part, index) {
@@ -186,6 +189,12 @@
             }
             where.appendChild(part.href ? el("a", {href: part.href, text: part.text}) : document.createTextNode(part.text));
         });
+        setTitle(parts.length > 0 ? parts[parts.length - 1].text : "");
+    }
+
+    // setTitle names the program and the screen: "frostroot" alone at home.
+    function setTitle(screenName) {
+        document.title = screenName ? screenName + " – frostroot" : "frostroot";
     }
 
     function imagesCrumb() {
@@ -1360,7 +1369,7 @@
             if (editing) {
                 setWhere([imagesCrumb(), imageCrumb(dir), {text: "Change"}]);
             } else {
-                setWhere([{text: "New image"}]);
+                setWhere([imagesCrumb(), {text: "New image"}]);
             }
             if (!answer.ok) {
                 showError(errorOf(answer));
@@ -1415,7 +1424,9 @@
                     }}),
                     busy ? null : button("Only save it", {onClick: function () {
                         saveNew(model, false);
-                    }})
+                    }}),
+                    // A window has no back button: this is the way home.
+                    button("Cancel", {href: "#/"})
                 ]));
                 if (busy) {
                     screen.appendChild(paragraph(jobSentence(state.job) + " is running, so this image is saved now and built after it.", "small muted"));
@@ -2351,6 +2362,7 @@
                 return;
             }
             setWhere(job.dir ? [imagesCrumb(), imageCrumb(job.dir)] : [imagesCrumb()]);
+            setTitle(jobSentence(job));
             if (jobRunning()) {
                 drawRunning(job);
                 return;
@@ -2499,9 +2511,10 @@
                     state.stream.close();
                 }
                 setWhere([]);
+                setTitle("Stopped");
                 clear(screen);
                 screen.appendChild(el("h1", {text: "frostroot has stopped"}));
-                screen.appendChild(paragraph("You can close this tab. Start frostroot again to come back to your images.", "lead"));
+                screen.appendChild(paragraph("You can close this window. Start frostroot again to come back to your images.", "lead"));
                 return;
             }
             setNotice("warn", "frostroot is still working.", errorOf(answer));

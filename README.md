@@ -614,17 +614,20 @@ before anything is fetched.
 `frostroot gui` is frostroot for someone who has never opened a terminal:
 a window of its own, with no tabs and no address bar, whose pages a small
 server on this machine, in the same binary, serves. Its pages are embedded
-in the binary: one page, its stylesheet and its script, plain HTML, CSS
-and JavaScript that need nothing from the network and work in current
-Chrome, Edge and Firefox. They draw every screen from the API under
-`/api/`, which is also how the tests, the `gui` scenario and `curl` drive
-it.
+in the binary: one page, its stylesheet, its script and its icon, plain
+HTML, CSS, JavaScript and SVG that need nothing from the network and work
+in current Chrome, Edge and Firefox. They draw every screen from the API
+under `/api/`, which is also how the tests, the `gui` scenario and `curl`
+drive it.
 
 - **The window.** It is a window of the Edge or Chrome already installed,
-  in its app mode (`--app=`), at 820 by 860 pixels. On Windows, Edge and
-  then Chrome are looked for where they install
-  (`Microsoft\Edge\Application\msedge.exe`
-  under `%ProgramFiles(x86)%`, `%ProgramFiles%` and `%LOCALAPPDATA%`, then
+  in its app mode (`--app=`), at 820 by 860 pixels, titled with the screen
+  it shows. It has no back button and no reload: every screen has its own
+  way back, through the path at the top right or its own buttons, and
+  each screen reads what it shows afresh when it opens. On Windows, Edge
+  and then Chrome are looked for where they install
+  (`Microsoft\Edge\Application\msedge.exe` under `%ProgramFiles(x86)%`,
+  `%ProgramFiles%` and `%LOCALAPPDATA%`, then
   `Google\Chrome\Application\chrome.exe` under `%ProgramFiles%`,
   `%ProgramFiles(x86)%` and `%LOCALAPPDATA%`), and the default browser is
   used when it is one of them, as the registry's choice for `http` says;
@@ -637,7 +640,6 @@ it.
   neither browser, or one that does not start, a tab of the default browser
   opens instead, and `gui` says so on stderr; `--tab` opens the tab
   whatever is installed.
-
 - **What the pages do.** Home lists the images and says whether this
   machine can build; when it cannot, it shows the first thing missing, as
   `build` finds it. New image asks `init`'s questions, from the form itself,
@@ -730,7 +732,7 @@ it.
 
 | Route | What it answers |
 |---|---|
-| `GET /`, `GET /frostroot.css`, `GET /frostroot.js` | the page, its stylesheet and its script, from the binary |
+| `GET /`, `GET /frostroot.css`, `GET /frostroot.js`, `GET /favicon.svg` | the page, its stylesheet, its script and its icon, from the binary; `/favicon.ico` is not served |
 | `GET /api/session` | the version, and whether Show in folder is offered |
 | `GET /api/readiness` | whether this host can build, the first thing it lacks, and on Windows the pinned guest image's sizes |
 | `GET /api/images`, `GET /api/image?dir=` | the images the GUI knows: the recipe, whether it is built, locked and vendored, the vendored files' size as the lock records it, and whether the recipe changed since the lock in a way `build --offline` refuses |
