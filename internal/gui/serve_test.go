@@ -58,6 +58,13 @@ func portOf(t *testing.T, listener net.Listener) int {
 // serve starts a server with commands at a port of 127.0.0.1, under Serve.
 func serve(t *testing.T, commands *fakeCommands) *servedServer {
 	t.Helper()
+	return serveIn(t, commands, nil)
+}
+
+// serveIn starts a server as serve does, whose pages are in a window when
+// inWindow says so; nil leaves the option unset.
+func serveIn(t *testing.T, commands *fakeCommands, inWindow func() bool) *servedServer {
+	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -68,7 +75,7 @@ func serve(t *testing.T, commands *fakeCommands) *servedServer {
 	start := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	clock := &fakeClock{now: start}
 	ticks := make(chan time.Time)
-	server, err := New(Options{Port: portOf(t, listener), Commands: commands, Now: clock.Now, Ticks: ticks})
+	server, err := New(Options{Port: portOf(t, listener), Commands: commands, Now: clock.Now, Ticks: ticks, InWindow: inWindow})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,6 +169,134 @@ func TestStopsAfterTenIdleMinutes(t *testing.T) {
 		t.Errorf("Serve = %v, %v; want it stopped for being idle", result.stopped, result.err)
 	}
 	served.result <- servedResult{}
+}
+
+// inAWindow is InWindow for a server whose pages are in a window.
+func inAWindow() bool { return true }
+
+// stopsFor waits for Serve to return and checks that it stopped for want.
+func (s *servedServer) stopsFor(t *testing.T, want Stopped) {
+	t.Helper()
+	result := <-s.result
+	s.result <- result
+	if result.stopped != want || result.err != nil {
+		t.Errorf("Serve = %v, %v; want it stopped: %v", result.stopped, result.err, want)
+	}
+}
+
+// at sets the clock to after the start.
+func (s *servedServer) at(after time.Duration) {
+	s.clock.set(s.start.Add(after))
+}
+
+// TestStopsWhenTheWindowCloses: once a page has followed the events, the
+// server whose pages are in a window stops when no page has been there for
+// the grace, and not before.
+func TestStopsWhenTheWindowCloses(t *testing.T) {
+	served := serveIn(t, &fakeCommands{}, inAWindow)
+	page, _, _ := served.jobs.subscribe(0)
+	served.tick(t, time.Hour)
+	served.tick(t, time.Hour)
+	if !served.stillServing(t) {
+		t.Fatal("stopped with a page in the window")
+	}
+	served.at(time.Hour)
+	served.jobs.unsubscribe(page)
+	served.tick(t, time.Hour+DefaultWindowGrace-time.Second)
+	served.tick(t, time.Hour+DefaultWindowGrace-time.Second)
+	if !served.stillServing(t) {
+		t.Fatal("stopped before the grace had passed")
+	}
+	served.tick(t, time.Hour+DefaultWindowGrace)
+	served.stopsFor(t, StoppedWindowClosed)
+}
+
+// TestAPageBackWithinTheGraceKeepsTheServer: a reload, or a stream that
+// reconnects, is a page back within the grace, and the grace starts again
+// when it leaves.
+func TestAPageBackWithinTheGraceKeepsTheServer(t *testing.T) {
+	served := serveIn(t, &fakeCommands{}, inAWindow)
+	page, _, _ := served.jobs.subscribe(0)
+	served.at(time.Minute)
+	served.jobs.unsubscribe(page)
+	served.tick(t, time.Minute+5*time.Second)
+	page, _, _ = served.jobs.subscribe(0)
+	served.tick(t, 5*time.Minute)
+	served.tick(t, 5*time.Minute)
+	if !served.stillServing(t) {
+		t.Fatal("stopped though the page came back within the grace")
+	}
+	served.at(5 * time.Minute)
+	served.jobs.unsubscribe(page)
+	served.tick(t, 5*time.Minute+DefaultWindowGrace-time.Second)
+	served.tick(t, 5*time.Minute+DefaultWindowGrace-time.Second)
+	if !served.stillServing(t) {
+		t.Fatal("stopped less than the grace after the page left again")
+	}
+	served.tick(t, 5*time.Minute+DefaultWindowGrace)
+	served.stopsFor(t, StoppedWindowClosed)
+}
+
+// TestAJobKeepsTheServerWithTheWindowClosed: a job runs on with its window
+// closed, and the server stops the grace after it ends when no page came
+// back.
+func TestAJobKeepsTheServerWithTheWindowClosed(t *testing.T) {
+	commands := &fakeCommands{release: make(chan struct{}), jobOutcome: Outcome{Result: &Result{}}}
+	served := serveIn(t, commands, inAWindow)
+	page, _, _ := served.jobs.subscribe(0)
+	readBody(t, served.do(t, request{method: http.MethodPost, target: "/api/jobs/build", body: `{"dir":` + knownDirJSON + `}`}))
+	served.at(time.Minute)
+	served.jobs.unsubscribe(page)
+	served.tick(t, time.Hour)
+	served.tick(t, time.Hour)
+	if !served.stillServing(t) {
+		t.Fatal("stopped with a job running")
+	}
+	served.at(2 * time.Hour)
+	close(commands.release)
+	waitForJob(t, served.testServer)
+	served.tick(t, 2*time.Hour+DefaultWindowGrace-time.Second)
+	served.tick(t, 2*time.Hour+DefaultWindowGrace-time.Second)
+	if !served.stillServing(t) {
+		t.Fatal("stopped less than the grace after the job ended")
+	}
+	served.tick(t, 2*time.Hour+DefaultWindowGrace)
+	served.stopsFor(t, StoppedWindowClosed)
+}
+
+// TestAWindowNoPageReachedStopsOnlyWhenIdle: before any page has followed
+// the events, the window may never have appeared, so the idle timeout
+// decides, as it does with no window.
+func TestAWindowNoPageReachedStopsOnlyWhenIdle(t *testing.T) {
+	served := serveIn(t, &fakeCommands{}, inAWindow)
+	served.tick(t, DefaultWindowGrace)
+	served.tick(t, 9*time.Minute+59*time.Second)
+	served.tick(t, 9*time.Minute+59*time.Second)
+	if !served.stillServing(t) {
+		t.Fatal("stopped before ten minutes, with no page ever there")
+	}
+	served.tick(t, 10*time.Minute)
+	served.stopsFor(t, StoppedIdle)
+}
+
+// TestWithoutAWindowAClosedPageStopsOnlyWhenIdle: with the option off, or
+// with the window not opened, a page that left is the ten idle minutes'
+// business alone.
+func TestWithoutAWindowAClosedPageStopsOnlyWhenIdle(t *testing.T) {
+	for _, inWindow := range []func() bool{nil, func() bool { return false }} {
+		served := serveIn(t, &fakeCommands{}, inWindow)
+		page, _, _ := served.jobs.subscribe(0)
+		served.at(time.Minute)
+		served.jobs.unsubscribe(page)
+		served.tick(t, time.Minute+DefaultWindowGrace)
+		served.tick(t, 10*time.Minute+59*time.Second)
+		served.tick(t, 10*time.Minute+59*time.Second)
+		if !served.stillServing(t) {
+			t.Fatal("stopped before ten idle minutes, with no window")
+		}
+		served.tick(t, 11*time.Minute)
+		served.stopsFor(t, StoppedIdle)
+	}
 }
 
 // TestQuitStopsTheServer: Quit stops it at once.

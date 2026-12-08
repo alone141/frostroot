@@ -42,6 +42,24 @@ On the first draft's open questions, the same day:
    file**.
 8. Import: **`frostroot import` on every Windows**, never `wsl --import`.
 
+## The owner's decision, 2026-12-08
+
+Answer 1 was a local page. Once the GUI shipped inside `frostroot.exe`,
+the owner revisited it:
+
+> "If we have an independent executable, I don't want the GUI to be a
+> web page."
+
+Offered three ways, the owner chose **an app window with the same
+screens**: frostroot opens a window of its own, with no tabs and no
+address bar, through the Edge or Chrome already installed in its app mode
+(`--app=URL`). The pages, the local server and everything tested of them
+stay as they are. On a machine with neither browser, a tab of the default
+browser opens, as before. Not chosen: embedding WebView2, which Windows 10
+1809 does not ship, and a native rewrite. "The browser" below says what
+now happens; answer 1 and the sections written from it are kept as they
+were decided.
+
 ## Goal
 
 A person who has never opened a terminal gets frostroot's whole
@@ -221,6 +239,50 @@ visits, so:
   one of them:" followed by the URL (**assumed**: spike item 2). Every
   page also starts with a short block that IE renders and a modern
   browser hides, saying the same thing.
+
+### Since 2026-12-08: a window of its own
+
+By the owner's decision of 2026-12-08 the pages open in a window, not a
+tab (**read**: `internal/cli/gui.go`, `guibrowser.go`).
+
+- **Which browser.** `FROSTROOT_GUI_BROWSER`, the full path of a browser
+  built on Chromium, wins; one that is not a file is refused (exit 1).
+  Otherwise, on Windows, `msedge.exe` under `%ProgramFiles(x86)%`,
+  `%ProgramFiles%` and `%LOCALAPPDATA%` (`Microsoft\Edge\Application`),
+  then `chrome.exe` under `%ProgramFiles%`, `%ProgramFiles(x86)%` and
+  `%LOCALAPPDATA%` (`Google\Chrome\Application`); the default browser,
+  read from the `http` `UserChoice` ProgId (`MSEdgeHTM…`, `ChromeHTML…`),
+  wins when it is one of those found, and the first found otherwise. On
+  Linux, `microsoft-edge`, `google-chrome`, `google-chrome-stable`,
+  `chromium` and `chromium-browser` on `PATH`, in that order.
+- **The window.** That browser is started, detached, with `--app=` and
+  `--window-size=820,860`, and no `--user-data-dir`: the window belongs to
+  the browser's own profile, so frostroot writes no profile and no
+  first-run screen appears. On Windows it is given the address with the
+  token, as the URL handler was; on Linux the `file://` address of the
+  launch page beside `gui.json`, so that the token stays out of every
+  process's arguments.
+- **No such browser.** A tab of the default browser opens as before, and
+  stderr says once that frostroot opens in its own window when Edge or
+  Chrome is installed. A browser that does not start falls back the same
+  way. `--tab` asks for the tab; `--no-browser` is unchanged. On this
+  spec's 1809 machine Chrome is installed and Firefox is the default, so
+  Chrome's window opens.
+- **Closing the window closes frostroot.** Once a page has followed the
+  events, a server whose pages are in a window stops (exit 0) when no
+  page, no job and no request has been there for 20 seconds, enough for a
+  reload or for `EventSource` to reconnect. A running job keeps it up, and
+  the 20 seconds start when the job ends. Before any page has connected,
+  and in a tab, the 10 idle minutes of "The process's lifetime" decide, so
+  a window that never appeared does not end the server at once.
+- **The pages.** With no address bar there is no back button and no
+  reload: every screen has its own way back, `document.title` names the
+  screen and frostroot, and the page names an icon, `/favicon.svg`, served
+  from the binary behind the guard.
+- **Internet Explorer** is never the window's browser. On a machine with
+  neither Edge nor Chrome the tab still opens in whatever the default
+  browser is; the message box above is not in the code (**read**: nothing
+  under `internal/` names `IE.HTTP`).
 
 ## The screens
 

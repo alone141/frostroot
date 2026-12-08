@@ -53,6 +53,19 @@ type Options struct {
 	// enough, each carrying the time it looks at, as a time.Ticker's do;
 	// nil means it never stops for that.
 	Ticks <-chan time.Time
+	// InWindow reports whether the pages are in a window frostroot opened
+	// for them, whose closing is the program's end; nil means they are not.
+	// It is asked at each tick, since the window is opened after the server
+	// is made, and a window that did not open falls back to a tab. Once a
+	// page has followed the events, a server whose pages are in a window
+	// stops when there has been no page, no job and no request for
+	// WindowGrace. Before any page has, the idle timeout decides, so that a
+	// window that never appeared does not end the server at once.
+	InWindow func() bool
+	// WindowGrace is how long a server whose pages are in a window waits
+	// with no page before it stops: long enough for a reload, or for the
+	// event stream to reconnect; 0 means DefaultWindowGrace.
+	WindowGrace time.Duration
 	// OnTokenSwapped is called each time a request with the token is given
 	// the cookie, before it is answered; nil calls nothing. Only a request
 	// that carries the token calls it, so no page of another origin can.
@@ -62,6 +75,13 @@ type Options struct {
 // DefaultIdleTimeout is how long a server with no page and no job waits
 // before it stops.
 const DefaultIdleTimeout = 10 * time.Minute
+
+// DefaultWindowGrace is how long a server whose window was closed waits for
+// a page to come back before it stops. A reload reconnects within a second
+// or two and EventSource retries a dropped stream after about three, so 20
+// seconds covers both, and a moment's hiccup, while closing the window
+// still reads as closing the program.
+const DefaultWindowGrace = 20 * time.Second
 
 // Server is the local server: its secrets, its routes and its one job.
 type Server struct {
@@ -102,6 +122,12 @@ func New(options Options) (*Server, error) {
 	}
 	if options.IdleTimeout <= 0 {
 		options.IdleTimeout = DefaultIdleTimeout
+	}
+	if options.WindowGrace <= 0 {
+		options.WindowGrace = DefaultWindowGrace
+	}
+	if options.InWindow == nil {
+		options.InWindow = func() bool { return false }
 	}
 	if options.Roots == nil {
 		options.Roots = func() []string { return nil }
