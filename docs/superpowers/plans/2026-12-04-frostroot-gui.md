@@ -310,6 +310,45 @@ waits for the spec's open question 2), tasks 22 and 23 of pull request
 4, and pull request 0's items that need a fresh LTSC 2019 (what opens an
 `http://` URL there, and the Internet Explorer fallback).
 
+Task 14, QEMU in the zip, is written on the branch
+`feat/qemu-in-the-zip`, after the owner said "include qemu in the zip"
+without naming a build. The build is the one frostroot was already
+measured with, chosen by default and the owner's to change: QEMU 11.1.0
+for Windows by Stefan Weil, `qemu-w64-setup-20260811.exe`. What was done:
+
+- **The pin** is `internal/vm/qemupin.go`: the installer's URL and
+  SHA-512, and two source archives with their SHA-256. `vm` accepts the
+  pinned version and no other (`measuredQEMU` is made from it), and the
+  scripts read the pin with sed; `ci-windows.sh` keeps no copy.
+- **The folder** is made by `scripts/qemu-bundle.sh`, for the release and
+  the E2E workflow alike: the two programs, the 104 DLLs their import
+  tables reach (10 of the installer's 114 are left out: ANGLE's GL and
+  Vulkan stand-ins, which only a GL display loads), five files of
+  `share\`, the installer's licence texts and `SOURCE.txt`. 165 MB
+  unzipped, against 1.2 GB for the whole installer; the zip is 56 MB.
+  `scripts/windows-zip.sh` zips it in byte order with fixed times: two
+  zips of one tree were one SHA-256.
+- **The source** is not QEMU's release tarball alone: the installer's
+  programs are built from commit e470268ff4 of Stefan Weil's tree
+  (repo.or.cz `qemu/ar7.git`), which merges v11.1.0 into his own changes,
+  and differs from the release in some 200 files. The release attaches
+  that commit as a tarball (fetched with git and made with `git archive`
+  and `gzip -n`, the bytes repo.or.cz's snapshot link served once; the
+  link now answers programs with a bot check) and QEMU's 11.1.0 tarball,
+  which holds the firmware's sources the first lacks. The DLLs' sources are not
+  attached; see the spec's open question 2.
+- **Tested on the LTSC 2019 machine**: the folder, made on Windows from
+  the local installer and on Linux from a download, was the same bytes
+  both ways and the same as the machine's unpacked installer; from it,
+  QEMU booted the pinned guest image to Linux's user space under TCG, and
+  `frostroot.exe build` from the unzipped zip, with nothing else of
+  QEMU on the machine's search path, took its QEMU and stopped at the
+  missing guest image. Without `vgabios-stdvga.bin` or `efi-virtio.rom`
+  QEMU refused to start; without `kvmvapic.bin` it said an error and
+  booted. Not run: the workflows; a full build from the zip is the E2E
+  workflow's `qemu-beside`, and `wsl-boot` from the zip waits for a
+  release or a dry run.
+
 What the code taught, where it departs from this plan:
 
 - **A `Commands` interface the server calls, not the bodies themselves.**

@@ -397,7 +397,9 @@ becomes "Unzip frostroot again", not a trip to QEMU's site.
   question 2.
 - **Licence.** QEMU is GPL-2.0. The same GitHub release carries the
   exact source tarball of the pinned build, and the zip's `qemu\COPYING`
-  and `qemu\SOURCE.txt` say where that source is.
+  and `qemu\SOURCE.txt` say where that source is. *As built: two archives, Weil's
+  tree at the commit the programs name and QEMU's 11.1.0 release for the
+  firmware; the DLLs' sources are not among them (open question 2).*
 - **Finding it.** `vm.Finder` looks, in order:
   1. `FROSTROOT_QEMU`;
   2. `qemu\` beside the running binary;
@@ -410,7 +412,9 @@ becomes "Unzip frostroot again", not a trip to QEMU's site.
   version it was tested with. `ErrQEMUVersion` stays, for a
   `FROSTROOT_QEMU` or `PATH` copy that is too old.
 - **Size.** The zip grows by the QEMU folder (**assumed**: well under
-  200 MB; the spike measures it). The guest image is still fetched by
+  200 MB; the spike measures it). *Measured 2026-12-08: the `qemu`
+  folder is 134 MB, the unzipped zip 165 MB with both binaries, the zip
+  56 MB.* The guest image is still fetched by
   `guest fetch`, not bundled.
 - **The CLI too.** A command-line user of the zip no longer installs QEMU
   either. The README's Windows section, `vm`'s tests and the scenarios'
@@ -576,4 +580,16 @@ still re-run with the Go binary in pull request 0.
    only the guest's overlay, given that `XDG_CACHE_HOME` today moves the
    guest image with it? The spec leaves it out of the first version.
 2. **Which QEMU build to pin** (answer 6), once the spike has measured
-   the candidates.
+   the candidates. *2026-12-08: the owner said "include qemu in the zip"
+   without naming a build, so the zip carries the one frostroot was
+   measured with, by default: QEMU 11.1.0 for Windows by Stefan Weil,
+   `qemu-w64-setup-20260811.exe`, pinned in `internal/vm/qemupin.go`. A
+   different build stays the owner's choice. Open with it, for the owner:
+   the DLLs come from MSYS2 packages whose versions the installer does
+   not record, so their sources are not attached and their licence texts
+   are not in the zip (the installer ships none); one of them is
+   Berkeley DB 6.2 (`libdb-6.2.dll`, which `libjack64.dll` loads), whose
+   licence is the GNU AGPL, version 3, if it is Oracle's (**assumed**,
+   not checked). Weil's tree was verified as the source of the programs
+   by the commit their `--version` names; that a build of it gives these
+   bytes was not.*
