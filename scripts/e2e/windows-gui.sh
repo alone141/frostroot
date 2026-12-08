@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# proves: on Windows, frostroot.exe started as Explorer's double-click starts it (ShellExecute, no arguments, a console of its own) serves the GUI with no console window and no conhost left, answers 303 at its token address, sends a second double-click to the running one, and stops on Quit with exit 0 and nothing left; from cmd and PowerShell no arguments still prints the usage and exits 1; init --plain writes the IANA zone CLDR gives this Windows zone; and, as an administrator, the GUI's own store lookup finds in LocalMachine\Root the authority a local HTTPS host's certificate was issued by
+# proves: on Windows, frostroot.exe started as Explorer's double-click starts it (ShellExecute, no arguments, a console of its own) serves the GUI with no console window and no conhost left, starts its browser in app mode (--app= the address with its token, --window-size=) for its window, answers 303 at its token address, sends a second double-click to the running one, which opens a window on it, and stops on Quit with exit 0 and nothing left; from cmd and PowerShell no arguments still prints the usage and exits 1; init --plain writes the IANA zone CLDR gives this Windows zone; and, as an administrator, the GUI's own store lookup finds in LocalMachine\Root the authority a local HTTPS host's certificate was issued by
 # needs: Windows: Git Bash, E2E_FROSTROOT naming frostroot.exe, FROSTROOT_E2E_ROOT, curl, powershell.exe, tzutil.exe; for the store part an administrator, certutil.exe, openssl, Python 3, and go or E2E_CLI_E2E_TEST naming internal/cli's test binary built with -tags e2e
 # takes: about 2 minutes
 #
@@ -14,8 +14,13 @@
 # The double-click. Explorer starts a program with ShellExecute, and so does
 # PowerShell's Start-Process without -NoNewWindow; Windows makes the
 # program a console of its own, which frostroot frees once it sees that no
-# other process shares it. It opens the default browser at its address, as
-# a double-click does, so a browser window may appear. LOCALAPPDATA is the
+# other process shares it. It then starts Edge or Chrome in app mode, a
+# window of its own; here FROSTROOT_GUI_BROWSER names a recorder in the lab
+# instead, a .cmd that writes the arguments it was given and exits, so that
+# no window appears and nothing is left of a browser, and the arguments can
+# be checked: --app= the address gui.json names, with its token, and
+# --window-size=. That a real Edge or Chrome opens the window, and that
+# closing it stops frostroot, a person checks by hand. LOCALAPPDATA is the
 # lab's for it, so gui.json and any image stay in the lab. A console window
 # cannot be asked of another process with GetConsoleWindow; the process's
 # main window handle is asked instead, and its conhost.exe children, which
@@ -70,6 +75,10 @@ cp "$(cygpath -u "$E2E_FROSTROOT")" "$LAB/bin/frostroot.exe" || e2e_abort "could
 FROSTROOT=$LAB/bin/frostroot.exe
 echo "binary: $("$FROSTROOT" version | tr -d '\r' | head -n 1)"
 guiJSON=$LAB/appdata/frostroot/gui.json
+# The browser the window is opened with: a recorder that appends the
+# arguments it was given, one line a start, to browser.log.
+browserLog=$LAB/browser.log
+printf '@echo off\r\n>>"%s" echo %%*\r\n' "$(win "$browserLog")" > "$LAB/bin/browser.cmd"
 
 # powershell SCRIPT runs PowerShell code with no profile, given as UTF-16,
 # as lib.sh's e2e_run_interrupted does, so that no execution policy and no
@@ -87,6 +96,7 @@ doubleClickScript='
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 $env:LOCALAPPDATA = $env:E2E_DC_APPDATA
+$env:FROSTROOT_GUI_BROWSER = $env:E2E_DC_BROWSER
 $process = Start-Process -FilePath $env:E2E_DC_EXE -WorkingDirectory $env:E2E_DC_DIR -PassThru
 [IO.File]::WriteAllText($env:E2E_DC_PIDFILE, [string]$process.Id)
 $wait = [int]$env:E2E_DC_WAIT_MS
@@ -122,7 +132,7 @@ text_matches() { [[ $1 =~ $2 ]]; }
 double_click() {
 	local label=$1 wait=$2
 	rm -f "$LAB/$label.pid" "$LAB/$label.exit"
-	E2E_DC_APPDATA=$(win "$LAB/appdata") E2E_DC_EXE=$(win "$FROSTROOT") E2E_DC_DIR=$(win "$LAB") \
+	E2E_DC_APPDATA=$(win "$LAB/appdata") E2E_DC_BROWSER=$(win "$LAB/bin/browser.cmd") E2E_DC_EXE=$(win "$FROSTROOT") E2E_DC_DIR=$(win "$LAB") \
 		E2E_DC_PIDFILE=$(win "$LAB/$label.pid") E2E_DC_EXITFILE=$(win "$LAB/$label.exit") E2E_DC_WAIT_MS=$wait \
 		powershell "$doubleClickScript" > "$LAB/$label.out" 2> "$LAB/$label.err" &
 
@@ -207,6 +217,16 @@ e2e_check "gui.json names the process" test "$statePID" = "$first"
 base=${url%%/\?*}
 swap=$(curl -s -c "$(mixed "$LAB/cookies.txt")" -o /dev/null -w '%{http_code}' "$url")
 e2e_check "the server answers 303 at its token address" test "$swap" = 303
+# browser_start N prints the arguments of the Nth start of the browser.
+browser_start() {
+	sed -n "${1}p" "$browserLog" 2> /dev/null | tr -d '\r' | sed 's/ *$//'
+}
+for _ in $(seq 10); do
+	[ -s "$browserLog" ] && break
+	sleep 1
+done
+e2e_check "the double-click starts its browser once, in app mode at the address gui.json names, at the window's size" \
+	text_matches "$(browser_start 1)|$(wc -l < "$browserLog" 2> /dev/null | tr -d ' ')" "^--app=${url//\?/[?]} --window-size=[0-9]+,[0-9]+[|]1$"
 
 double_click second-click 60000
 for _ in $(seq 70); do
@@ -216,6 +236,7 @@ done
 e2e_check "a second double-click opens the running one and exits 0, with no window to dismiss" test "$(cat "$LAB/second-click.exit" 2> /dev/null)" = 0
 e2e_check "and the first still runs" alive "$first"
 e2e_check "and gui.json still names the first" e2e_matches "$guiJSON" "\"pid\": $first"
+e2e_check "and the second double-click opened a window at the first's address" test "$(browser_start 2)" = "$(browser_start 1)"
 
 quit=$(curl -s -b "$(mixed "$LAB/cookies.txt")" -H "Origin: $base" -H 'Content-Type: application/json' --data-binary '{}' -o "$(mixed "$LAB/quit.json")" -w '%{http_code}' "$base/api/quit")
 e2e_check "Quit is accepted (202)" test "$quit" = 202
