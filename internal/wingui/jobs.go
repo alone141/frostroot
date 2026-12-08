@@ -86,7 +86,7 @@ func (c *Controller) takeEvents() {
 	c.host.SetText("label", model.label)
 	c.host.SetText("log-file", model.logFile)
 	if rowsChanged {
-		c.host.SetOptions("steps", model.checklist(), "")
+		c.host.SetOptions("steps", model.checklist(), model.currentRow())
 	}
 }
 

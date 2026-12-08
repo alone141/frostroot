@@ -307,6 +307,22 @@ func (c *Controller) CloseRequested() bool {
 	return false
 }
 
+// Interrupted closes the window as an interrupt ends a command: at once
+// when nothing runs, and otherwise once the job, which is stopped as
+// Cancel stops it, has cleaned up; a job that can no longer be stopped is
+// waited for.
+func (c *Controller) Interrupted() {
+	if !c.jobRunning() {
+		c.stop()
+		c.host.Close()
+		return
+	}
+	c.closing = true
+	if c.job.job.Cancellable {
+		c.cancelJob()
+	}
+}
+
 // beginPage forgets what the last page answered with.
 func (c *Controller) beginPage() {
 	c.actions = map[string]func(){}
@@ -469,27 +485,27 @@ func (c *Controller) showInFolder(path string) {
 
 // setupTitles name what a build needs, by the kind of what is missing.
 var setupTitles = map[gui.FailureKind]string{
-	gui.FailureNoQEMU:                "QEMU",
-	gui.FailureQEMUVersion:           "QEMU",
-	gui.FailureNoGuest:               "The guest image",
-	gui.FailureNoLinuxBinary:         "frostroot for Linux",
-	gui.FailureNoRoom:                "Free disk",
-	gui.FailureNoMmdebstrap:          "mmdebstrap and Ubuntu's signing keys",
-	gui.FailureNoKeyring:             "Ubuntu's signing keys",
-	gui.FailureNotLinux:              "A system frostroot builds on",
-	gui.FailureWSL1:                  "WSL 2",
-	gui.FailureUserNamespacesOff:     "Building as yourself",
-	gui.FailureNoUserNamespaces:      "Building as yourself",
-	gui.FailureVMSetting:             "The guest's settings",
-	gui.FailureProxyValue:            "The proxy",
-	gui.FailureBadWorkRoot:           "The work folder",
-	gui.FailurePackageCacheConflict:  "The package cache",
-	gui.FailureBadSourceDateEpoch:    "SOURCE_DATE_EPOCH",
-	gui.FailureNoFedoraTool:          "Fedora's tools",
-	gui.FailureMkosiVersion:          "mkosi",
-	gui.FailureNoDiskTool:            "The disk tools",
-	gui.FailureCannotMount:           "Mounting",
-	gui.FailureNoMount:               "Mounting",
+	gui.FailureNoQEMU:               "QEMU",
+	gui.FailureQEMUVersion:          "QEMU",
+	gui.FailureNoGuest:              "The guest image",
+	gui.FailureNoLinuxBinary:        "frostroot for Linux",
+	gui.FailureNoRoom:               "Free disk",
+	gui.FailureNoMmdebstrap:         "mmdebstrap and Ubuntu's signing keys",
+	gui.FailureNoKeyring:            "Ubuntu's signing keys",
+	gui.FailureNotLinux:             "A system frostroot builds on",
+	gui.FailureWSL1:                 "WSL 2",
+	gui.FailureUserNamespacesOff:    "Building as yourself",
+	gui.FailureNoUserNamespaces:     "Building as yourself",
+	gui.FailureVMSetting:            "The guest's settings",
+	gui.FailureProxyValue:           "The proxy",
+	gui.FailureBadWorkRoot:          "The work folder",
+	gui.FailurePackageCacheConflict: "The package cache",
+	gui.FailureBadSourceDateEpoch:   "SOURCE_DATE_EPOCH",
+	gui.FailureNoFedoraTool:         "Fedora's tools",
+	gui.FailureMkosiVersion:         "mkosi",
+	gui.FailureNoDiskTool:           "The disk tools",
+	gui.FailureCannotMount:          "Mounting",
+	gui.FailureNoMount:              "Mounting",
 }
 
 // renderHome draws home: the images, and the one that is chosen. With

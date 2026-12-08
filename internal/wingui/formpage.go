@@ -50,7 +50,7 @@ type formModel struct {
 	// refused.
 	folder      string
 	folderOffer *folderOffer
-	check      gui.Check
+	check       gui.Check
 	// refused is why nothing was saved.
 	refused string
 	// certificateNote is what adding a certificate file said.

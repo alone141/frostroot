@@ -100,7 +100,7 @@ func (c *Controller) runningPage(page *Page) {
 	page.Blocks = append(page.Blocks,
 		Block{Kind: BlockProgress, ID: "bar", Permille: model.permille()},
 		Block{Kind: BlockText, ID: "label", Text: model.label},
-		Block{Kind: BlockList, ID: "steps", Label: "Steps", Options: model.checklist(), Columns: [2]string{"Step", "State"}, Grow: true, Weight: 2},
+		Block{Kind: BlockList, ID: "steps", Label: "Steps", Options: model.checklist(), Selected: model.currentRow(), Columns: [2]string{"Step", "State"}, Grow: true, Weight: 2},
 		Block{Kind: BlockMono, ID: "log", Label: "Details", Text: model.logText(), Grow: true, Weight: 3},
 		Block{Kind: BlockNote, ID: "log-file", Text: model.logFile},
 	)

@@ -60,11 +60,11 @@ func (h *fakeHost) Ask(question Question) Answer {
 	h.answers = h.answers[1:]
 	return answer
 }
-func (h *fakeHost) Post(run func())                              { run() }
+func (h *fakeHost) Post(run func())                               { run() }
 func (h *fakeHost) After(key string, _ time.Duration, run func()) { h.timers[key] = run }
-func (h *fakeHost) Hide()                                        { h.hidden = true }
-func (h *fakeHost) Attention()                                   { h.attention++ }
-func (h *fakeHost) Close()                                       { h.closed = true }
+func (h *fakeHost) Hide()                                         { h.hidden = true }
+func (h *fakeHost) Attention()                                    { h.attention++ }
+func (h *fakeHost) Close()                                        { h.closed = true }
 
 // fire runs the timer key, as if its delay had passed.
 func (h *fakeHost) fire(t *testing.T, key string) {

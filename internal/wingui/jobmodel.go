@@ -211,6 +211,18 @@ func (m *jobModel) checklist() []Option {
 	return options
 }
 
+// currentRow returns the Value of the row that runs, the innermost when a
+// phase runs inside a step, or "" when none does: the list shows it chosen
+// and keeps it in sight.
+func (m *jobModel) currentRow() string {
+	for index := len(m.rows) - 1; index >= 0; index-- {
+		if m.rows[index].state == rowRunning {
+			return strconv.Itoa(index)
+		}
+	}
+	return ""
+}
+
 // logText returns the log as the window shows it.
 func (m *jobModel) logText() string {
 	if len(m.log) == 0 {
