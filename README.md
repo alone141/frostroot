@@ -647,6 +647,16 @@ the API under `/api/`, which is also how the tests, the `gui` scenario and
   `127.0.0.1:PORT` or `localhost:PORT`, and no `POST` whose `Origin` is not
   its own. Every response carries `Content-Security-Policy: default-src
   'self'`, and none a CORS header. Only a `POST` changes anything.
+- **How the browser gets the token.** On Linux, a program's arguments are
+  in `/proc` for every local user to read while it runs, so `xdg-open` is
+  never given the address: it is given a page beside `gui.json`
+  (`$XDG_RUNTIME_DIR/frostroot-gui-open.html`), written readable by you
+  alone, that sends the browser on to the address with a refresh, and a
+  link where the refresh is not followed. The server removes the page when
+  the token is swapped for the cookie, and when it stops. On Windows the
+  address goes to the URL handler, `rundll32 url.dll,FileProtocolHandler`,
+  as it is: there a process's command line is read only by your own
+  processes and by administrators.
 - **Where it keeps things.** The address and its token go in
   `%LOCALAPPDATA%\frostroot\gui.json` on Windows and
   `$XDG_RUNTIME_DIR/frostroot-gui.json` on Linux, readable by you alone, so
