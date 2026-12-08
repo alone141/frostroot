@@ -139,6 +139,11 @@ Hand-typed alternatives break in ways that are easy to miss:
     machine with `E2E_FROSTROOT` naming the `frostroot.exe` cross-compiled
     from the change, the Linux binary beside it; with `E2E_DISTRO=fedora`
     and `E2E_TARGET=disk` too when the change can reach them
+  - the QEMU pin (`internal/vm/qemupin.go`), `scripts/qemu-bundle.sh` or
+    `scripts/windows-zip.sh`: the E2E workflow, whose Windows half of
+    cross-host builds from the zip they make (`ci-windows.sh
+    qemu-beside`); a pin of another version changes the version `vm`
+    accepts, so `windows-build` runs with that QEMU first
   - the launcher, the guest image, the guest's lock, or `internal/builder`,
     and every release: `cross-host-identical`, both halves, the Linux
     half in Linux and the Windows half on Windows, for Ubuntu, Fedora and
@@ -328,9 +333,12 @@ Hand-typed alternatives break in ways that are easy to miss:
   A proxy at the host's loopback is rewritten to `10.0.2.2`, and said
   without its credentials. `FROSTROOT_VM_*` set the guest's machine and
   do not cross.
-- `build` never downloads the guest image, and nothing in frostroot
-  downloads QEMU. `guest fetch` is the one way the image arrives, checked
-  against the pin in `internal/remote/guestpin.go`.
+- `build` never downloads the guest image, and the frostroot program
+  never downloads QEMU. `guest fetch` is the one way the image arrives,
+  checked against the pin in `internal/remote/guestpin.go`. QEMU arrives
+  in the release's Windows zip, put there by the release workflow
+  (`scripts/qemu-bundle.sh`) from the installer `internal/vm/qemupin.go`
+  pins, or is installed by hand.
 - QEMU is ended only after the build in the guest has exited: a Ctrl-C is
   the guest build's SIGINT, and the guest is waited for while it cleans
   up. A second Ctrl-C is the one exception, and ends QEMU at once. The
@@ -395,8 +403,10 @@ Hand-typed alternatives break in ways that are easy to miss:
   refuses to publish. Keep the line as `const Version = "X.Y.Z"`, because
   the workflow reads it with sed. Pushing the tag is the owner's decision.
   The workflow builds the Linux binary first and compiles its SHA-256 into
-  the Windows one, zips the two, runs `frostroot.exe version` on a Windows
-  runner, and, when `guestReleaseTag` in `internal/remote/guestpin.go` is
+  the Windows one, zips the two with the `qemu` folder
+  `scripts/qemu-bundle.sh` makes (zipped by `scripts/windows-zip.sh`),
+  attaches QEMU's source archives the pin names, runs `frostroot.exe
+  version` and the zip's QEMU on a Windows runner, and, when `guestReleaseTag` in `internal/remote/guestpin.go` is
   the tag, rebuilds the guest image with `scripts/guest-image.sh` and
   publishes it; keep that constant on a line of its own, since the
   workflow reads it with sed too.

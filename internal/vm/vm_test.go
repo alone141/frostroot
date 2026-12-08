@@ -199,7 +199,7 @@ func TestFindNamesWhatIsMissing(t *testing.T) {
 		{
 			name:      "none anywhere",
 			variables: map[string]string{"PATH": onPath, "ProgramFiles": programFiles},
-			wantIn:    []string{bundled + " or PATH or " + filepath.Join(programFiles, "qemu"), qemuDownloads, "without admin rights", "FROSTROOT_QEMU"},
+			wantIn:    []string{bundled + " or PATH or " + filepath.Join(programFiles, "qemu"), "frostroot's Windows zip", "unzip all of it again", qemuInstallerURL, "without admin rights", "FROSTROOT_QEMU"},
 		},
 	}
 	for _, test := range tests {

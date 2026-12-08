@@ -30,6 +30,11 @@ Chrome already installed, in its app mode, with no tabs and no address
 bar. Its pages are in this binary and need nothing from the network; they
 work in current Chrome, Edge and Firefox. The API under /api/ answers too.
 
+On Windows, unzip the release's zip and double-click frostroot.exe, which
+runs frostroot gui. A build runs as frostroot build does, with the QEMU the
+zip carries in the qemu folder beside frostroot.exe and the guest image,
+which the window offers to fetch before the first build.
+
 On Windows, Edge and Chrome are looked for where they install, for all
 users and for one, and the default browser is used when it is one of
 them; elsewhere microsoft-edge, google-chrome, google-chrome-stable,

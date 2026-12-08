@@ -37,10 +37,6 @@ var (
 // qemu-img. When it is set, frostroot looks nowhere else.
 const QEMUEnvironment = "FROSTROOT_QEMU"
 
-// qemuDownloads is where QEMU for Windows comes from: the builds qemu.org's
-// download page links to for Windows.
-const qemuDownloads = "https://qemu.weilnetz.de/w64/"
-
 // The files a build needs from a QEMU installation, without the ".exe"
 // that Windows' programs carry. The firmware is under share in the
 // directory of the programs, which is where QEMU for Windows puts it.
@@ -211,8 +207,8 @@ func (f Finder) Find(ctx context.Context) (QEMU, error) {
 		}
 		searched = append(searched, directory)
 	}
-	return QEMU{}, fmt.Errorf("%w: no %s in %s; QEMU for Windows comes from %s, and its installer unpacks it without admin rights; then set %s to the directory it unpacked to, or put that directory on PATH",
-		ErrNoQEMU, f.executable(systemProgram), strings.Join(searched, " or "), qemuDownloads, QEMUEnvironment)
+	return QEMU{}, fmt.Errorf("%w: no %s in %s; frostroot's Windows zip carries QEMU in a qemu folder beside frostroot.exe: unzip all of it again, and if the folder goes missing, security software may have removed it; or install QEMU %s for Windows from %s, whose installer unpacks it without admin rights, and set %s to the directory it unpacked to, or put that directory on PATH",
+		ErrNoQEMU, f.executable(systemProgram), strings.Join(searched, " or "), qemuVersion, qemuInstallerURL, QEMUEnvironment)
 }
 
 // installation returns the QEMU in directory, or an error wrapping
