@@ -1,7 +1,8 @@
 # frostroot Implementation Plan: a GUI, served by `frostroot gui`
 
 Date: 2026-12-04
-Status: **a plan; no code is written.** The design is
+Status: **partly built; see "Where it stands" at the end.** When this
+was written no code was. The design is
 [`2026-12-04-frostroot-gui.md`](../specs/2026-12-04-frostroot-gui.md), with
 the owner's eight answers. The screens are the mocks in
 [`../mocks/gui/`](../mocks/gui/README.md). Two questions are still open
@@ -288,3 +289,54 @@ The spec's non-goals:
 - `--answers` and `--progress=json` for scripts.
 
 Also out: the open question about the guest's overlay on another drive.
+
+## Where it stands, 2026-12-08
+
+What is on `master`, by pull request of this plan. Tests that only a
+real build can make were left to another machine and are listed in the
+issues named; until those have run, "a build works through the GUI" is
+unverified.
+
+| Plan | Merged as | What it holds | Left to test |
+|---|---|---|---|
+| 1 | #195 | The bodies (`build`, `vendor`, `guestFetch`, `importTarball`, `writeAnswers`) and their `sink`, `classifyFailure`, `checkReadiness`. The command line's words did not change by a byte: 169 captures on Linux and 102 on Windows compared with `master`. | #200 |
+| 3 | #197 | `internal/gui`: the server, its checks, the one job, the routes; `frostroot gui`. | #200 |
+| 4, tasks 20, 21, 24 | #201 | The pages, drawn from the API; the three default packages; the certificate copied into `certs/`; `scripts/e2e/gui.sh`, written and never run. | #202 |
+
+Not on `master` when this was written: pull request 2 (the Windows
+timezone and QEMU beside the binary are written, on a branch; `import`
+on every Windows no longer waits, see the spec's item 9; QEMU in the zip
+waits for the spec's open question 2), tasks 22 and 23 of pull request
+4, and pull request 0's items that need a fresh LTSC 2019 (what opens an
+`http://` URL there, and the Internet Explorer fallback).
+
+What the code taught, where it departs from this plan:
+
+- **A `Commands` interface the server calls, not the bodies themselves.**
+  `internal/cli/guicommands.go` implements it, beside `gui.go`, which
+  holds the command.
+- **The cookie holds a second secret**, not the token, so that no
+  response carries the token; it is named after the port, since browsers
+  keep cookies by host.
+- **Readiness names the first missing piece only**, as `checkReadiness`
+  does.
+- **A failed build in the Windows guest arrives without its kind**: only
+  the exit code crosses back. The pages show the guest's own lines.
+- **The pages left out what the API could not serve**: a folder of the
+  user's choice, where an import's files go, the sizes the mocks show, a
+  guided QEMU install, and "changed since the last build" after a
+  reload.
+- **The rule "prove it with `scripts/mutate.sh`"** in "Rules for every
+  task" was dropped for the whole project on 2026-12-05: AGENTS.md says
+  running it is a choice.
+
+Found on the way, outside the plan:
+
+- "Test on Windows" failed in most runs since it was added, for a test
+  helper that made symbolic links in a map's order (#199). #198 makes
+  the job name a failing test as an annotation, for a network that
+  cannot read a job's log.
+- One lock's guest image differed between two hosts in one file, the
+  build host's `resolv.conf` kept by systemd-resolved's maintainer
+  script (issue #196). The pin in `guestpin.go` is therefore one
+  machine's until that is fixed and the pin measured again.

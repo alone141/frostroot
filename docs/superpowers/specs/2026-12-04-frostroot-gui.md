@@ -462,12 +462,29 @@ still re-run with the Go binary in pull request 0.
 2. `MessageBoxW` from a console binary that has freed its console shows
    the IE fallback.
 3. A bare LTSC 2019 opens `http://` in Internet Explorer 11.
-4. On WSL 2, a server on `127.0.0.1` inside the distribution is reached
-   from Windows at `localhost`.
+4. ~~On WSL 2, a server on `127.0.0.1` inside the distribution is reached
+   from Windows at `localhost`.~~ Verified on 2026-12-07 on Windows 11 Pro
+   25H2 with WSL 2.6.3.0: a server on `127.0.0.1:43999` inside the
+   distribution answered 200 from Windows at `localhost` and at
+   `127.0.0.1` (issue #196, section 6b).
 5. Running `build`'s body twice in one process, one build after another,
    leaves nothing behind that changes the second: no signal handler, no
    working directory, no umask, no environment. A test builds twice
    with a fake bootstrapper and compares the results.
+   **Done in pull request 1** (#195), which read the body for every
+   process-wide thing it touches:
+   - signal handlers: installed by `run…`, never by a body; one
+     `os/signal` goroutine a process, whatever the number of builds;
+   - the working directory, the umask and the environment: not changed;
+   - the hold on the recipe directory (`holdRoot`): released before the
+     body returns, so a second build of the same folder is not refused;
+   - the package index cache: on disk only, nothing kept in memory;
+   - flags: each command parses into a `FlagSet` of its own.
+
+   `TestBuildTwiceInOneProcess` holds the body to it. What it does not
+   cover: two jobs at once on one `App` are not safe (`KeyClient`,
+   `RecipeDir`), which is why the server runs one job at a time, each on
+   a copy of the `App`.
 6. ~~`TimeZoneKeyName` is readable without admin on 1809.~~ Verified in
    the first part.
 7. On a network that re-signs HTTPS with a root in the Windows store,
@@ -482,6 +499,14 @@ still re-run with the Go binary in pull request 0.
    takes the machine's default (**assumed**). If that is what `wsl
    --import` would give, nothing changes for the user. If not, answer 8
    goes back to the owner.
+   **Verified on 2026-12-07** on Windows 11 Pro 25H2 (issue #196, section
+   6b), for 24.04 and 26.04: `frostroot import` and `wsl --import` of the
+   same tarball both give WSL version 2, the default user the image's
+   `wsl.conf` names, and systemd as process 1. Nothing changes for the
+   user, so answer 8 stands. The `import-boot` scenario expected a WSL 1
+   install directory (`rootfs`, `temp`) and must accept WSL 2's, a single
+   `ext4.vhdx`. WSL 1 is not available on that machine; Windows 10 1809
+   remains where it is checked.
 
 ## Open questions for the owner
 
