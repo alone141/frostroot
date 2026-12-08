@@ -741,11 +741,13 @@ func landedFile(landed []transfer.File, name string) transfer.File {
 	return transfer.File{}
 }
 
-// guestBuildArgs returns the arguments of frostroot in the guest: build
-// with the flags the user gave, each rebuilt from its parsed value. The
-// build always prints lines: nothing in the guest is a terminal.
+// guestBuildArgs returns the arguments of frostroot in the guest: guest
+// build, which is build that also tells a failure's kind in a line of its
+// standard error, with the flags the user gave, each rebuilt from its
+// parsed value. The build always prints lines: nothing in the guest is a
+// terminal.
 func guestBuildArgs(request Request) []string {
-	args := []string{"build", "--plain"}
+	args := []string{"guest", "build", "--plain"}
 	if request.Offline {
 		args = append(args, "--offline")
 	}

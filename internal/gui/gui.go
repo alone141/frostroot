@@ -322,9 +322,10 @@ const (
 	FailureProxyValue           FailureKind = "proxy-value"
 	FailureOutputInTheWay       FailureKind = "output-in-the-way"
 	FailureMissingInput         FailureKind = "missing-input"
-	// FailureInGuest is a build in the guest whose frostroot exited 1: the
-	// person can fix it, and the guest's lines, relayed as notes, say what
-	// it is. Its kind does not cross from the guest.
+	// FailureInGuest is a build in the guest whose frostroot exited 1
+	// without telling a kind the launcher could take: the person can fix
+	// it, and the guest's lines, relayed as notes, say what it is. When the
+	// guest tells its kind, the failure is of that kind instead.
 	FailureInGuest FailureKind = "in-guest"
 )
 

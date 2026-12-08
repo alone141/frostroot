@@ -374,7 +374,7 @@ func TestLaunchBuildsAndPlaces(t *testing.T) {
 	if _, sent := setup.guest.received[GuestTrustDir]; sent {
 		t.Error("a build without --ca-bundle sent a bundle")
 	}
-	if want := []string{"build", "--plain"}; !slices.Equal(setup.guest.args, want) {
+	if want := []string{"guest", "build", "--plain"}; !slices.Equal(setup.guest.args, want) {
 		t.Errorf("the guest ran frostroot %q, want %q", setup.guest.args, want)
 	}
 	if !slices.Equal(setup.guest.environment, setup.request.Environment) {
@@ -414,7 +414,7 @@ func TestLaunchSendsTheFlagsAndTheBundle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
-	want := []string{"build", "--plain", "--mirror", "http://mirror.example/ubuntu", "--ca-bundle", "../trust/ca-bundle.pem", "--insecure", "--keep-work"}
+	want := []string{"guest", "build", "--plain", "--mirror", "http://mirror.example/ubuntu", "--ca-bundle", "../trust/ca-bundle.pem", "--insecure", "--keep-work"}
 	if !slices.Equal(setup.guest.args, want) {
 		t.Errorf("the guest ran frostroot %q, want %q", setup.guest.args, want)
 	}
@@ -449,7 +449,7 @@ func TestLaunchOfflineKeepsTheLock(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
-	if want := []string{"build", "--plain", "--offline"}; !slices.Equal(setup.guest.args, want) {
+	if want := []string{"guest", "build", "--plain", "--offline"}; !slices.Equal(setup.guest.args, want) {
 		t.Errorf("the guest ran frostroot %q, want %q", setup.guest.args, want)
 	}
 	if content, err := os.ReadFile(result.OutputPath); err != nil || string(content) != testOutput {

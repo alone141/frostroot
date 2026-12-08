@@ -772,7 +772,8 @@ func (c *guiCommands) Build(ctx context.Context, request gui.BuildRequest, repor
 
 // buildFailure returns a failed build as a page reads it, with the exit
 // code build gives it. A build in the guest that ran and failed says why in
-// the guest's own lines, relayed as notes; only its exit code crosses.
+// the guest's own lines, relayed as notes, and its exit code crosses; its
+// kind does when the guest's frostroot told it, and is in-guest otherwise.
 func buildFailure(err error, outcome buildOutcome, ctxDone bool) *gui.Failure {
 	kind := classifyFailure(err)
 	if outcome.started && ctxDone {
@@ -780,11 +781,16 @@ func buildFailure(err error, outcome buildOutcome, ctxDone bool) *gui.Failure {
 	}
 	failure := failureOf(err, kind)
 	var exitErr *remote.GuestExitError
+	var reported *guestFailureError
 	if errors.As(err, &exitErr) {
-		switch exitErr.Code {
-		case exitInterrupted:
+		switch {
+		case exitErr.Code == exitInterrupted:
 			failure.Kind, failure.ExitCode = gui.FailureInterrupted, exitInterrupted
-		case exitUserError:
+		case errors.As(err, &reported):
+			// Its exit code is the guest's, which the kind was checked
+			// against.
+			failure = failureOf(err, reported.kind)
+		case exitErr.Code == exitUserError:
 			failure.Kind, failure.ExitCode = gui.FailureInGuest, exitUserError
 		default:
 			failure.Kind, failure.ExitCode = gui.FailureFailed, exitBuildFailed
