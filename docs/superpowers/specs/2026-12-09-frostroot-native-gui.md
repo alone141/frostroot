@@ -188,14 +188,20 @@ the Windows binaries.
   package boundary) and `internal/cli`'s tests of `window` and of the
   double-click pass.
 - **The Windows tests, on this machine:** `internal/wingui`'s test binary,
-  cross-compiled, passes all of its tests, the eight that open the real
+  cross-compiled, passes all of its tests, the nine that open the real
   window among them. Those open it hidden, so nothing appeared on the
   desktop: home and a new image saved through the controls' own messages;
   a refused name; a job followed from its own goroutine and canceled; the
   layout at 96 and at 144 DPI; every control inside the window on seven
   screens; a second `Run` for the same data directory returning without a
-  window; the form's tabs turned; Esc. `internal/cli`'s tests pass on
-  Windows too.
+  window; the form's tabs turned; a log left where it was scrolled and
+  followed at its end; Esc. `internal/cli`'s tests pass on Windows too:
+  302 pass and 8 skip themselves.
+- **Every platform.** `CGO_ENABLED=0 go build ./...` in the VM builds for
+  windows/amd64, windows/arm64, linux/amd64, linux/arm64 and darwin/arm64.
+  For windows/386 the module does not build, and did not before this
+  work: `internal/pool/fetch.go` passes a constant of 2 GiB where an `int`
+  is taken. `internal/wingui` itself vets for windows/386.
 - **The scenario, on this machine:** `windows-window` passes, 39 checks:
   the real `frostroot.exe`, started as a double-click starts it, against
   frostroot's real commands in a data directory of the scenario's own. It
@@ -358,8 +364,8 @@ Appended as the work went. Each line: the choice, the alternatives, why.
 
 19. **The log stays where it was scrolled.** While its last line is in
     sight it follows new lines; scrolled back, it adds them without moving.
-    This is written and compiles, and no test or eye has checked it: the
-    demo's build was only looked at while it followed.
+    `TestALogStaysWhereItWasScrolled` holds both on Windows, in the hidden
+    window; nobody has watched it in a visible one.
 20. **Ctrl+Tab and Ctrl+Shift+Tab turn the form's tabs.** The turning is
     tested; the key itself is read with `GetKeyState` and was not pressed.
 

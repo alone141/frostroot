@@ -396,6 +396,47 @@ func TestASecondWindowShowsTheFirst(t *testing.T) {
 	}
 }
 
+func TestALogStaysWhereItWasScrolled(t *testing.T) {
+	opened := openTestWindow(t, DemoSpec{Screen: "fail-build"})
+	opened.settle()
+	// The whole of what the job said: a hundred lines and more, in a box
+	// that shows a few.
+	opened.press("Show the &log")
+	const scrollToTop, scrollToBottom, wmVScroll = 6, 7, 0x0115 // SB_TOP, SB_BOTTOM, WM_VSCROLL
+	firstVisible := func() (first uintptr) {
+		opened.do(func() {
+			w := opened.window()
+			first = w.api.send(w.byID["said"].main, emGetFirstVisible, 0, 0)
+		})
+		return first
+	}
+	add := func(scroll uintptr) {
+		opened.do(func() {
+			w := opened.window()
+			w.api.send(w.byID["said"].main, wmVScroll, scroll, 0)
+			w.AppendText("said", "one more line\r\nand another\r\nand a third\r\n")
+		})
+	}
+	add(scrollToTop)
+	if first := firstVisible(); first != 0 {
+		t.Errorf("a log scrolled to its top shows line %d first after more lines came, want it left at 0", first)
+	}
+	add(scrollToBottom)
+	followed := firstVisible()
+	if followed == 0 {
+		t.Fatal("a log at its end did not follow the lines that came: it still shows its first line")
+	}
+	add(scrollToBottom)
+	if again := firstVisible(); again <= followed {
+		t.Errorf("a log at its end showed line %d first, then %d after three more lines: it did not follow", followed, again)
+	}
+	var text string
+	opened.do(func() { text = opened.window().api.windowText(opened.window().byID["said"].main) })
+	if got := strings.Count(text, "one more line"); got != 3 {
+		t.Errorf("the log holds what was added %d times, want 3", got)
+	}
+}
+
 func TestCtrlTabTurnsTheFormsTabs(t *testing.T) {
 	opened := openTestWindow(t, DemoSpec{Screen: "new"})
 	opened.settle()

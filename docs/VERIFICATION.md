@@ -615,7 +615,7 @@ Its branch was checked on 2026-12-08 on Windows 10 Enterprise LTSC 2019
 Ubuntu 24.04 test VM: `scripts/check.sh --only fmt,vet,windows,shellcheck,lint`
 passed there, and so did `go test -race` of `internal/wingui` and of
 `internal/cli`'s tests of the command and the double-click;
-`internal/wingui`'s tests passed on Windows, where eight of them open the
+`internal/wingui`'s tests passed on Windows, where nine of them open the
 real window without showing it; and `windows-window` passed with 39
 checks, driving the real `frostroot.exe`, started as a double-click starts
 it, through UI Automation: the window, what the PC lacks, a new image
