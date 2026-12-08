@@ -149,16 +149,27 @@ registered || e2e_abort "nothing to start"
 e2e_check "import said what it registered" e2e_contains "$LAB/import.out" "Registered $distro"
 e2e_check "it left the two ACL records out of its copy" e2e_matches "$LAB/import.err" 'left out 2 such records'
 e2e_check "its copy of the tarball is gone from beside the install directory" holds_only "$parentDir" "$distro"
-# What Windows made of the tarball, and nothing of import's: WSL 1's rootfs
-# and temp, or, on a Windows that registers WSL 2 distributions, as Windows
-# 11 does, ext4.vhdx alone.
+# What Windows made of the tarball, and nothing of import's: its copy of
+# itself is gone, and every name left is one WSL makes. WSL 1 keeps the
+# tree in rootfs, beside temp and, on newer Windows, fsserve; a Windows
+# that registers WSL 2 distributions, as Windows 11 does, keeps ext4.vhdx.
+installHeld=$(find "$installDir" -mindepth 1 -maxdepth 1 -printf '%f
+' | sort | tr '
+' ' ')
+installForeign=
+for held in $installHeld; do
+	case $held in
+	rootfs | temp | fsserve | ext4.vhdx) ;;
+	*) installForeign="$installForeign$held " ;;
+	esac
+done
 installLayout=
-if holds_only "$installDir" rootfs temp; then
-	installLayout="WSL 1's rootfs and temp"
-elif holds_only "$installDir" ext4.vhdx; then
-	installLayout="WSL 2's ext4.vhdx alone"
-fi
-e2e_check "and its copy of itself from inside it, which holds ${installLayout:-neither WSL 1's rootfs and temp nor WSL 2's ext4.vhdx}" test -n "$installLayout"
+case " $installHeld" in
+*" ext4.vhdx "*) installLayout="a WSL 2 distribution" ;;
+*" rootfs "*) installLayout="a WSL 1 distribution" ;;
+esac
+installSays="the files of ${installLayout:-no distribution} and nothing else"
+e2e_check "and its copy of itself from inside it, which holds $installSays ($installHeld)" test -n "$installLayout" -a -z "$installForeign"
 
 # wsl-boot's checks, but for systemd.
 whoami=$(in_image whoami)

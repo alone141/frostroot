@@ -547,7 +547,14 @@ def step_cancel(run):
     cancel = run.button("Cancel")
     run.visible("cancel: Cancel is offered", cancel, required=True)
     cancel.click()
-    run.visible("cancel: the page says it is stopping", run.heading("Stopping…"), timeout=STOPPING)
+    # "Stopping…" lasts as long as the build takes to stop, which may be less
+    # than a browser takes to draw it: in Firefox on a hosted runner the page
+    # went from the running build to "Build stopped" with the heading never
+    # seen. So either is the answer to Cancel, and which it was is noted.
+    stopping = run.heading("Stopping…")
+    stopped = run.heading("Build stopped")
+    run.visible("cancel: the page says it is stopping, or has stopped", stopping.or_(stopped), timeout=STOPPING)
+    run.note("cancel: the stopping screen was " + ("seen" if stopping.count() > 0 and stopping.first.is_visible() else "not seen before the build had stopped"))
     run.visible("cancel: then that the build stopped", run.heading("Build stopped"), timeout=run.args.job_timeout * 1000, required=True)
     run.visible("cancel: and that nothing was written", run.page.get_by_text(re.compile(r"^Nothing was written\.")))
     run.check("cancel: the lock is the bytes it was", lock_before is not None and lock_before == sha256_or_none(run.lock()))
