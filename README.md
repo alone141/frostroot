@@ -649,6 +649,13 @@ the API under `/api/`, which is also how the tests, the `gui` scenario and
   says it failed on a certificate only in its lines, so the host is read
   from apt's or Go's words there.
 
+- **A double-click.** `frostroot.exe` double-clicked in Explorer runs
+  `frostroot gui`: with no arguments, on a console no other process shares,
+  which is the one Windows opens for a program Explorer starts, it frees
+  that console, so that no black window stays, and opens the browser. If
+  the server cannot start, a window says what `frostroot gui` would have
+  printed. From `cmd`, PowerShell or Git Bash, `frostroot` with no
+  arguments still prints the usage and exits 1.
 - **Where it listens.** `127.0.0.1` only, at a random port, or `--port`.
   On a build machine without a desktop, forward the port:
   `ssh -L 8765:127.0.0.1:8765 HOST frostroot gui --port 8765 --no-browser`,
