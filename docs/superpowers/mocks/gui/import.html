@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: import into WSL</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="4 · Done · Windows with wsl --import" data-prev="done.html" data-next="import-run.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where"><a href="home.html">Images</a> › lab › Import</span></header>
+    <form class="screen" data-goto="import-run.html">
+        <h1>Import lab into WSL</h1>
+        <p class="lead">It appears in WSL under this name, and starts as <b>student</b>.</p>
+
+        <div class="field">
+            <label for="wsl_name">Name in WSL</label>
+            <input id="wsl_name" type="text" value="lab">
+        </div>
+        <p class="small" style="color:var(--warn)" data-if-query="taken">"lab" is already in WSL. <a href="#">Use lab-2</a>, or choose another name.</p>
+
+        <details class="fold" style="margin-top:14px">
+            <summary>Where its files go <span class="summary-value">in your user folder</span></summary>
+            <p class="small">WSL keeps the Linux files in one folder; it must be new or empty. <a href="#">Choose a folder…</a></p>
+        </details>
+
+        <div class="actions">
+            <button class="button primary big" type="submit">Import</button>
+            <a class="button" href="done.html">Not now</a>
+        </div>
+        <p class="small muted">(mock: <a href="import.html?taken">the name is taken</a> · <a href="import-old.html">on Windows 10 1809</a>)</p>
+    </form>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>wsl --import lab %LOCALAPPDATA%\frostroot\wsl\lab dist\lab-ubuntu-26.04-amd64.tar.gz
+then, as build's own hint does not, the default user: the image's /etc/wsl.conf names student,
+which wsl --import honours on a WSL new enough; on an older WSL the GUI runs frostroot import instead.
+Chosen when "wsl --import" exists: wsl.exe accepts --import (Windows 10 1903 and later, with WSL 2's wsl.exe).
+"Name taken" is read from wsl --list --quiet before Import is pressed.</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>The name is the image's name; the install folder is chosen for the user (under <code>%LOCALAPPDATA%</code>, so no admin and not OneDrive) and folded.</li>
+        <li>A taken name is caught before the press, with a free name offered as a link.</li>
+        <li>The user never sees <code>wsl --import</code>, the tarball path or the install path.</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>The exact test for "wsl --import exists": run <code>wsl --help</code> and look for it, or the Windows build number (18362+), or both?</li>
+        <li>Should the GUI always use <code>frostroot import</code>, on every Windows, so there is one path to test? It drops the WSL 1 ACL records and sets the default user itself.</li>
+    </ul>
+</aside>
+</body>
+</html>

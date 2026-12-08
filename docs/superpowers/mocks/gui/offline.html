@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: rebuilding lab offline</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="6 · Change an image, rebuild offline" data-prev="image-built.html" data-next="offline-done.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where"><a href="home.html">Images</a> › lab</span></header>
+    <section class="screen">
+        <h1>Rebuilding lab exactly</h1>
+        <p class="lead">From the packages in its folder. Nothing is downloaded.</p>
+
+        <div class="progress" data-sim-bar><span></span></div>
+        <div class="progress-label"><span data-sim-label>Starting</span><span>no network needed</span></div>
+
+        <ul class="checklist" style="margin-top:14px" data-sim data-sim-ms="650" data-sim-next="offline-done.html">
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body"><div class="title">Checking QEMU, the guest image and the free disk</div></div>
+            </li>
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body"><div class="title">Starting the guest</div><div class="detail">About a minute.</div></div>
+            </li>
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body"><div class="title">Putting frostroot into the guest</div></div>
+            </li>
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body"><div class="title">Sending the image's 453 files into the guest</div></div>
+            </li>
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body">
+                    <div class="title">Building</div>
+                    <ul class="substeps">
+                        <li>Check the vendored files against frostroot.lock</li>
+                        <li>Prepare the local package repository</li>
+                        <li>Update package index</li>
+                        <li>Download packages <span class="muted">(from the folder)</span></li>
+                        <li>Extract archives</li>
+                        <li>Install essential packages</li>
+                        <li>Install requested packages</li>
+                        <li>Provision user, locale and timezone</li>
+                        <li>Create tarball</li>
+                        <li>Check the image against frostroot.lock</li>
+                        <li>Place tarball</li>
+                    </ul>
+                </div>
+            </li>
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body"><div class="title">Bringing frostroot.lock and the tarball back</div></div>
+            </li>
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body"><div class="title">Placing the tarball</div></div>
+            </li>
+        </ul>
+
+        <div class="actions">
+            <a class="button danger" href="build-stopping.html" data-stop="build-stopping.html">Cancel</a>
+        </div>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>frostroot build --plain --offline
+The same screen as Build; the phases are the offline build's (builder.OfflinePhases), and the guest is sent
+the pool files the lock names (hence "453 files": recipe, lock and 451 packages).</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>Same shape as an online build, so nothing new to learn; the title and "Nothing is downloaded" say the difference.</li>
+        <li>A missing or changed pool file (ErrPoolIncomplete, exit 1) gets a fix screen whose button is "Make it rebuildable offline" again (<code>vendor</code>), which needs the network once.</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>The offline phase list here is read from frostroot's code by hand; the spec should take it from frostroot (one more reason for machine-readable progress).</li>
+        <li>"Download packages" in an offline build reads the local repository; should the GUI rename it, or should frostroot's own title say so?</li>
+    </ul>
+</aside>
+</body>
+</html>

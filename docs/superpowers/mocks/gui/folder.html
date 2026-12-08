@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: choose or make a folder</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="2 · New image" data-prev="new.html" data-next="new.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where">New image · where to keep it</span></header>
+    <section class="screen">
+        <h1>Where should "lab" live?</h1>
+        <p class="lead">
+            An image is a folder: its description, the list of exact versions,
+            and the built file. Keep it somewhere you back up, or in a git
+            repository to share it.
+        </p>
+
+        <div class="choices">
+            <label class="choice"><input type="radio" name="where" checked>
+                <span>In Documents › frostroot › lab<span class="help">A new folder, made for you</span></span></label>
+            <label class="choice"><input type="radio" name="where">
+                <span>A folder I choose…<span class="help">Opens the usual Windows folder picker, with its New folder button. An empty folder, or a new one.</span></span></label>
+        </div>
+
+        <div class="banner warn" style="margin-top:16px">
+            <strong>(mock: the folder chosen already holds an image)</strong>
+            "H:\courses\os" already has an image, "os-lab". Open it instead, or choose another folder.
+            <div class="actions" style="margin-top:10px">
+                <a class="button" href="image.html">Open os-lab</a>
+                <a class="link" href="#">Choose another folder</a>
+            </div>
+        </div>
+
+        <div class="actions">
+            <a class="button primary" href="new.html">Use this place</a>
+        </div>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>nothing; it decides the folder init runs in (frostroot init writes frostroot.toml in its current directory).</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>Reached only from "Change" on New image; most people never see it.</li>
+        <li>A folder with a frostroot.toml is never overwritten (the GUI never passes <code>init --force</code>); it is offered to open instead.</li>
+        <li>On Windows a folder under <code>\\wsl$\</code> or a network share is accepted; on Linux, a folder under <code>/mnt</code> (a Windows drive) is refused before init, with frostroot's reason: it refuses to build there.</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>Does the default belong in Documents (often redirected to OneDrive on corporate PCs, which syncs 150 MB tarballs and a vendor pool of gigabytes)? <code>%USERPROFILE%\frostroot</code> may be wiser.</li>
+    </ul>
+</aside>
+</body>
+</html>

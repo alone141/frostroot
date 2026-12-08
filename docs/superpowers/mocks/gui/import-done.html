@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: lab is in WSL</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="4 · Done" data-prev="import-run.html" data-next="vendor.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where"><a href="home.html">Images</a> › lab</span></header>
+    <section class="screen">
+        <div class="banner ok"><strong>lab is in WSL.</strong>It starts as student. You can open it here, or from Windows Terminal if you have it.</div>
+        <div class="actions">
+            <a class="button primary big" href="#">Open lab</a>
+            <a class="button" href="vendor.html">Make it rebuildable offline</a>
+        </div>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>Open lab: wsl -d lab, in a new console window (Windows Terminal if it is installed, else conhost).
+frostroot import says: "Registered lab, with its file system in …; it starts as student. Start it with: wsl -d lab"</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>The result is a window with a Linux prompt, which is the first terminal this user opens. That is what they came for.</li>
+        <li>The offline step is offered again, secondary, for whoever skipped it on the Done screen.</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>Windows Terminal's profile list may not show a distribution imported this way until it restarts; is that worth a sentence?</li>
+    </ul>
+</aside>
+</body>
+</html>

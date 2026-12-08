@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: stopping the build</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="3 · Build" data-prev="build.html" data-next="build-cancelled.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where"><a href="home.html">Images</a> › lab</span></header>
+    <section class="screen">
+        <h1>Stopping the build…</h1>
+        <p class="lead">frostroot is cleaning up after itself so that nothing half-made is left behind. This takes a few seconds, sometimes a minute.</p>
+
+        <ul class="checklist" data-sim data-sim-ms="1400" data-sim-next="build-cancelled.html">
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body"><div class="title">Waiting for the build in the guest to clean up</div></div>
+            </li>
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body"><div class="title">Removing the guest</div></div>
+            </li>
+        </ul>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>nothing new: the one Ctrl-C already sent. frostroot says
+"frostroot: interrupted; waiting for the build in the guest to clean up (Ctrl-C again to end the guest at once)"
+and ends with "frostroot: build interrupted; no lock or tarball was written", exit 130.</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>No button: the one Cancel was the decision, and the second Ctrl-C frostroot offers is not shown.</li>
+        <li>The wait is explained as care, not as a hang.</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>If the clean-up hangs (the guest stopped answering), when does the GUI offer "Stop now", which is the second Ctrl-C? After a minute?</li>
+    </ul>
+</aside>
+</body>
+</html>

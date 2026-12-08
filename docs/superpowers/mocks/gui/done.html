@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: lab is ready</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="4 · Done" data-prev="build.html" data-next="import.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where"><a href="home.html">Images</a> › lab</span></header>
+    <section class="screen">
+        <div class="banner ok"><strong>lab is ready.</strong>451 packages, every exact version written down, so it can be built the same again.</div>
+
+        <div class="filecard">
+            <div class="icon"></div>
+            <div class="body">
+                <div class="name">lab-ubuntu-26.04-amd64.tar.gz</div>
+                <div class="detail">152 MB · in Documents › frostroot › lab › dist</div>
+            </div>
+            <a class="button" href="#">Show in folder</a>
+        </div>
+
+        <div class="actions">
+            <a class="button primary big" href="import.html">Import into WSL</a>
+        </div>
+        <p class="small muted" style="margin-top:6px">Adds lab to this PC's WSL, as its own Linux, next to any you have.</p>
+
+        <h2>Make it rebuildable offline</h2>
+        <p class="small" style="margin-top:0">
+            Downloads every package this build used into the image's folder
+            (about 400 MB), so it can be built again, byte for byte, years from
+            now or on a machine with no network.
+        </p>
+        <a class="button" href="vendor.html">Make it rebuildable offline</a>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>nothing. Read from build's stdout ("Wrote dist/lab-ubuntu-26.04-amd64.tar.gz (152 MB)",
+"Wrote frostroot.lock (451 packages), frozen at …"); the import and vendor hints it prints are replaced by the two buttons.
+Show in folder: explorer /select,PATH   (Linux: the file manager over D-Bus, or xdg-open on the folder)</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>One primary: Import into WSL, because that is why a WSL image is made. On a disk image it is "Show in folder" with frostroot's own hint ("Write it to a disk, or attach it to a VM, and boot with Secure Boot on"), and no Import.</li>
+        <li>"Make it rebuildable offline" is frostroot's <code>vendor</code>, named for what it gives, and offered here because the lock is fresh.</li>
+        <li>The lock is "every exact version written down": the user never sees "lock" until they open the folder.</li>
+        <li>On Linux, "Import into WSL" is not shown; the file is the result.</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>The pool size is not known before vendor runs; the "about 400 MB" needs a number from the lock (the sum of its package sizes, if the lock has them).</li>
+    </ul>
+</aside>
+</body>
+</html>

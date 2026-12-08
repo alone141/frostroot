@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: mirror unreachable</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="5 · When something goes wrong" data-prev="fail-disk.html" data-next="fail-package.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where"><a href="home.html">Images</a> › lab</span></header>
+    <form class="screen" data-goto="build.html">
+        <div class="banner bad"><strong>The build stopped: Ubuntu's archive can't be reached from this network.</strong>Nothing was written.</div>
+        <h1>Does this network have its own Ubuntu mirror?</h1>
+        <p class="lead">
+            Networks without the internet often keep a copy of Ubuntu's
+            archive. Ask IT for its address, enter it once, and every build of
+            lab uses it.
+        </p>
+        <div class="field">
+            <label for="mirror">Mirror address</label>
+            <span class="help">Such as http://mirror.corp.example/ubuntu. The mirror is yours to trust: no signature on it is checked, in the build or in the image.</span>
+            <input id="mirror" type="text" placeholder="http://mirror.corp.example/ubuntu">
+        </div>
+        <div class="actions">
+            <button class="button primary" type="submit">Use this mirror and build</button>
+            <a class="button" href="build.html">Try again</a>
+        </div>
+
+        <details class="fold" style="margin-top:18px">
+            <summary>What frostroot said</summary>
+            <pre class="log">E: Failed to fetch http://archive.ubuntu.com/ubuntu/dists/resolute/InRelease  Could not connect to archive.ubuntu.com:80
+frostroot: build failed: mmdebstrap failed: exit status 1
+frostroot: could not fetch from http://archive.ubuntu.com/ubuntu. If this network has its own mirror of Ubuntu, name it once: frostroot edit --mirror URL</pre>
+        </details>
+
+        <details class="fold">
+            <summary>When the image already names a mirror</summary>
+            <p class="small"><b>The mirror at http://mirror.corp.example/ubuntu doesn't answer.</b>
+                Check that this PC is on the company network (or its VPN), then try again.
+                Buttons: <i>Try again</i> (primary), <i>Change the mirror…</i>.</p>
+            <pre class="log">frostroot: cannot reach the mirror http://mirror.corp.example/ubuntu (connection refused). frostroot.toml names it under [archive].</pre>
+            <p class="small"><b>The mirror doesn't have Ubuntu 26.04.</b>
+                Ask IT to mirror it, or build a release the mirror has.
+                Buttons: <i>Choose another Ubuntu release…</i> (primary, opens the image's Version section), <i>Change the mirror…</i>.</p>
+            <pre class="log">frostroot: the mirror has no resolute: http://mirror.corp.example/ubuntu/dists/resolute/Release answered 404. Mirror that release, or choose one the mirror has</pre>
+        </details>
+    </form>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>was: frostroot build --plain → exit 2, with the line "could not fetch from …; … name it once: frostroot edit --mirror URL".
+Use this mirror and build:  frostroot edit --plain --mirror URL   (the recipe's own answers piped back unchanged)
+                            then frostroot build --plain
+Variants: the recipe's mirror unreachable, or lacking the release: exit 1, before mmdebstrap starts.</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>The fix frostroot names (<code>edit --mirror URL</code>) is a field and a button; the mirror is written into the image once, as the CLI does, not kept per build.</li>
+        <li>The trust sentence is frostroot's own, shortened, under the field: the user is told, not asked to tick a box.</li>
+        <li>A wrong mirror address is refused under the field with <code>--mirror</code>'s own rule (http or https, no credentials) before anything runs.</li>
+        <li>A disk image, which is not built from the recipe's mirror yet, gets frostroot's other hint instead: "check the network", with only Try again.</li>
+        <li>Fedora finds its own mirrors; this screen is Ubuntu's.</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>Could the first-run setup ask a quick "can this PC reach archive.ubuntu.com?" and offer the mirror field before the first build fails, instead of after?</li>
+        <li><code>edit --plain</code> with the answers piped back is a round trip just to set one field; is a non-interactive <code>edit --mirror URL --no-form</code> wanted?</li>
+    </ul>
+</aside>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: a package nobody has</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="5 · When something goes wrong" data-prev="fail-mirror.html" data-next="fail-build.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where"><a href="home.html">Images</a> › lab</span></header>
+    <section class="screen">
+        <div class="banner bad"><strong>The build stopped: Ubuntu 26.04 has no package called "python3.11-venv".</strong>Nothing was written.</div>
+        <h1>Remove python3.11-venv?</h1>
+        <p class="lead">
+            It may be spelled differently, belong to another Ubuntu release, or
+            come from a software source the image doesn't have. Remove it and
+            build, or change the packages.
+        </p>
+        <div class="chips" style="margin-bottom:6px"><span class="chip">python3.11-venv</span></div>
+        <div class="actions">
+            <a class="button primary" href="build.html">Remove it and build</a>
+            <a class="button" href="edit.html">Change packages…</a>
+        </div>
+        <details class="fold" style="margin-top:18px">
+            <summary>What frostroot said</summary>
+            <pre class="log">E: Unable to locate package python3.11-venv
+frostroot: build failed: mmdebstrap failed: exit status 1
+frostroot: http://archive.ubuntu.com/ubuntu does not have: python3.11-venv</pre>
+        </details>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>was: frostroot build --plain → exit 1, after apt's output: "frostroot: URL does not have: NAMES"
+(or "neither the mirror nor the recipe's sources have: NAMES"; "the mirror" when [archive] names one).
+Remove it and build: frostroot edit --plain, the answers piped back without those names, then frostroot build --plain.
+Change packages…: the Change screen, scrolled to Packages.</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>The names come from frostroot's own line, so the GUI never parses apt's.</li>
+        <li>"Remove it and build" is one click; with several names it says "Remove these 3 and build".</li>
+        <li>On Fedora (dnf cannot find a package) frostroot exits 2 without naming the package; that case gets the <a href="fail-build.html">failed build</a> screen.</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>The package search could catch this before the build: should Create warn about a typed name the index does not have, as the TUI's picker shows?</li>
+    </ul>
+</aside>
+</body>
+</html>

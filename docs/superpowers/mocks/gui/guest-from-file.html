@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: guest image from a file</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="1 · First run on Windows" data-prev="guest-get.html" data-next="home.html?ready">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where">Get ready · 2 of 2</span></header>
+    <section class="screen">
+        <h1>Checking and unpacking the guest image</h1>
+        <p class="lead">From <span class="mono">E:\frostroot-guest-ubuntu-24.04-amd64.img.gz</span>, the file you chose. Nothing is downloaded.</p>
+
+        <div class="progress" data-bar-total="1.2 GB" data-bar-label="#from-label" data-bar-next="home.html?ready"><span></span></div>
+        <div class="progress-label"><span id="from-label">0% of 1.2 GB</span><span>checked against its checksum as it is read</span></div>
+
+        <div class="actions">
+            <a class="button" href="guest-get.html" data-stop="guest-get.html">Cancel</a>
+        </div>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>frostroot guest fetch --from FILE
+stderr: "frostroot: checking FILE and writing the guest image into …", then "frostroot: 40% of 1.2 GB" per tenth read;
+stdout: "Fetched the guest image, 3.0 GB, checked against its pinned checksum: …"</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>The same bar as a download, so the two ways look alike.</li>
+        <li>The path shown is the one the user picked; where the image goes is not shown.</li>
+        <li>A wrong file (exit 1, "--from takes the .img.gz the release publishes for this version of frostroot") comes back to <a href="guest-get.html">Get the guest image</a> with: "That file is not the guest image this version of frostroot needs: it needs frostroot-guest-ubuntu-24.04-amd64.img.gz from the same release."</li>
+    </ul>
+</aside>
+</body>
+</html>

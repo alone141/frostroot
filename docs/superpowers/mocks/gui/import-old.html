@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: import into WSL on Windows 10 1809</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="4 · Done · Windows 10 1809, no wsl --import" data-prev="done.html" data-next="import-run.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where"><a href="home.html">Images</a> › lab › Import</span></header>
+    <form class="screen" data-goto="import-run.html">
+        <h1>Import lab into WSL</h1>
+        <p class="lead">It appears in WSL under this name, and starts as <b>student</b>.</p>
+
+        <div class="field">
+            <label for="wsl_name">Name in WSL</label>
+            <input id="wsl_name" type="text" value="lab">
+        </div>
+
+        <details class="fold" style="margin-top:14px">
+            <summary>Where its files go <span class="summary-value">in your user folder</span></summary>
+            <p class="small">WSL keeps the Linux files in one folder; it must be new or empty. <a href="#">Choose a folder…</a></p>
+        </details>
+
+        <div class="actions">
+            <button class="button primary big" type="submit">Import</button>
+            <a class="button" href="done.html">Not now</a>
+        </div>
+    </form>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>frostroot import lab %LOCALAPPDATA%\frostroot\wsl\lab dist\lab-ubuntu-26.04-amd64.tar.gz
+Chosen when wsl.exe has no --import: Windows 10 before 1903, or a machine with only WSL 1.
+Name taken: wslconfig /list, before the press.</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>The screen is the same as with <code>wsl --import</code>: the user is not told which Windows they have or which tool imports. The difference is only in the note.</li>
+        <li>frostroot's "a distribution named lab is already registered; choose another name, or unregister it first with: wslconfig /unregister lab" becomes the same inline "already in WSL, use lab-2" as on newer Windows. Unregistering is never offered: it deletes someone's files.</li>
+    </ul>
+</aside>
+</body>
+</html>

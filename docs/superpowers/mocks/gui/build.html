@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: building lab</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="3 · Build" data-prev="image.html" data-next="done.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where"><a href="home.html">Images</a> › lab</span></header>
+    <section class="screen">
+        <h1>Building lab</h1>
+        <p class="lead">You can keep working; frostroot tells you when it's done. Closing this window doesn't stop the build.</p>
+
+        <div class="progress" data-sim-bar><span></span></div>
+        <div class="progress-label"><span data-sim-label>Starting</span><span>about 10 minutes</span></div>
+
+        <ul class="checklist" style="margin-top:14px" data-sim data-sim-ms="700" data-sim-next="done.html">
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body"><div class="title">Checking QEMU, the guest image and the free disk</div></div>
+            </li>
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body">
+                    <div class="title">Starting the guest</div>
+                    <div class="detail">The Linux machine frostroot builds in. About a minute.</div>
+                </div>
+            </li>
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body"><div class="title">Putting frostroot into the guest</div></div>
+            </li>
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body"><div class="title">Sending the image's 1 file into the guest</div></div>
+            </li>
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body">
+                    <div class="title">Building</div>
+                    <ul class="substeps">
+                        <li>Update package index</li>
+                        <li>Download packages</li>
+                        <li>Extract archives</li>
+                        <li>Install essential packages</li>
+                        <li>Install requested packages</li>
+                        <li>Provision user, locale and timezone</li>
+                        <li>Create tarball</li>
+                        <li>Write frostroot.lock</li>
+                        <li>Place tarball</li>
+                    </ul>
+                </div>
+            </li>
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body"><div class="title">Bringing frostroot.lock and the tarball back</div></div>
+            </li>
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body"><div class="title">Placing the tarball</div></div>
+            </li>
+        </ul>
+
+        <details class="fold" style="margin-top:14px">
+            <summary>Details</summary>
+            <pre class="log">frostroot: building lab in a Linux guest under QEMU
+frostroot: checking QEMU, the guest image and the free disk
+frostroot: starting the guest; without the Windows Hypervisor Platform that takes about a minute
+frostroot: putting the Linux frostroot into the guest
+frostroot: sending the build's 1 file into the guest
+frostroot: building in the guest
+frostroot: building lab (Ubuntu 26.04 resolute, amd64)
+frostroot: Update package index
+frostroot: Download packages
+frostroot:    40%  182 of 451 packages
+…</pre>
+        </details>
+
+        <div class="actions">
+            <a class="button danger" href="build-stopping.html" data-stop="build-stopping.html">Cancel</a>
+        </div>
+        <p class="small muted">(mock: end in
+            <a href="fail-qemu.html">no QEMU</a> ·
+            <a href="fail-guest.html">no guest image</a> ·
+            <a href="fail-disk.html">not enough disk</a> ·
+            <a href="fail-mirror.html">mirror unreachable</a> ·
+            <a href="fail-package.html">a package nobody has</a> ·
+            <a href="fail-build.html">a failed build</a>)</p>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>frostroot build --plain [--ca-bundle FILE]        (Windows: in the guest; Linux: here, without the guest steps)
+The steps are reportGuestStep's lines, one row each; "building in the guest" holds the build's own
+phase lines (builder.Phases: "frostroot: Update package index", …) as sub-steps, and the
+"frostroot:   40%  …" lines move the bar inside a phase. The step list is the phases of this recipe:
+Python packages add "Install Python packages", a disk image adds "Make the tools tree" and
+"Assemble the disk image", Fedora has its own.
+Cancel: one Ctrl-C (CTRL_BREAK to the process group on Windows), never a kill.</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>Each line is frostroot's own, lightly reworded: "the Linux frostroot" is "frostroot", the Hypervisor Platform aside is left to Details.</li>
+        <li>frostroot's raw lines are folded under Details, for whoever asks "what is it doing".</li>
+        <li>The bar counts steps and phases, not time; the time estimate is a fixed sentence, because frostroot gives none.</li>
+        <li>Closing the window leaves the build running and a tray notification says when it ends: a 15-minute build must not die with a stray click.</li>
+        <li>One Cancel. A second Ctrl-C ("ends the guest at once") is not offered.</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>The GUI parses words on stderr. A <code>--progress=json</code> (step, phase, percent, the log path) would let the CLI's words change without breaking the GUI.</li>
+        <li>If the window is closed and the GUI process exits, who holds the build? A background helper, or "closing asks: keep building in the background?"</li>
+        <li>Sending Ctrl-C to a console child from a GUI process on Windows needs the child in its own process group with a console; the spec must say how (CREATE_NEW_PROCESS_GROUP and GenerateConsoleCtrlEvent, or a <code>--stop-file</code>).</li>
+    </ul>
+</aside>
+</body>
+</html>
