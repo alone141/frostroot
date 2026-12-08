@@ -89,23 +89,35 @@ func TestFindLooksInOrder(t *testing.T) {
 	programFiles := filepath.Join(root, "Program Files")
 	inProgramFiles := filepath.Join(programFiles, "qemu")
 	emptyOnPath := filepath.Join(root, "empty")
-	all := slices.Concat(windowsInstallation(named), windowsInstallation(onPath), windowsInstallation(inProgramFiles),
+	// frostroot unzipped with its QEMU, and unzipped alone: a qemu
+	// directory that holds no QEMU, such as one security software emptied.
+	unzipped := filepath.Join(root, "frostroot 1.0")
+	unzippedAlone := filepath.Join(root, "frostroot alone")
+	bundled := filepath.Join(unzipped, "qemu")
+	all := slices.Concat(windowsInstallation(named), windowsInstallation(bundled), windowsInstallation(onPath), windowsInstallation(inProgramFiles),
 		// A relative PATH entry is the directory frostroot runs in, whatever it holds.
-		windowsInstallation("relative"))
+		windowsInstallation("relative"),
+		// So is a relative binary directory, which no caller should give.
+		windowsInstallation(filepath.Join("relative binary", "qemu")),
+		[]string{filepath.Join(unzippedAlone, "qemu") + string(filepath.Separator), filepath.Join(unzippedAlone, "qemu", "README.txt")})
 	path := strings.Join([]string{"relative", emptyOnPath, onPath}, string(filepath.ListSeparator))
 	tests := []struct {
 		name      string
 		variables map[string]string
+		binaryDir string
 		want      string
 	}{
-		{"FROSTROOT_QEMU first", map[string]string{"FROSTROOT_QEMU": named, "PATH": path, "ProgramFiles": programFiles}, named},
-		{"then PATH, skipping a relative entry", map[string]string{"PATH": path, "ProgramFiles": programFiles}, onPath},
-		{"then Program Files", map[string]string{"PATH": emptyOnPath, "ProgramFiles": programFiles}, inProgramFiles},
+		{"FROSTROOT_QEMU first", map[string]string{"FROSTROOT_QEMU": named, "PATH": path, "ProgramFiles": programFiles}, unzipped, named},
+		{"then the qemu beside the binary", map[string]string{"PATH": path, "ProgramFiles": programFiles}, unzipped, bundled},
+		{"then PATH, past a qemu beside the binary without QEMU", map[string]string{"PATH": path, "ProgramFiles": programFiles}, unzippedAlone, onPath},
+		{"then PATH, skipping a relative entry", map[string]string{"PATH": path, "ProgramFiles": programFiles}, "", onPath},
+		{"then PATH, beside a relative binary directory", map[string]string{"PATH": path, "ProgramFiles": programFiles}, "relative binary", onPath},
+		{"then Program Files", map[string]string{"PATH": emptyOnPath, "ProgramFiles": programFiles}, unzippedAlone, inProgramFiles},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			printer := &versionPrinter{printed: version11}
-			finder := Finder{Getenv: environment(test.variables), Stat: fakeFiles(all...), Output: printer.output, GOOS: "windows"}
+			finder := Finder{Getenv: environment(test.variables), Stat: fakeFiles(all...), Output: printer.output, GOOS: "windows", BinaryDir: test.binaryDir}
 			got, err := finder.Find(context.Background())
 			if err != nil {
 				t.Fatalf("Find() error = %v", err)
@@ -151,6 +163,8 @@ func TestFindNamesWhatIsMissing(t *testing.T) {
 	named := filepath.Join(root, "named qemu")
 	onPath := filepath.Join(root, "on path")
 	programFiles := filepath.Join(root, "Program Files")
+	binaryDir := filepath.Join(root, "frostroot")
+	bundled := filepath.Join(binaryDir, "qemu")
 	complete := windowsInstallation(filepath.Join(programFiles, "qemu"))
 	tests := []struct {
 		name      string
@@ -158,6 +172,12 @@ func TestFindNamesWhatIsMissing(t *testing.T) {
 		files     []string
 		wantIn    []string
 	}{
+		{
+			name:      "the QEMU beside the binary lacks the firmware, and PATH is not looked at",
+			variables: map[string]string{"PATH": onPath, "ProgramFiles": programFiles},
+			files:     slices.Concat(windowsInstallation(bundled)[:2], windowsInstallation(onPath), complete),
+			wantIn:    []string{"beside frostroot", filepath.Join(bundled, "share", "edk2-x86_64-code.fd")},
+		},
 		{
 			name:      "FROSTROOT_QEMU lacks the firmware, and nothing else is looked at",
 			variables: map[string]string{"FROSTROOT_QEMU": named, "ProgramFiles": programFiles},
@@ -179,13 +199,13 @@ func TestFindNamesWhatIsMissing(t *testing.T) {
 		{
 			name:      "none anywhere",
 			variables: map[string]string{"PATH": onPath, "ProgramFiles": programFiles},
-			wantIn:    []string{"PATH", filepath.Join(programFiles, "qemu"), qemuDownloads, "without admin rights", "FROSTROOT_QEMU"},
+			wantIn:    []string{bundled + " or PATH or " + filepath.Join(programFiles, "qemu"), qemuDownloads, "without admin rights", "FROSTROOT_QEMU"},
 		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			printer := &versionPrinter{printed: version11}
-			finder := Finder{Getenv: environment(test.variables), Stat: fakeFiles(test.files...), Output: printer.output, GOOS: "windows"}
+			finder := Finder{Getenv: environment(test.variables), Stat: fakeFiles(test.files...), Output: printer.output, GOOS: "windows", BinaryDir: binaryDir}
 			_, err := finder.Find(context.Background())
 			if !errors.Is(err, ErrNoQEMU) {
 				t.Fatalf("Find() error = %v, want ErrNoQEMU", err)
@@ -251,6 +271,29 @@ func TestFindChecksTheVersion(t *testing.T) {
 				t.Errorf("Find() error = %q, which does not say %q", err, test.wantIn)
 			}
 		})
+	}
+}
+
+// TestFindChecksTheVersionBesideTheBinary: a QEMU beside the binary is
+// held to the measured versions as any other, and one it refuses is not
+// passed over for the one on PATH.
+func TestFindChecksTheVersionBesideTheBinary(t *testing.T) {
+	root := t.TempDir()
+	binaryDir, onPath := filepath.Join(root, "frostroot"), filepath.Join(root, "on path")
+	printer := &versionPrinter{printed: "QEMU emulator version 8.2.2\n"}
+	finder := Finder{
+		Getenv:    environment(map[string]string{"PATH": onPath}),
+		Stat:      fakeFiles(slices.Concat(windowsInstallation(filepath.Join(binaryDir, "qemu")), windowsInstallation(onPath))...),
+		Output:    printer.output,
+		GOOS:      "windows",
+		BinaryDir: binaryDir,
+	}
+	_, err := finder.Find(context.Background())
+	if !errors.Is(err, ErrQEMUVersion) {
+		t.Fatalf("Find() error = %v, want ErrQEMUVersion", err)
+	}
+	if want := []string{filepath.Join(binaryDir, "qemu", "qemu-system-x86_64.exe") + " --version"}; !slices.Equal(printer.ran, want) {
+		t.Errorf("Find() ran %q, want %q", printer.ran, want)
 	}
 }
 

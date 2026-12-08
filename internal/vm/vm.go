@@ -122,12 +122,22 @@ type Finder struct {
 	// GOOS is the system the programs are named for, which decides
 	// whether they end in ".exe"; empty means runtime.GOOS.
 	GOOS string
+	// BinaryDir is the directory of the running frostroot, whose qemu
+	// directory is where a release zip puts QEMU. Empty means Find looks
+	// beside no binary: the caller knows where it runs from, and Find does
+	// not ask the process behind a test's back.
+	BinaryDir string
 }
 
+// bundledDirectory is the directory beside the running binary that holds
+// a QEMU shipped with frostroot.
+const bundledDirectory = "qemu"
+
 // Find returns the first QEMU among, in order, the directory
-// FROSTROOT_QEMU names, the directories on PATH and %ProgramFiles%\qemu,
-// once it has checked that the directory holds qemu-img and the firmware
-// too and that the version is one frostroot was measured with. When
+// FROSTROOT_QEMU names, the qemu directory beside the running binary, the
+// directories on PATH and %ProgramFiles%\qemu, once it has checked that
+// the directory holds qemu-img and the firmware too and that the version
+// is one frostroot was measured with. When
 // FROSTROOT_QEMU is set, it looks nowhere else: a variable the user set
 // that names the wrong place is a mistake to report, not to work around.
 // It returns an error wrapping ErrNoQEMU or ErrQEMUVersion, which the user
@@ -148,7 +158,21 @@ func (f Finder) Find(ctx context.Context) (QEMU, error) {
 		}
 		return f.checkVersion(ctx, installation)
 	}
-	searched := []string{"PATH"}
+	var searched []string
+	// A qemu directory beside the binary without the program is passed
+	// over, as %ProgramFiles%\qemu is: a user may unzip only frostroot.
+	if filepath.IsAbs(f.BinaryDir) {
+		directory := filepath.Join(f.BinaryDir, bundledDirectory)
+		if f.isFile(filepath.Join(directory, f.executable(systemProgram))) {
+			installation, err := f.installation(directory)
+			if err != nil {
+				return QEMU{}, fmt.Errorf("%w (found beside frostroot)", err)
+			}
+			return f.checkVersion(ctx, installation)
+		}
+		searched = append(searched, directory)
+	}
+	searched = append(searched, "PATH")
 	for _, directory := range filepath.SplitList(getenv("PATH")) {
 		// A relative entry would find a program in whatever directory
 		// frostroot runs from, which is not a QEMU anyone installed.

@@ -18,8 +18,15 @@ import (
 	"frostroot/internal/tui"
 )
 
-// host is what the form may read from this machine.
-func (a *App) host() form.Host { return form.Host{ReadFile: a.ReadFile, RecipeDir: a.RecipeDir} }
+// host is what the form may read from this machine: on Windows, the name
+// of its timezone too.
+func (a *App) host() form.Host {
+	host := form.Host{ReadFile: a.ReadFile, RecipeDir: a.RecipeDir}
+	if a.GOOS == "windows" {
+		host.WindowsTimezone = a.windowsTimezone
+	}
+	return host
+}
 
 // useFullScreen reports whether a command should show the full-screen
 // interface: only when the user asked for nothing else and both standard

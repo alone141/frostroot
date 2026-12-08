@@ -192,7 +192,8 @@ func (a *App) buildInGuest(ctx context.Context, options buildOptions, out sink) 
 }
 
 // guestBuildBackend returns what the guest runs in: QEMU on this machine,
-// unless a test gave a fake.
+// looked for in the qemu directory beside this binary too, where a release
+// zip puts it, unless a test gave a fake.
 func (a *App) guestBuildBackend(resources remote.Resources) remote.Backend {
 	if a.guestBackend != nil {
 		return a.guestBackend
@@ -201,8 +202,14 @@ func (a *App) guestBuildBackend(resources remote.Resources) remote.Backend {
 	if a.guestImage != nil {
 		guestImage = *a.guestImage
 	}
+	// A program that cannot say where it is looks for QEMU beside no
+	// binary; linuxBinaryPath reports that failure, for the Linux binary.
+	binaryDir := ""
+	if executable, err := a.executable(); err == nil {
+		binaryDir = filepath.Dir(executable)
+	}
 	return &remote.QEMUBackend{
-		Finder:    vm.Finder{Getenv: a.Getenv, GOOS: a.GOOS},
+		Finder:    vm.Finder{Getenv: a.Getenv, GOOS: a.GOOS, BinaryDir: binaryDir},
 		Image:     guestImage,
 		GuestDir:  remote.GuestImageDir(a.Getenv, a.GOOS),
 		WorkRoot:  remote.GuestWorkRoot(a.Getenv, a.GOOS),

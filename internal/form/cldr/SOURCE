@@ -1,0 +1,20 @@
+These files are from the Unicode Common Locale Data Repository (CLDR),
+release 49, tag release-49 of https://github.com/unicode-org/cldr
+(commit 96e54b273d2da4ec6fbad350ba19ff23fa24a588), unchanged:
+
+  windowsZones.xml  common/supplemental/windowsZones.xml
+  timezone.xml      common/bcp47/timezone.xml
+  LICENSE           LICENSE
+
+each fetched from
+https://raw.githubusercontent.com/unicode-org/cldr/release-49/<path>.
+Their SHA-256 sums:
+
+  5f902f94106a396cb7774f0b0e1ca4dfecb686494045350c0b4935d378e3913b  windowsZones.xml
+  1f63924aba623465ad487bc3452bdc269f01fa787477610f8f526e9ad25efcae  timezone.xml
+  65eb33419e22a297550a811b5b535f5e532f9a7e0114b516c0ea18afd53c3804  LICENSE
+
+The data files are under the Unicode License v3, in LICENSE. frostroot
+embeds them in internal/form to name a Windows machine's timezone as an
+IANA zone (windowsZones.xml) and to find, among a zone's other names, the
+one the form offers (timezone.xml).
