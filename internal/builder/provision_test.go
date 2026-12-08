@@ -272,7 +272,7 @@ func TestCustomizeHooksOrderAndContent(t *testing.T) {
 		`script=$(cat '/w/stage/provision.sh') && chroot "$1" /bin/sh -c "$script" frostroot-provision`,
 		// The host's files go after everything that needs the network:
 		// resolv.conf is how a hook resolves a name.
-		`rm -f "$1/etc/resolv.conf" "$1/etc/hostname"`,
+		`rm -f "$1/etc/resolv.conf" "$1/etc/hostname" "$1/etc/.resolv.conf.systemd-resolved.bak"`,
 		// copy-out puts "lists" inside its destination, so the stage
 		// directory is named, not the lists directory.
 		"copy-out /var/lib/apt/lists '/w/stage'",
@@ -288,6 +288,58 @@ func TestCustomizeHooksOrderAndContent(t *testing.T) {
 	}
 	if without := CustomizeHooks(sampleStage("/w/stage")); len(without) != 5 || strings.Contains(strings.Join(without, "\n"), "/var/lib/apt/") {
 		t.Errorf("without AptListsDir and ExtendedStatesPath the hooks must not copy the lists out or touch apt's marks: %q", without)
+	}
+}
+
+// TestHostFilesHookRemovesTheResolverBackup: mmdebstrap copies the build
+// host's resolv.conf into the tree, and systemd-resolved's maintainer script
+// moves it to /etc/.resolv.conf.systemd-resolved.bak when it links its own.
+// The guest image built on two hosts differed in that one file, which held
+// each host's name servers and search domain. The hook that removes the
+// host's files removes it too, run here as mmdebstrap runs it, against a
+// root whose path is as hostile as a shell allows, and it does not fail on
+// an image without the package.
+func TestHostFilesHookRemovesTheResolverBackup(t *testing.T) {
+	var hook string
+	for _, candidate := range CustomizeHooks(sampleStage("/w/stage")) {
+		if strings.HasPrefix(candidate, `rm -f "$1/etc/resolv.conf"`) {
+			hook = candidate
+		}
+	}
+	if hook == "" {
+		t.Fatal("no hook removes the host's resolv.conf")
+	}
+	hostFiles := []string{"etc/resolv.conf", "etc/hostname", "etc/.resolv.conf.systemd-resolved.bak"}
+	for _, withBackup := range []bool{true, false} {
+		root := filepath.Join(t.TempDir(), "o'brien $(touch pwned) `touch pwned`")
+		if err := os.MkdirAll(filepath.Join(root, "etc"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		kept := filepath.Join(root, "etc", "hosts")
+		for _, name := range append([]string{"etc/hosts"}, hostFiles...) {
+			if !withBackup && name == hostFiles[2] {
+				continue
+			}
+			if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(name)), []byte("search corp.example\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		command := exec.Command("sh", "-c", hook, "exec", root)
+		command.Dir = t.TempDir()
+		if output, err := command.CombinedOutput(); err != nil {
+			t.Fatalf("running %q (backup there: %v): %v: %s", hook, withBackup, err, output)
+		}
+		for _, name := range hostFiles {
+			if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(name))); !os.IsNotExist(err) {
+				t.Errorf("%s is still in the image (backup there: %v): %v", name, withBackup, err)
+			}
+		}
+		if _, err := os.Stat(kept); err != nil {
+			t.Errorf("the hook removed more than the host's files: %v", err)
+		}
+		if left, err := os.ReadDir(command.Dir); err != nil || len(left) != 0 {
+			t.Errorf("the hook wrote into its working directory: %v, %v", left, err)
+		}
 	}
 }
 

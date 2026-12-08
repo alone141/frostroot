@@ -198,8 +198,10 @@ Hand-typed alternatives break in ways that are easy to miss:
   everything from the lock and never writes it: the frozen instant, the deb
   lines, apt's auto marks and the pip version.
 - Nothing the build only used stays in the image, whether pip's reports,
-  the wheels, `--ca-bundle` copies, the host's `resolv.conf` or the log the
-  finalize script's own dnf5 queries write. If you stage a new file, a hook
+  the wheels, `--ca-bundle` copies, the host's `resolv.conf`, the copy of it
+  systemd-resolved's maintainer script keeps
+  (`/etc/.resolv.conf.systemd-resolved.bak`), or the log the finalize
+  script's own dnf5 queries write. If you stage a new file, a hook
   or the finalize script must delete it, and `no-build-leaks` must still
   pass.
 - The host's environment must not change the result. mmdebstrap gets the

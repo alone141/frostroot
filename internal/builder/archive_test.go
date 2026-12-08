@@ -64,7 +64,7 @@ func todaysCommandLine(archiveURL string) []string {
 		"--customize-hook=upload '<work>/stage/sudoers' /etc/sudoers.d/90-frostroot",
 		"--customize-hook=upload '<work>/stage/sources.list' /etc/apt/sources.list",
 		`--customize-hook=script=$(cat '<work>/stage/provision.sh') && chroot "$1" /bin/sh -c "$script" frostroot-provision`,
-		`--customize-hook=rm -f "$1/etc/resolv.conf" "$1/etc/hostname"`,
+		`--customize-hook=rm -f "$1/etc/resolv.conf" "$1/etc/hostname" "$1/etc/.resolv.conf.systemd-resolved.bak"`,
 		"--customize-hook=copy-out /var/lib/apt/lists '<work>/stage'",
 		`--customize-hook=test -e "$1/var/lib/apt/extended_states" || touch "$1/var/lib/apt/extended_states"`,
 		"--customize-hook=download /var/lib/apt/extended_states '<work>/stage/extended-states'",

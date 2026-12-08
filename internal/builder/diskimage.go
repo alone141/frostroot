@@ -280,6 +280,9 @@ chmod 0600 {{.Netplan}}
 
 # The resolver is systemd-resolved's, where the WSL image has none.
 ln -sfn ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+# Its maintainer script kept the resolv.conf it found, which is the build
+# host's: its name servers and its search domain are not the image's.
+rm -f {{.ResolvedBackup}}
 
 # Enabled statically, under /usr/lib: a first boot re-applies presets.
 mkdir -p {{.UnitDir}}/multi-user.target.wants
@@ -302,6 +305,9 @@ type diskScriptValues struct {
 	Units       []string
 	PerMachine  []string
 	MachineID   string
+	// ResolvedBackup is where systemd-resolved keeps the resolv.conf it
+	// replaced.
+	ResolvedBackup string
 }
 
 // renderDiskScript renders the script the last disk hook runs.
@@ -319,6 +325,8 @@ func renderDiskScript(imageRecipe recipe.Recipe, release distro.Release) (string
 		Units:       units,
 		PerMachine:  diskPerMachineFiles,
 		MachineID:   diskMachineIDUninitial,
+
+		ResolvedBackup: resolvedBackupPath,
 	})
 	if err != nil {
 		return "", fmt.Errorf("rendering the disk script: %w", err)

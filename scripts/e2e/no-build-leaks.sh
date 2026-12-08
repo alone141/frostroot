@@ -69,6 +69,24 @@ else
 fi
 e2e_check "the whole image unpacked, the package database and all" test -s "$image/$packageDatabase"
 e2e_check "no file anywhere in the image names the build's work root" e2e_tree_lacks "$image" "$XDG_CACHE_HOME/frostroot"
+# mmdebstrap copies this host's resolv.conf in for the build, and a package's
+# script may keep a copy under another name, as systemd-resolved's does at
+# /etc/.resolv.conf.systemd-resolved.bak: that copy made one lock's disk
+# image another image on every host. So no file of the image, whatever its
+# name, may be this host's resolv.conf.
+hostResolver=$(readlink -f /etc/resolv.conf)
+hostResolverCopies=$LAB/host-resolver-copies
+: > "$hostResolverCopies"
+if [ -s "$hostResolver" ]; then
+	# find's own status is of no use here: it is non-zero for a directory
+	# of the image this user may not read, and what it printed still counts.
+	find "$image" -type f -size "$(stat -c %s "$hostResolver")c" -exec cmp -s {} "$hostResolver" \; -print > "$hostResolverCopies" 2> /dev/null || :
+fi
+e2e_check "no file in the image is this host's resolv.conf" test ! -s "$hostResolverCopies"
+if [ -s "$hostResolverCopies" ]; then
+	echo "  the copies:"
+	head -n 5 "$hostResolverCopies" | sed 's/^/        /'
+fi
 
 # Every online disk build draws a seed of its own, so two disks differ in
 # the seed and in what carries it: the locks' seed lines, and in the

@@ -112,7 +112,7 @@ func TestRenderDiskFiles(t *testing.T) {
 	if diskFileByPath(t, files, "/usr/lib/frostroot/set-password").content != setPasswordScript {
 		t.Error("the set-password program is not the script")
 	}
-	for _, want := range []string{"usermod -p '!unprovisioned' \"$user\"\n", "passwd -l root\n", "ln -sfn ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf\n", "printf '%s\\n' uninitialized > /etc/machine-id\n", "chmod 0600 /etc/netplan/50-frostroot.yaml\n", "ln -sfn ../frostroot-set-password.service /usr/lib/systemd/system/multi-user.target.wants/frostroot-set-password.service\n"} {
+	for _, want := range []string{"usermod -p '!unprovisioned' \"$user\"\n", "passwd -l root\n", "ln -sfn ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf\n", "rm -f /etc/.resolv.conf.systemd-resolved.bak\n", "printf '%s\\n' uninitialized > /etc/machine-id\n", "chmod 0600 /etc/netplan/50-frostroot.yaml\n", "ln -sfn ../frostroot-set-password.service /usr/lib/systemd/system/multi-user.target.wants/frostroot-set-password.service\n"} {
 		if !strings.Contains(script, want) {
 			t.Errorf("the disk script lacks %q:\n%s", want, script)
 		}
