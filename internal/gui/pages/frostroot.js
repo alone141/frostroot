@@ -587,7 +587,9 @@
             detail = image.problem;
         } else {
             detail = describeImage(image) + " · " + (image.built ? "built " + formatWhen(image.lockedAt) : "not built yet");
-            if (image.vendored) {
+            if (image.changed) {
+                tag = el("span", {className: "tag warn", text: "changed since built"});
+            } else if (image.vendored) {
                 tag = el("span", {className: "tag ok", text: "rebuildable offline"});
             } else if (image.built) {
                 tag = el("span", {className: "tag", text: "built"});
@@ -1194,8 +1196,113 @@
         return (written && written.problems || []).join("\n");
     }
 
+    // joinPath names a folder inside dir, with dir's own separator.
+    function joinPath(dir, name) {
+        var separator = String(dir).indexOf("\\") >= 0 ? "\\" : "/";
+        return String(dir).replace(/[\\/]+$/, "") + separator + name;
+    }
+
+    function checkFolder(dir) {
+        return api("GET", "/api/images/folder?dir=" + encode(dir)).then(function (answer) {
+            return answer.ok ? answer.body : {folder: dir, usable: false, problem: errorOf(answer)};
+        });
+    }
+
+    // folderChoice is where a new image is kept: a folder of its own under
+    // frostroot's, unless the person chooses one. A folder chosen must be
+    // new or empty; one that holds an image already is opened instead.
+    function folderChoice(model) {
+        var shown = el("span", {className: "small"});
+        var status = el("div");
+        function showChoice() {
+            shown.textContent = model.folder || "A new folder named after the image, in frostroot's own folder";
+        }
+        function useFolder(dir) {
+            model.folder = dir;
+            clear(status);
+            showChoice();
+        }
+        function offerOpen(check) {
+            status.appendChild(el("div", {className: "banner warn"}, [
+                el("strong", {text: "That folder already has an image."}),
+                stripped(check.problem),
+                actions([
+                    button("Open it", {onClick: function () {
+                        api("POST", "/api/images/open", {dir: check.folder}).then(function (answer) {
+                            if (!answer.ok) {
+                                clear(status);
+                                status.appendChild(banner("bad", "That folder cannot be opened.", errorOf(answer)));
+                                return;
+                            }
+                            loadImages().then(function () {
+                                window.location.hash = "#/image?dir=" + encode(check.folder);
+                            });
+                        });
+                    }}),
+                    button("Choose another folder", {onClick: choose})
+                ])
+            ]));
+        }
+        function choose() {
+            pick({title: "Where should the image live?", lead: "An image is a folder: its description, the list of exact versions, and the built file. Choose an empty folder, or one to make a new folder in. Keep it somewhere you back up, or in a git repository to share it.", folder: true}).then(function (dir) {
+                if (!dir) {
+                    return;
+                }
+                clear(status);
+                checkFolder(dir).then(function (check) {
+                    if (check.usable) {
+                        useFolder(check.folder);
+                        return;
+                    }
+                    if (check.hasImage) {
+                        offerOpen(check);
+                        return;
+                    }
+                    var name = String(model.values.image_name || "").trim();
+                    var inside = name ? joinPath(dir, name) : "";
+                    (inside ? checkFolder(inside) : Promise.resolve(null)).then(function (made) {
+                        if (made && made.usable) {
+                            status.appendChild(el("div", {className: "banner info"}, [
+                                el("strong", {text: "That folder holds other files."}),
+                                "frostroot can make a new folder for the image in it.",
+                                actions([
+                                    button("Use a new folder, " + name, {onClick: function () {
+                                        useFolder(made.folder);
+                                    }}),
+                                    button("Choose another folder", {onClick: choose})
+                                ])
+                            ]));
+                            return;
+                        }
+                        if (made && made.hasImage) {
+                            offerOpen(made);
+                            return;
+                        }
+                        status.appendChild(banner("bad", "That folder cannot take a new image.", stripped(check.problem)));
+                    });
+                });
+            });
+        }
+        showChoice();
+        return el("div", {className: "field"}, [
+            el("span", {className: "label", text: "Where it is kept"}),
+            el("div", {}, [shown, " "]),
+            actions([
+                button("Change…", {onClick: choose}),
+                button("Use frostroot's own folder", {onClick: function () {
+                    useFolder("");
+                }})
+            ]),
+            status
+        ]);
+    }
+
     function saveNew(model, andBuild) {
-        api("POST", "/api/images/new", {answers: answersOf(model)}).then(function (answer) {
+        var body = {answers: answersOf(model)};
+        if (model.folder) {
+            body.folder = model.folder;
+        }
+        api("POST", "/api/images/new", body).then(function (answer) {
             var written = answer.body || {};
             if (!written.wrote) {
                 clear(model.problems);
@@ -1221,25 +1328,22 @@
         });
     }
 
+    // saveEdit writes the answers, as edit does. Whether the image then
+    // changed since its last build is the server's to say, from the lock.
     function saveEdit(model) {
-        api("POST", "/api/form/check", {dir: model.dir, answers: answersOf(model)}).then(function (checked) {
-            var unchanged = checked.ok && checked.body.unchanged;
-            api("POST", "/api/images/write", {dir: model.dir, answers: answersOf(model)}).then(function (answer) {
-                var written = answer.body || {};
-                if (!written.wrote) {
-                    clear(model.problems);
-                    model.problems.appendChild(banner("bad", "Nothing was saved.", writtenProblems(written) || errorOf(answer)));
-                    model.problems.scrollIntoView();
-                    return;
-                }
-                if ((written.problems || []).length > 0) {
-                    setNotice("warn", "Saved, with something to look at.", writtenProblems(written));
-                }
-                loadImages().then(function () {
-                    var image = imageOf(model.dir);
-                    var flag = !unchanged && image && image.locked ? "&changed=1" : "";
-                    window.location.hash = "#/image?dir=" + encode(model.dir) + flag;
-                });
+        api("POST", "/api/images/write", {dir: model.dir, answers: answersOf(model)}).then(function (answer) {
+            var written = answer.body || {};
+            if (!written.wrote) {
+                clear(model.problems);
+                model.problems.appendChild(banner("bad", "Nothing was saved.", writtenProblems(written) || errorOf(answer)));
+                model.problems.scrollIntoView();
+                return;
+            }
+            if ((written.problems || []).length > 0) {
+                setNotice("warn", "Saved, with something to look at.", writtenProblems(written));
+            }
+            loadImages().then(function () {
+                window.location.hash = "#/image?dir=" + encode(model.dir);
             });
         });
     }
@@ -1290,6 +1394,10 @@
             }
             screen.appendChild(model.container);
             drawFields(model);
+            if (!editing) {
+                model.folder = "";
+                screen.appendChild(folderChoice(model));
+            }
             screen.appendChild(model.problems);
             screen.appendChild(model.preview);
             if (editing) {
@@ -1355,7 +1463,6 @@
     screens["image"] = function (params) {
         var current = newRender();
         var dir = params.get("dir") || "";
-        var changedSince = params.get("changed") === "1";
         Promise.all([
             api("GET", "/api/image?dir=" + encode(dir)),
             api("GET", "/api/form?dir=" + encode(dir)),
@@ -1395,8 +1502,10 @@
                 lead += " · rebuildable offline";
             }
             screen.appendChild(paragraph(lead, "lead"));
-            if (changedSince && image.locked) {
-                screen.appendChild(banner("warn", "Changed since the last build.", "Build it to get the changes; the next build downloads what it needs again."));
+            var changedSince = !!image.changed;
+            if (changedSince) {
+                screen.appendChild(banner("warn", "Changed since the last build.", "Build it to get the changes; the next build downloads what it needs again. An exact rebuild would refuse the changed description."));
+                screen.appendChild(fold("What frostroot said", "", [logBlock(stripped(image.changedBecause))]));
             }
             var user = values.user_name ? values.user_name + (values.sudo ? ", with passwordless sudo" : ", without sudo") : "";
             var packages = packagesOf(values);
@@ -1415,7 +1524,7 @@
                 user ? ["User", user] : null,
                 ["Packages", packages.length ? packages.join(", ") : "none"],
                 built,
-                image.vendored ? ["Offline copy", "every package, in the image's folder"] : null
+                image.vendored ? ["Offline copy", "every package" + (image.vendoredBytes ? ", " + formatBytes(image.vendoredBytes) : "") + ", in the image's folder"] : null
             ]));
             var importable = onWindows() && image.target !== "disk" && image.built;
             var buttons = [];
@@ -2085,6 +2194,16 @@
                 certificateFix(job, status);
             }}), tryAgain(job, false)]));
             screen.appendChild(status);
+            if (job.name === "guest-fetch") {
+                // guest fetch --insecure: only for the guest image, whose
+                // pinned checksum decides what is kept; never for a build.
+                screen.appendChild(fold("I can't get the certificate", "", [
+                    paragraph("You can download the guest image without checking the connection. The image itself is still checked against the checksum this frostroot expects, so a changed image is refused either way. Builds will still need the certificate later, to reach Ubuntu's sources over secure connections.", "small"),
+                    button("Download without checking the connection", {onClick: function () {
+                        startJob("/api/jobs/guest-fetch", {insecure: true});
+                    }})
+                ]));
+            }
             screen.appendChild(whatFrostrootSaid(failure));
             return;
         case "in-guest":
@@ -2193,7 +2312,9 @@
             clear(screen);
             showNotice(screen);
             screen.appendChild(el("h1", {text: "Get the guest image"}));
-            screen.appendChild(paragraph("The guest image is the Linux machine frostroot builds in. It is checked against the checksum this version of frostroot expects, so a broken or altered download is never used.", "lead"));
+            var readiness = state.readiness || {};
+            var sizes = readiness.guestDownloadBytes && readiness.guestDiskBytes ? " It is " + formatBytes(readiness.guestDownloadBytes) + " to download and takes " + formatBytes(readiness.guestDiskBytes) + " on this PC." : "";
+            screen.appendChild(paragraph("The guest image is the Linux machine frostroot builds in." + sizes + " It is checked against the checksum this version of frostroot expects, so a broken or altered download is never used.", "lead"));
             var busy = jobRunning();
             if (busy) {
                 screen.appendChild(jobBanner());
@@ -2230,15 +2351,74 @@
             screen.appendChild(el("h1", {text: "Import " + name + " into WSL"}));
             screen.appendChild(el("p", {className: "lead"}, values.user_name ? ["It appears in WSL under this name, and starts as ", el("b", {text: values.user_name}), "."] : ["It appears in WSL under this name."]));
             var input = el("input", {type: "text", id: "wsl_name", value: name});
-            screen.appendChild(el("div", {className: "field"}, [el("label", {htmlFor: "wsl_name", text: "Name in WSL"}), input]));
-            var busy = jobRunning();
-            screen.appendChild(actions([
-                button("Import", {primary: true, big: true, disabled: busy, onClick: function () {
-                    startJob("/api/jobs/import", {dir: dir, name: input.value.trim()});
-                }}),
-                button("Not now", {href: "#/image?dir=" + encode(dir)})
+            var nameStatus = el("div", {className: "small"});
+            screen.appendChild(el("div", {className: "field"}, [el("label", {htmlFor: "wsl_name", text: "Name in WSL"}), input, nameStatus]));
+            var installDir = "";
+            var whereShown = el("span", {className: "small"});
+            function showWhere() {
+                whereShown.textContent = installDir || "A new folder named after it, in frostroot's own folder in your user folder.";
+            }
+            showWhere();
+            screen.appendChild(fold("Where its files go", "", [
+                paragraph("WSL keeps the Linux files in one folder; it must be new or empty.", "small muted"),
+                el("div", {}, [whereShown]),
+                actions([
+                    button("Choose a folder…", {onClick: function () {
+                        pick({title: "Where its files go", lead: "Choose an empty folder. WSL keeps the Linux files there.", folder: true}).then(function (picked) {
+                            if (picked) {
+                                installDir = picked;
+                                showWhere();
+                            }
+                        });
+                    }}),
+                    button("Use frostroot's own folder", {onClick: function () {
+                        installDir = "";
+                        showWhere();
+                    }})
+                ])
             ]));
-            screen.appendChild(paragraph("Its files go in your user folder. A name WSL already has is refused, and nothing is changed.", "small muted"));
+            var busy = jobRunning();
+            var importButton = button("Import", {primary: true, big: true, disabled: busy, onClick: function () {
+                var body = {dir: dir, name: input.value.trim()};
+                if (installDir) {
+                    body.installDir = installDir;
+                }
+                startJob("/api/jobs/import", body);
+            }});
+            screen.appendChild(actions([importButton, button("Not now", {href: "#/image?dir=" + encode(dir)})]));
+            screen.appendChild(paragraph("A name WSL already has is refused, and nothing is changed.", "small muted"));
+            // checkName asks import's own check whether the name is free,
+            // before the button is pressed.
+            var checkTimer = null;
+            function checkName() {
+                var asked = input.value.trim();
+                api("GET", "/api/import/name?name=" + encode(asked)).then(function (answer) {
+                    if (input.value.trim() !== asked || !document.body.contains(nameStatus)) {
+                        return;
+                    }
+                    clear(nameStatus);
+                    var check = answer.ok ? answer.body : {offered: true, free: false, problem: errorOf(answer)};
+                    importButton.disabled = busy || !check.free;
+                    if (check.free) {
+                        return;
+                    }
+                    nameStatus.appendChild(el("span", {className: "bad-text", text: stripped(check.problem) + " "}));
+                    if (check.suggestion) {
+                        nameStatus.appendChild(el("span", {}, ["Use ", el("a", {href: "#", text: check.suggestion, onClick: function (event) {
+                            event.preventDefault();
+                            input.value = check.suggestion;
+                            checkName();
+                        }}), ", or choose another name."]));
+                    }
+                });
+            }
+            input.addEventListener("input", function () {
+                if (checkTimer) {
+                    window.clearTimeout(checkTimer);
+                }
+                checkTimer = window.setTimeout(checkName, 300);
+            });
+            checkName();
         });
     };
 

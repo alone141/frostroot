@@ -132,6 +132,25 @@ func VerifyPool(ctx context.Context, recipeDir string, imageRecipe recipe.Recipe
 	return verifyPool(ctx, plan, discardProgress{})
 }
 
+// CheckLockMatches reports whether the lock in recipeDir still describes
+// imageRecipe, as build --offline checks it before any work, by the same
+// function: nil when it does, an error wrapping ErrLockMismatch, naming
+// what changed, when the recipe changed since the lock was written, and
+// the error an offline build would refuse with otherwise (ErrNoLock, a lock
+// that does not load). It reads the recipe directory and changes nothing,
+// and does not look at the pool, which VerifyPool checks.
+func CheckLockMatches(recipeDir string, imageRecipe recipe.Recipe) error {
+	family, err := distro.FamilyOf(imageRecipe.Image.Distro)
+	if err != nil {
+		return err
+	}
+	if err := checkFamilyTarget(family, imageRecipe); err != nil {
+		return err
+	}
+	_, err = planOfflineOf(recipeDir, imageRecipe, family)
+	return err
+}
+
 // planOfflineOf plans the offline build of imageRecipe, of family, in
 // recipeDir.
 func planOfflineOf(recipeDir string, imageRecipe recipe.Recipe, family distro.Family) (*offlinePlan, error) {

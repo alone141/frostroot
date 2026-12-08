@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"slices"
 
 	"frostroot/internal/form"
@@ -262,13 +263,20 @@ func (s *Server) checkAnswers(w http.ResponseWriter, r *http.Request) {
 }
 
 // newImage answers POST /api/images/new: a new image folder, named after
-// the image, with the recipe the answers make.
+// the image under the data directory, or the folder the picker chose, with
+// the recipe the answers make.
 func (s *Server) newImage(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Answers map[string]json.RawMessage `json:"answers"`
+		// Folder is the folder chosen for the image, "" for the default.
+		Folder string `json:"folder"`
 	}
 	if err := readJSON(w, r, &request); err != nil {
 		s.writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if request.Folder != "" && !filepath.IsAbs(request.Folder) {
+		s.writeError(w, http.StatusBadRequest, "the folder is not an absolute path")
 		return
 	}
 	questions, err := s.options.Commands.Form("")
@@ -281,7 +289,25 @@ func (s *Server) newImage(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	s.writeAnswers(w, r, "", answers)
+	if request.Folder == "" {
+		s.writeAnswers(w, r, "", answers)
+		return
+	}
+	written, err := s.options.Commands.WriteNewImage(r.Context(), filepath.Clean(request.Folder), answers)
+	s.answerWritten(w, written, err)
+}
+
+// answerWritten answers with what a write did, or why it could not.
+func (s *Server) answerWritten(w http.ResponseWriter, written Written, err error) {
+	if err != nil {
+		s.writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	status := http.StatusOK
+	if !written.Wrote {
+		status = http.StatusUnprocessableEntity
+	}
+	s.writeJSON(w, status, written)
 }
 
 // writeImage answers POST /api/images/write: the recipe of an image the
@@ -299,15 +325,7 @@ func (s *Server) writeImage(w http.ResponseWriter, r *http.Request) {
 // another image runs, and build holds its own recipe directory.
 func (s *Server) writeAnswers(w http.ResponseWriter, r *http.Request, dir string, answers form.Values) {
 	written, err := s.options.Commands.WriteAnswers(r.Context(), dir, answers)
-	if err != nil {
-		s.writeError(w, http.StatusUnprocessableEntity, err.Error())
-		return
-	}
-	status := http.StatusOK
-	if !written.Wrote {
-		status = http.StatusUnprocessableEntity
-	}
-	s.writeJSON(w, status, written)
+	s.answerWritten(w, written, err)
 }
 
 // defaultSearchLimit and maxSearchLimit bound how many matches a search

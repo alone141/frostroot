@@ -483,3 +483,28 @@ func TestVerifyPoolChecksTheLockFirst(t *testing.T) {
 		t.Errorf("VerifyPool with a canceled context = %v, want context.Canceled", err)
 	}
 }
+
+// TestCheckLockMatches: the lock of a recipe as it was built matches; one
+// whose recipe gained a package since is ErrLockMismatch, naming it, as
+// build --offline refuses it; and with no lock it is ErrNoLock.
+func TestCheckLockMatches(t *testing.T) {
+	for name, imageRecipe := range map[string]recipe.Recipe{"ubuntu": sampleRecipe(), "fedora": sampleFedoraRecipe()} {
+		t.Run(name, func(t *testing.T) {
+			recipeDir := writeInputsRecipeDir(t, []byte("# the recipe\n"), imageRecipe)
+			if err := CheckLockMatches(recipeDir, imageRecipe); !errors.Is(err, ErrNoLock) {
+				t.Errorf("CheckLockMatches without a lock = %v, want ErrNoLock", err)
+			}
+			lock, _ := matchingLock(t, recipeDir, imageRecipe)
+			saveInputsLock(t, recipeDir, lock)
+			if err := CheckLockMatches(recipeDir, imageRecipe); err != nil {
+				t.Fatalf("CheckLockMatches of the recipe the lock was made from = %v, want nil", err)
+			}
+			changed := imageRecipe
+			changed.Packages.Include = append(slices.Clone(imageRecipe.Packages.Include), "htop")
+			err := CheckLockMatches(recipeDir, changed)
+			if !errors.Is(err, ErrLockMismatch) || !strings.Contains(err.Error(), "htop") {
+				t.Errorf("CheckLockMatches of a recipe that gained htop = %v, want ErrLockMismatch naming it", err)
+			}
+		})
+	}
+}
