@@ -24,13 +24,16 @@ import (
 const importUsageText = `usage: frostroot import NAME INSTALL-DIR TARBALL
 
 Register TARBALL, a .tar.gz that frostroot build wrote, as the WSL
-distribution NAME, with its file system in INSTALL-DIR: what
-wsl --import NAME INSTALL-DIR TARBALL does, for a Windows without
-wsl --import (Windows 10 before version 1903, or a machine with only WSL 1).
-Run it there as the Windows binary, frostroot-windows-amd64.exe, from
-PowerShell or cmd and not from a shell inside a WSL distribution, which such
-a Windows starts no other distribution from; it needs no administrator.
-Never prompts.
+distribution NAME, with its file system in INSTALL-DIR, as
+wsl --import NAME INSTALL-DIR TARBALL does. It is needed where there is no
+wsl --import: Windows 10 before version 1903, or a machine with only WSL 1.
+Elsewhere it gives what wsl --import gives: on Windows 11, with 24.04 and
+26.04 images, both register a WSL 2 distribution whose default user is the
+one the image's wsl.conf names, with systemd as process 1. Run it as the
+Windows binary, frostroot-windows-amd64.exe, from PowerShell or cmd; on
+Windows 10 before version 1903 not from a shell inside a WSL distribution,
+which such a Windows starts no other distribution from. It needs no
+administrator. Never prompts.
 
 INSTALL-DIR must not exist yet, or be empty, and the directory it goes in
 must exist. import writes a copy of TARBALL beside INSTALL-DIR without the
@@ -39,8 +42,8 @@ which WSL 1 refuses; nothing else in it changes. Windows puts the file
 system beside the program that registers it, so import runs a copy of
 itself from INSTALL-DIR to register that copy, and removes both afterwards.
 It then makes the user the image's /etc/wsl.conf names the default, which
-this Windows does not read from the file itself; with none, root stays the
-default. Start the distribution with: wsl -d NAME
+Windows 10 before version 1903 does not read from the file itself; with
+none, root stays the default. Start the distribution with: wsl -d NAME
 
 A failed or interrupted import leaves nothing registered, and removes
 INSTALL-DIR if it made it.
