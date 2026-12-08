@@ -16,16 +16,19 @@
 #   binaries      frostroot-linux-amd64, then frostroot.exe with its
 #                 SHA-256 compiled in, as release.yml builds them, into
 #                 $RUNNER_TEMP/frostroot
-#   qemu          QEMU 11.1.0 for Windows, the installer README's "On
-#                 Windows" names, checked against the SHA-512 pinned below
-#                 and unpacked with 7-Zip into $RUNNER_TEMP/qemu
+#   qemu          the whole of the QEMU for Windows installer pinned in
+#                 internal/vm/qemupin.go, checked against its SHA-512 and
+#                 unpacked with 7-Zip into $RUNNER_TEMP/qemu, by
+#                 scripts/qemu-bundle.sh --full
 #   guest         frostroot.exe guest fetch --from the .img.gz the
 #                 guest-image job built, under $RUNNER_TEMP/guest
 #   scenario      scripts/e2e/ci-report.sh run LABEL NAME with
 #                 E2E_FROSTROOT naming frostroot.exe, and with --qemu
 #                 FROSTROOT_QEMU naming $RUNNER_TEMP/qemu
-#   qemu-beside   one small online build by frostroot.exe with QEMU only in
-#                 a qemu folder beside it and FROSTROOT_QEMU unset
+#   qemu-beside   the Windows zip at $RUNNER_TEMP/zip, made as the
+#                 release makes it, unzipped into an empty directory, and
+#                 one small online build by its frostroot.exe with QEMU only
+#                 in the zip's qemu folder and FROSTROOT_QEMU unset
 #   import-boot   import-boot of each tarball under $RUNNER_TEMP/tarballs,
 #                 where this runner has WSL; where it has none, a SKIP is
 #                 the one allowed and is reported as not run
@@ -55,18 +58,6 @@ report=$here/ci-report.sh
 bin=$temp/frostroot
 qemuDir=$temp/qemu
 
-# QEMU 11.1.0 for 64-bit Windows, the build qemu.weilnetz.de's history
-# calls "2026-08-11: New QEMU installer (11.1.0)", in its 2026/ folder (the
-# top level holds 12.0 release candidates). The SHA-512 is the one the site
-# publishes beside it, https://qemu.weilnetz.de/w64/2026/qemu-w64-setup-20260811.sha512,
-# as read on 2026-12-08:
-#   5bcf9eed634e8575a37b74f445af41a2fe4106da512d0c30c368301d4c105037fdfab40a5287367a28a957624cddebbc8c07e16c88ab6634f554cdf3d16bf543  qemu-w64-setup-20260811.exe
-# The installer is checked against this pin, and the site's file against it
-# too, so that a file replaced there is noticed rather than trusted.
-qemuInstaller=qemu-w64-setup-20260811.exe
-qemuURL=https://qemu.weilnetz.de/w64/2026/$qemuInstaller
-qemuSHA512=5bcf9eed634e8575a37b74f445af41a2fe4106da512d0c30c368301d4c105037fdfab40a5287367a28a957624cddebbc8c07e16c88ab6634f554cdf3d16bf543
-
 say() { echo "ci-windows.sh: $*"; }
 fail() {
 	echo "ci-windows.sh: $*" >&2
@@ -89,26 +80,7 @@ build_binaries() {
 }
 
 install_qemu() {
-	local download=$temp/qemu-download sevenZip published actual
-	mkdir -p "$download" || fail "cannot make $download"
-	curl -fsSL --retry 3 -o "$download/$qemuInstaller" "$qemuURL" || fail "could not download $qemuURL"
-	curl -fsSL --retry 3 -o "$download/${qemuInstaller%.exe}.sha512" "${qemuURL%.exe}.sha512" || fail "could not download ${qemuURL%.exe}.sha512"
-	published=$(cut -d' ' -f1 "$download/${qemuInstaller%.exe}.sha512" | tr -d '\r')
-	[ "$published" = "$qemuSHA512" ] || fail "the site's ${qemuInstaller%.exe}.sha512 says $published, not the $qemuSHA512 pinned here"
-	actual=$(sha512sum "$download/$qemuInstaller" | cut -d' ' -f1)
-	[ "$actual" = "$qemuSHA512" ] || fail "$qemuInstaller has SHA-512 $actual, not the $qemuSHA512 pinned here"
-	say "$qemuInstaller: SHA-512 as pinned, $(wc -c < "$download/$qemuInstaller") bytes"
-	sevenZip=$(command -v 7z || true)
-	[ -n "$sevenZip" ] || sevenZip="/c/Program Files/7-Zip/7z.exe"
-	[ -x "$sevenZip" ] || fail "no 7-Zip on PATH or in C:\\Program Files\\7-Zip"
-	"$sevenZip" x -y "-o$(cygpath -w "$qemuDir")" "$(cygpath -w "$download/$qemuInstaller")" > "$download/7z.log" ||
-		fail "7-Zip could not unpack $qemuInstaller: $(tail -n 5 "$download/7z.log")"
-	if [ ! -f "$qemuDir/qemu-system-x86_64.exe" ]; then
-		fail "no qemu-system-x86_64.exe at the top of what 7-Zip unpacked; it holds $(find "$qemuDir" -maxdepth 2 -name 'qemu-system-x86_64*' | head -n 3)"
-	fi
-	"$qemuDir/qemu-system-x86_64.exe" --version | tr -d '\r' | head -n 1 > "$download/version.txt"
-	cat "$download/version.txt"
-	grep -q 'version 11\.1\.0' "$download/version.txt" || fail "this QEMU is not 11.1.0"
+	"$repo/scripts/qemu-bundle.sh" --full "$temp" || fail "scripts/qemu-bundle.sh --full failed"
 }
 
 fetch_guest() {
@@ -132,13 +104,55 @@ run_scenario() {
 	exec "$report" run "$1" "$2"
 }
 
+# missing_dlls DIR prints each DLL that a program or DLL in DIR imports and
+# that is neither in DIR nor in Windows' System32, as "FILE imports NAME".
+missing_dlls() {
+	local file name system32
+	system32=$(cygpath -u "${SYSTEMROOT:-C:\\Windows}")/System32
+	for file in "$1"/*.exe "$1"/*.dll; do
+		python -I "$(cygpath -w "$repo/scripts/pe-imports.py")" "$(cygpath -w "$file")" | tr -d '\r' |
+			while IFS= read -r name; do
+				case "$name" in
+				api-ms-win-* | ext-ms-* | API-MS-WIN-*) continue ;;
+				esac
+				# Windows' file names ignore case, and so does -e here.
+				[ -e "$1/$name" ] || [ -e "$system32/$name" ] || echo "${file##*/} imports $name"
+			done
+	done
+}
+
 qemu_beside() {
-	local label="build with QEMU beside frostroot.exe" dir=$temp/beside status output
+	local label="build from the unzipped Windows zip, with its own QEMU" dir=$temp/beside zip status output missing program line
 	rm -rf "$dir"
 	mkdir -p "$dir/recipe" || fail "cannot make $dir"
-	cp "$bin/frostroot.exe" "$bin/frostroot-linux-amd64" "$dir/" || fail "cannot copy the binaries"
-	cp -R "$qemuDir" "$dir/qemu" || fail "cannot copy QEMU beside them"
+	zip=$temp/zip/frostroot-windows-amd64.zip
+	if [ ! -f "$zip" ]; then
+		"$report" record "$label" FAIL "no $zip: the windows-zip job made none"
+		return 1
+	fi
+	# Unzipped as a person's PowerShell does it, into an empty directory.
+	if ! powershell.exe -NoProfile -NonInteractive -Command "Expand-Archive -LiteralPath '$(cygpath -w "$zip")' -DestinationPath '$(cygpath -w "$dir/unzipped")'"; then
+		"$report" record "$label" FAIL "Expand-Archive could not unzip $zip"
+		return 1
+	fi
+	say "the zip holds $(find "$dir/unzipped" -type f | wc -l) files, $(du -sk "$dir/unzipped" | cut -f1) KiB unzipped"
 	unset FROSTROOT_QEMU
+	# A DLL the zip lacks stops a program before it says a word, so the
+	# import tables name it first.
+	missing=$(missing_dlls "$dir/unzipped/qemu")
+	if [ -n "$missing" ]; then
+		mapfile -t lines <<< "$missing"
+		"$report" record "$label" FAIL "FAIL: the zip's qemu folder lacks DLLs its programs import" "${lines[@]}"
+		return 1
+	fi
+	for program in qemu-system-x86_64 qemu-img; do
+		if ! line=$("$dir/unzipped/qemu/$program.exe" --version 2>&1); then
+			"$report" record "$label" FAIL "FAIL: the zip's qemu/$program.exe --version failed: $(printf '%s' "$line" | tr -d '\r' | tail -n 3)"
+			return 1
+		fi
+		line=$(printf '%s\n' "$line" | tr -d '\r' | sed -n 1p)
+		say "$program: $line"
+	done
 	# Nowhere else frostroot.exe looks may hold a QEMU, or the build would
 	# prove nothing of the folder beside it.
 	if command -v qemu-system-x86_64.exe > /dev/null 2>&1 || [ -e "/c/Program Files/qemu/qemu-system-x86_64.exe" ]; then
@@ -167,14 +181,14 @@ timezone = "UTC"
 include = ["git"]
 EOF
 	output=$dir/recipe/dist/e2e-beside-ubuntu-24.04-amd64.tar.gz
-	say "frostroot.exe build in $dir/recipe, QEMU only in $dir/qemu"
-	(cd "$dir/recipe" && FROSTROOT_VM_BOOT_TIMEOUT=20m "$dir/frostroot.exe" build --plain) < /dev/null > "$dir/build.out" 2> "$dir/build.err"
+	say "the zip's frostroot.exe build in $dir/recipe, QEMU only in $dir/unzipped/qemu"
+	(cd "$dir/recipe" && FROSTROOT_VM_BOOT_TIMEOUT=20m "$dir/unzipped/frostroot.exe" build --plain) < /dev/null > "$dir/build.out" 2> "$dir/build.err"
 	status=$?
 	tail -n 20 "$dir/build.err"
 	mkdir -p "$E2E_CI_OUT/files/qemu-beside"
 	cp "$dir/build.out" "$dir/build.err" "$E2E_CI_OUT/files/qemu-beside/"
 	if [ "$status" -eq 0 ] && [ -s "$output" ] && [ -s "$dir/recipe/frostroot.lock" ]; then
-		"$report" record "$label" PASS "PASS: built $(basename "$output"), $(sha256sum "$output" | cut -d' ' -f1), with QEMU found in the qemu folder beside frostroot.exe and FROSTROOT_QEMU unset"
+		"$report" record "$label" PASS "PASS: built $(basename "$output"), $(sha256sum "$output" | cut -d' ' -f1), with the zip's frostroot.exe and QEMU found in its qemu folder, FROSTROOT_QEMU unset"
 		return 0
 	fi
 	mapfile -t lines < <(tail -n 8 "$dir/build.err" | tr -d '\r')
@@ -245,7 +259,8 @@ gather() {
 ' 2> /dev/null | sort -rn | head -n 4 | cut -d' ' -f2- |
 		while IFS= read -r file; do
 			printf '::warning title=%s::%s
-' "the end of ${file#"$logs"/}" 				"$(tail -c 6000 "$file" | tr -d '' | tail -n 45 | sed -e 's/%/%25/g' | awk 'BEGIN { ORS = "%0A" } { print }')"
+' "the end of ${file#"$logs"/}" 				"$(tail -c 6000 "$file" | tr -d '
+' | tail -n 45 | sed -e 's/%/%25/g' | awk 'BEGIN { ORS = "%0A" } { print }')"
 		done
 	return 0
 }
