@@ -105,9 +105,9 @@ size and the target of a hardlink, and the Windows half passes when its
 own listing is that one, printing both checksums and whether they match.
 Contents are not compared by the scenario.
 
-With CI on, the Linux half can run there; the Windows half stays by hand
-until a runner can boot the guest. While CI is off, both run by hand, and
-the pull request says they ran and names both checksums.
+The e2e workflow (below) runs both halves, the Ubuntu tarball's, on hosted
+runners; Fedora's and a disk's still run by hand, and a pull request says
+they ran and names both checksums.
 
 `import-boot` runs in Git Bash too, for a reason of its own: it does not
 run in WSL on the machines it is for. Windows 10 before version 1903 starts no distribution from

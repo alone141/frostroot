@@ -1,0 +1,612 @@
+name: E2E
+
+# The end-to-end scenarios of scripts/e2e, run for real on hosted runners,
+# so that nobody has to run a scenario or click through a page by hand:
+# every Linux scenario in each environment AGENTS.md asks for, the guest
+# image rebuilt against its pin on a second host, the pages driven in
+# Chromium and Firefox, and the Windows binary through builds in its
+# guest, the double-click, the timezone, the certificate store and import.
+#
+# Results are read through the API, not the logs: each run writes its
+# verdict and FAIL lines to annotations and the job summary
+# (scripts/e2e/ci-report.sh), and a small result file the report job puts
+# into one table. A run that fails uploads its lab's small text files.
+#
+# Not on pull requests: these take hours. A push to a test/ branch runs
+# them on that commit, as does "Run workflow", and they run weekly on
+# master.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["test/**"]
+  schedule:
+    - cron: "23 2 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: ${{ matrix.label }}
+    # Ubuntu 24.04 by name, as CI's integration job: mkosi 20.2, the one a
+    # Fedora build knows, and the host frostroot is built for.
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: harness, label: harness, scenario: harness, timeout: 15 }
+          - { id: failed-build, label: failed-build, scenario: failed-build, timeout: 45 }
+          - { id: tui, label: tui, scenario: tui, timeout: 45 }
+          - { id: pip-trust, label: pip-trust, scenario: pip-trust, timeout: 30 }
+          - { id: apt-trust, label: apt-trust, scenario: apt-trust, timeout: 60 }
+          - { id: capture-roundtrip, label: capture-roundtrip, scenario: capture-roundtrip, timeout: 60, tarball: "24.04" }
+          - { id: no-build-leaks, label: no-build-leaks, scenario: no-build-leaks, timeout: 90 }
+          - { id: offline-identical, label: offline-identical, scenario: offline-identical, timeout: 150 }
+          - { id: certificates, label: certificates, scenario: certificates, timeout: 150 }
+          - { id: insecure, label: insecure, scenario: insecure, timeout: 120 }
+          - { id: mirror, label: mirror, scenario: mirror, timeout: 180 }
+          - { id: gui, label: gui, scenario: gui, timeout: 150 }
+          - { id: offline-identical-26.04, label: "offline-identical E2E_RELEASE=26.04", scenario: offline-identical, release: "26.04", timeout: 150 }
+          - { id: no-build-leaks-26.04, label: "no-build-leaks E2E_RELEASE=26.04", scenario: no-build-leaks, release: "26.04", timeout: 90 }
+          - { id: capture-roundtrip-26.04, label: "capture-roundtrip E2E_RELEASE=26.04", scenario: capture-roundtrip, release: "26.04", timeout: 60, tarball: "26.04" }
+          - { id: failed-build-fedora, label: "failed-build E2E_DISTRO=fedora", scenario: failed-build, distro: fedora, timeout: 45 }
+          - { id: tui-fedora, label: "tui E2E_DISTRO=fedora", scenario: tui, distro: fedora, timeout: 45 }
+          - { id: no-build-leaks-fedora, label: "no-build-leaks E2E_DISTRO=fedora", scenario: no-build-leaks, distro: fedora, timeout: 60 }
+          - { id: offline-identical-fedora, label: "offline-identical E2E_DISTRO=fedora", scenario: offline-identical, distro: fedora, timeout: 90 }
+          - { id: failed-build-disk, label: "failed-build E2E_TARGET=disk", scenario: failed-build, target: disk, timeout: 60 }
+          - { id: no-build-leaks-disk, label: "no-build-leaks E2E_TARGET=disk", scenario: no-build-leaks, target: disk, timeout: 150 }
+          - { id: offline-identical-disk, label: "offline-identical E2E_TARGET=disk", scenario: offline-identical, target: disk, timeout: 240 }
+          - { id: disk-boot, label: disk-boot, scenario: disk-boot, timeout: 120 }
+    env:
+      FROSTROOT_E2E_ROOT: /var/tmp/frostroot-e2e
+      E2E_RELEASE: ${{ matrix.release }}
+      E2E_DISTRO: ${{ matrix.distro }}
+      E2E_TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      # What CI's integration job installs, and what the scenarios' needs:
+      # headers name: apt-ftparchive, gpg and openssl for mirror and the
+      # trust scenarios; QEMU, OVMF and Python for disk-boot; the host's
+      # e2fsprogs, util-linux, fdisk, dosfstools and mtools to read a disk.
+      - name: Install what the scenarios need
+        id: install
+        run: |
+          scripts/e2e/ci-report.sh step "apt-get update" sudo apt-get update
+          scripts/e2e/ci-report.sh step "apt-get install" sudo apt-get install -y --no-install-recommends \
+            mmdebstrap ubuntu-keyring mkosi dnf rpm createrepo-c bubblewrap uidmap \
+            apt-utils gpg openssl python3 curl \
+            qemu-system-x86 qemu-utils ovmf \
+            e2fsprogs util-linux fdisk dosfstools mtools
+      # mmdebstrap's, mkosi's and the disk tools' user namespaces, which
+      # Ubuntu's kernels allow only a program with an AppArmor profile: the
+      # runner is made like WSL, as CI's integration job and release.yml's
+      # guest job do, with the subordinate ids unshare --map-auto maps.
+      - name: Let the builds use their user namespaces, as under WSL
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          user=$(id -un)
+          if ! grep -q "^$user:" /etc/subuid || ! grep -q "^$user:" /etc/subgid; then
+            sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 "$user"
+          fi
+          grep "^$user:" /etc/subuid /etc/subgid
+      # /dev/kvm is there on these runners but not the runner user's; the
+      # rule GitHub documents opens it, so that disk-boot's QEMU uses KVM.
+      - name: Open /dev/kvm to the runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm || echo "::warning title=no /dev/kvm::disk-boot runs QEMU without KVM"
+      # The pools, the builds' work directories and the disk images take
+      # more than a runner has free; the toolchains no scenario uses make
+      # the room.
+      - name: Make room under /var/tmp
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /var/tmp
+      - name: Run ${{ matrix.label }}
+        env:
+          LABEL: ${{ matrix.label }}
+          SCENARIO: ${{ matrix.scenario }}
+        run: scripts/e2e/ci-report.sh run "$LABEL" "$SCENARIO"
+      # import-boot on Windows takes this tarball: capture-roundtrip's recipe
+      # is e2e_recipe's, the user student, git among its packages.
+      - name: Keep the tarball for import-boot
+        if: success() && matrix.tarball != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-tarball-${{ matrix.tarball }}
+          path: /var/tmp/frostroot-e2e/capture-roundtrip/lab/dist/e2e-capture-ubuntu-${{ matrix.tarball }}-amd64.tar.gz
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+      - name: Say where a failure before the scenario was
+        if: failure()
+        env:
+          LABEL: ${{ matrix.label }}
+          OUTCOMES: "install=${{ steps.install.outcome }}"
+        run: |
+          [ -n "$(ls /var/tmp/frostroot-e2e/ci/results 2> /dev/null)" ] ||
+            scripts/e2e/ci-report.sh record "$LABEL" FAIL "the job failed before the scenario reported: $OUTCOMES; the first failed step's annotation says why" || true
+      - name: Keep the result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-result-${{ matrix.id }}
+          path: /var/tmp/frostroot-e2e/ci/results/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Keep the lab's logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-files-${{ matrix.id }}
+          path: /var/tmp/frostroot-e2e/ci/files/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  cross-host-linux:
+    # The Linux half of cross-host-identical: an online build, vendor and an
+    # offline build of an Ubuntu tarball, whose recipe, lock, pool and
+    # SHA-256 the Windows half rebuilds in its guest.
+    name: cross-host-identical (Linux half)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      FROSTROOT_E2E_ROOT: /var/tmp/frostroot-e2e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Install mmdebstrap
+        id: install
+        run: |
+          scripts/e2e/ci-report.sh step "apt-get update" sudo apt-get update
+          scripts/e2e/ci-report.sh step "apt-get install" sudo apt-get install -y --no-install-recommends mmdebstrap ubuntu-keyring bubblewrap uidmap
+      - name: Let the builds use their user namespaces, as under WSL
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          user=$(id -un)
+          if ! grep -q "^$user:" /etc/subuid || ! grep -q "^$user:" /etc/subgid; then
+            sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 "$user"
+          fi
+      - name: Run cross-host-identical's Linux half
+        run: scripts/e2e/ci-report.sh run "cross-host-identical (Linux half)" cross-host-identical
+      - name: Carry its directory to the Windows half
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-carry
+          path: /var/tmp/frostroot-e2e/cross-host-identical/carry/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Say where a failure before the scenario was
+        if: failure()
+        env:
+          OUTCOMES: "install=${{ steps.install.outcome }}"
+        run: |
+          [ -n "$(ls /var/tmp/frostroot-e2e/ci/results 2> /dev/null)" ] ||
+            scripts/e2e/ci-report.sh record "cross-host-identical (Linux half)" FAIL "the job failed before the scenario reported: $OUTCOMES" || true
+      - name: Keep the result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-result-cross-host-linux
+          path: /var/tmp/frostroot-e2e/ci/results/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Keep the lab's logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-files-cross-host-linux
+          path: /var/tmp/frostroot-e2e/ci/files/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  guest-image:
+    # A second host builds the pinned bytes: guest/frostroot.lock vendored
+    # and rebuilt offline, compressed with Ubuntu 24.04's gzip, as
+    # release.yml's guest job does it, and checked against
+    # internal/remote/guestpin.go by the script itself. When vendor cannot
+    # get a package the archive dropped and Launchpad does not answer, the
+    # rebuild is tried once more from snapshot.ubuntu.com at the lock's own
+    # instant; the summary says which way it went.
+    name: Guest image against its pin
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      FROSTROOT_E2E_ROOT: /var/tmp/frostroot-e2e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Install what a disk build needs
+        run: |
+          scripts/e2e/ci-report.sh step "apt-get update" sudo apt-get update
+          scripts/e2e/ci-report.sh step "apt-get install" sudo apt-get install -y --no-install-recommends mmdebstrap ubuntu-keyring bubblewrap uidmap
+      - name: Let the disk tools use their user namespaces, as under WSL
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          user=$(id -un)
+          if ! grep -q "^$user:" /etc/subuid || ! grep -q "^$user:" /etc/subgid; then
+            sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 "$user"
+          fi
+      - name: Make room under /var/tmp
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /var/tmp
+      - name: Rebuild the guest image and check it against the pin
+        run: |
+          # The step's shell stops at the first failure; this one reads
+          # the script's status and may try again.
+          set +e
+          out=$RUNNER_TEMP/guest-out
+          mkdir -p "$out"
+          label="guest image against its pin"
+          scripts/guest-image.sh "$out" 2>&1 | tee "$RUNNER_TEMP/guest-image.log"
+          status=${PIPESTATUS[0]}
+          path="the archive the lock names, with vendor's Launchpad fallback"
+          # Status 2 with no "vendor: N s" line is vendor failing: a
+          # package the archive dropped that Launchpad did not give either.
+          if [ "$status" -eq 2 ] && ! grep -qE '^vendor: [0-9]+ s$' "$RUNNER_TEMP/guest-image.log"; then
+            epoch=$(sed -n 's/^source_date_epoch = \([0-9]*\)$/\1/p' guest/frostroot.lock)
+            instant=$(date -u -d "@$epoch" +%Y%m%dT%H%M%SZ)
+            mirror=https://snapshot.ubuntu.com/ubuntu/$instant
+            echo "::warning title=guest image: vendor failed::trying again from $mirror, the archive at the lock's instant: $(grep -E 'frostroot|error|failed' "$RUNNER_TEMP/guest-image.log" | tail -n 5 | tr '\n' ' ')"
+            scripts/guest-image.sh --mirror "$mirror" "$out" 2>&1 | tee "$RUNNER_TEMP/guest-image-snapshot.log"
+            status=${PIPESTATUS[0]}
+            path="snapshot.ubuntu.com at the lock's instant, $mirror, after vendor from the archive failed"
+            cp "$RUNNER_TEMP/guest-image-snapshot.log" "$RUNNER_TEMP/guest-image.log"
+          fi
+          values=$(sed -n '/^This build, in the pin.s form:/,/^$/p' "$RUNNER_TEMP/guest-image.log")
+          compared=$(grep -E '^(ok|DIFFERS) ' "$RUNNER_TEMP/guest-image.log")
+          {
+            echo "## The guest image, rebuilt on this runner"
+            echo
+            echo "Packages from: $path"
+            echo
+            echo '```'
+            echo "$values"
+            echo "$compared"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=guest image built from::$path"
+          if [ "$status" -eq 0 ]; then
+            scripts/e2e/ci-report.sh record "$label" PASS "PASS: this runner built the pinned bytes, from $path"
+          else
+            mapfile -t differs < <(grep -E '^DIFFERS ' "$RUNNER_TEMP/guest-image.log")
+            scripts/e2e/ci-report.sh record "$label" FAIL "FAIL: scripts/guest-image.sh exited $status, from $path; $(tail -n 3 "$RUNNER_TEMP/guest-image.log" | tr '\n' ' ')" "${differs[@]}"
+            exit 1
+          fi
+          ls -l "$out"
+      - name: Keep the image for the Windows jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-guest-image
+          path: ${{ runner.temp }}/guest-out/*.img.gz
+          if-no-files-found: error
+          retention-days: 3
+          # gzip's output does not get smaller.
+          compression-level: 0
+      - name: Keep the result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-result-guest-image
+          path: /var/tmp/frostroot-e2e/ci/results/
+          if-no-files-found: warn
+          retention-days: 7
+
+  pages:
+    # The pages in a real browser: scripts/e2e/gui-pages.sh, with
+    # Playwright for Python at a pinned version in a virtual environment,
+    # once in Chromium and once in Firefox.
+    name: gui-pages (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    env:
+      FROSTROOT_E2E_ROOT: /var/tmp/frostroot-e2e
+      PLAYWRIGHT_VERSION: "1.65.3"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Install mmdebstrap and Python's venv
+        id: install
+        run: |
+          scripts/e2e/ci-report.sh step "apt-get update" sudo apt-get update
+          scripts/e2e/ci-report.sh step "apt-get install" sudo apt-get install -y --no-install-recommends mmdebstrap ubuntu-keyring bubblewrap uidmap openssl python3 python3-venv
+      - name: Let the builds use their user namespaces, as under WSL
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          user=$(id -un)
+          if ! grep -q "^$user:" /etc/subuid || ! grep -q "^$user:" /etc/subgid; then
+            sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 "$user"
+          fi
+      - name: Install Playwright ${{ env.PLAYWRIGHT_VERSION }} and ${{ matrix.browser }}
+        id: playwright
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/playwright"
+          scripts/e2e/ci-report.sh step "pip install playwright" "$RUNNER_TEMP/playwright/bin/pip" install "playwright==$PLAYWRIGHT_VERSION"
+          scripts/e2e/ci-report.sh step "playwright install $BROWSER" "$RUNNER_TEMP/playwright/bin/python" -m playwright install --with-deps "$BROWSER"
+      - name: Run gui-pages in ${{ matrix.browser }}
+        env:
+          E2E_BROWSER: ${{ matrix.browser }}
+        run: |
+          export E2E_PYTHON=$RUNNER_TEMP/playwright/bin/python
+          scripts/e2e/ci-report.sh run "gui-pages E2E_BROWSER=$E2E_BROWSER" gui-pages
+      - name: Say where a failure before the scenario was
+        if: failure()
+        env:
+          LABEL: gui-pages E2E_BROWSER=${{ matrix.browser }}
+          OUTCOMES: "install=${{ steps.install.outcome }} playwright=${{ steps.playwright.outcome }}"
+        run: |
+          [ -n "$(ls /var/tmp/frostroot-e2e/ci/results 2> /dev/null)" ] ||
+            scripts/e2e/ci-report.sh record "$LABEL" FAIL "the job failed before the scenario reported: $OUTCOMES" || true
+      - name: Keep the result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-result-gui-pages-${{ matrix.browser }}
+          path: /var/tmp/frostroot-e2e/ci/results/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Keep the lab's logs and screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-files-gui-pages-${{ matrix.browser }}
+          path: /var/tmp/frostroot-e2e/ci/files/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  windows-build:
+    # frostroot.exe through windows-build: builds in its Linux guest under
+    # QEMU 11.1.0, which a hosted runner runs by emulation (no nested
+    # virtualization), with FROSTROOT_QEMU naming QEMU. Each step is
+    # scripts/e2e/ci-windows.sh, which says what it does.
+    name: windows-build
+    needs: guest-image
+    runs-on: windows-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Build frostroot.exe with the Linux binary's SHA-256, as release.yml does
+        id: binaries
+        shell: bash
+        run: scripts/e2e/ci-windows.sh binaries
+      - name: Install QEMU 11.1.0, checked against its pinned SHA-512
+        id: qemu
+        shell: bash
+        run: scripts/e2e/ci-windows.sh qemu
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-guest-image
+          path: ${{ runner.temp }}/guest
+      - name: guest fetch --from the image the guest-image job built
+        id: guest
+        shell: bash
+        run: scripts/e2e/ci-windows.sh guest
+      - name: Run windows-build
+        shell: bash
+        timeout-minutes: 320
+        run: scripts/e2e/ci-windows.sh scenario --qemu windows-build windows-build
+      - name: Say where a failure before the scenario was
+        if: failure()
+        shell: bash
+        env:
+          OUTCOMES: "binaries=${{ steps.binaries.outcome }} qemu=${{ steps.qemu.outcome }} guest=${{ steps.guest.outcome }}"
+        run: scripts/e2e/ci-windows.sh setup-failed windows-build "$OUTCOMES"
+      - name: Gather the guest's logs
+        if: always()
+        shell: bash
+        run: scripts/e2e/ci-windows.sh gather
+      - name: Keep the result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-result-windows-build
+          path: ${{ runner.temp }}/ci/results/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Keep the lab's logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-files-windows-build
+          path: ${{ runner.temp }}/ci/files/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  windows-cross-host:
+    # The Windows half of cross-host-identical, from the Linux half's
+    # directory; then one small build by frostroot.exe itself with QEMU
+    # only in a qemu folder beside it and FROSTROOT_QEMU unset, where a
+    # person who unzipped both side by side has it. Not a second full
+    # windows-build that way: it would add hours under emulation, and the
+    # scenario copies frostroot.exe into its lab, away from a folder beside
+    # it.
+    name: cross-host-identical (Windows half) and QEMU beside frostroot.exe
+    needs: [guest-image, cross-host-linux]
+    runs-on: windows-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Build frostroot.exe with the Linux binary's SHA-256, as release.yml does
+        id: binaries
+        shell: bash
+        run: scripts/e2e/ci-windows.sh binaries
+      - name: Install QEMU 11.1.0, checked against its pinned SHA-512
+        id: qemu
+        shell: bash
+        run: scripts/e2e/ci-windows.sh qemu
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-guest-image
+          path: ${{ runner.temp }}/guest
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-carry
+          path: ${{ runner.temp }}/carry
+      - name: guest fetch --from the image the guest-image job built
+        id: guest
+        shell: bash
+        run: scripts/e2e/ci-windows.sh guest
+      - name: Run cross-host-identical's Windows half
+        shell: bash
+        timeout-minutes: 120
+        env:
+          E2E_CROSS_HOST_FROM: ${{ runner.temp }}/carry
+        run: scripts/e2e/ci-windows.sh scenario --qemu "cross-host-identical (Windows half)" cross-host-identical
+      - name: Build with QEMU beside frostroot.exe and FROSTROOT_QEMU unset
+        if: success() || failure()
+        shell: bash
+        timeout-minutes: 90
+        run: scripts/e2e/ci-windows.sh qemu-beside
+      - name: Say where a failure before the scenario was
+        if: failure()
+        shell: bash
+        env:
+          OUTCOMES: "binaries=${{ steps.binaries.outcome }} qemu=${{ steps.qemu.outcome }} guest=${{ steps.guest.outcome }}"
+        run: scripts/e2e/ci-windows.sh setup-failed "cross-host-identical (Windows half)" "$OUTCOMES"
+      - name: Gather the guest's logs
+        if: always()
+        shell: bash
+        run: scripts/e2e/ci-windows.sh gather
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-result-windows-cross-host
+          path: ${{ runner.temp }}/ci/results/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Keep the lab's logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-files-windows-cross-host
+          path: ${{ runner.temp }}/ci/files/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  windows-gui:
+    # What needs no guest: windows-gui (the double-click, the timezone and,
+    # as the administrator a runner is, the certificate store) and
+    # import-boot of the tarballs capture-roundtrip built, where this runner
+    # has WSL. It waits for the Linux matrix for those tarballs, and runs
+    # whatever became of it.
+    name: windows-gui and import-boot
+    needs: linux
+    if: ${{ !cancelled() }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Build frostroot.exe with the Linux binary's SHA-256, as release.yml does
+        id: binaries
+        shell: bash
+        run: scripts/e2e/ci-windows.sh binaries
+      - name: Run windows-gui
+        shell: bash
+        timeout-minutes: 20
+        run: scripts/e2e/ci-windows.sh scenario windows-gui windows-gui
+      # One artifact per release, each in a folder of its own name; a
+      # missing one is reported by the next step as no tarball to import.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: success() || failure()
+        continue-on-error: true
+        with:
+          pattern: e2e-tarball-*
+          path: ${{ runner.temp }}/tarballs
+      - name: Run import-boot, where this runner has WSL
+        if: success() || failure()
+        shell: bash
+        timeout-minutes: 30
+        run: scripts/e2e/ci-windows.sh import-boot
+      - name: Say where a failure before the scenarios was
+        if: failure()
+        shell: bash
+        env:
+          OUTCOMES: "binaries=${{ steps.binaries.outcome }}"
+        run: scripts/e2e/ci-windows.sh setup-failed windows-gui "$OUTCOMES"
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-result-windows-gui
+          path: ${{ runner.temp }}/ci/results/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Keep the lab's logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-files-windows-gui
+          path: ${{ runner.temp }}/ci/files/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  report:
+    # One table of every run, in the summary and as annotations; red when
+    # any run did not pass (the one allowed skip, import-boot without WSL,
+    # aside) or any job ended without a success.
+    name: Report
+    needs: [linux, cross-host-linux, guest-image, pages, windows-build, windows-cross-host, windows-gui]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: e2e-result-*
+          merge-multiple: true
+          path: results
+      - name: One table of every run
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          status=0
+          scripts/e2e/ci-report.sh summary results || status=1
+          jobs=$(printf '%s' "$NEEDS" | jq -r 'to_entries[] | "\(.key)=\(.value.result)"')
+          {
+            echo
+            echo "| Job | Result |"
+            echo "|---|---|"
+            printf '%s\n' "$jobs" | sed 's/^\(.*\)=\(.*\)$/| \1 | \2 |/'
+          } >> "$GITHUB_STEP_SUMMARY"
+          notOk=$(printf '%s\n' "$jobs" | grep -v '=success$' || true)
+          if [ -n "$notOk" ]; then
+            echo "::error title=jobs that did not succeed::$(printf '%s' "$notOk" | sed ':a;N;$!ba;s/\n/%0A/g')"
+            status=1
+          fi
+          exit "$status"
