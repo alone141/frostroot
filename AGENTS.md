@@ -17,9 +17,10 @@ from those files byte for byte. Builds need Linux: on Windows, `build`
 starts a pinned Linux guest under QEMU, runs the Linux build in it over
 SSH (`internal/remote`'s launcher) and brings the lock and the image back,
 and `import` registers a tarball on a Windows without `wsl --import`.
-`gui` serves the same commands on 127.0.0.1 for a browser
-(`internal/gui`), in the same process, with its pages embedded in the
-binary (`internal/gui/pages`).
+`gui` serves the same commands on 127.0.0.1 (`internal/gui`), in the
+same process, with its pages embedded in the binary
+(`internal/gui/pages`), and shows them in an app-mode window of the Edge
+or Chrome installed, or a tab of the default browser without either.
 
 The README's "Layout" section maps the packages.
 
