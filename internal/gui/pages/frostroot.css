@@ -673,6 +673,10 @@ details.fold[open] {
     color: var(--muted);
 }
 
+.bad-text {
+    color: var(--bad);
+}
+
 .small {
     font-size: 13px;
 }
