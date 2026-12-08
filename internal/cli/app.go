@@ -119,6 +119,13 @@ type App struct {
 	IsTerminal func(stream any) bool
 	// ReadFile reads host files the form consults, such as the timezone list.
 	ReadFile func(name string) ([]byte, error)
+	// windowsTimezone names this Windows machine's timezone, which the
+	// form's default is on Windows, and is asked only where GOOS is
+	// windows. It is the registry's only when ReadFile is the real one
+	// too: a test that gave the form a host of its own with ReadFile gets
+	// no timezone from the machine running it, on Windows as on Linux.
+	// Tests name their own.
+	windowsTimezone func() (string, error)
 	// BuildInfo returns the binary's build information for the version
 	// command; defaults to debug.ReadBuildInfo.
 	BuildInfo func() (*debug.BuildInfo, bool)
@@ -224,6 +231,9 @@ func (a *App) withDefaults() *App {
 	}
 	if a.ReadFile == nil {
 		a.ReadFile = os.ReadFile
+		if a.windowsTimezone == nil {
+			a.windowsTimezone = windowsTimezoneName
+		}
 	}
 	if a.BuildInfo == nil {
 		a.BuildInfo = debug.ReadBuildInfo

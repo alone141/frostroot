@@ -52,8 +52,17 @@ func parseZoneTable(table string) []string {
 }
 
 // HostTimezone returns the host's configured timezone when it is a known
-// zone, and UTC otherwise.
+// zone, and UTC otherwise. On Windows, where host.WindowsTimezone is set,
+// that is the Windows zone named as CLDR's windowsZones.xml names it for
+// the world, by whichever of its names the form offers; a Windows zone
+// that names none is UTC. Elsewhere, and on a Windows that names no zone,
+// it is /etc/timezone's.
 func HostTimezone(host Host) string {
+	if host.WindowsTimezone != nil {
+		if windowsName, err := host.WindowsTimezone(); err == nil && windowsName != "" {
+			return hostWindowsTimezone(host, windowsName)
+		}
+	}
 	if host.ReadFile == nil {
 		return "UTC"
 	}
@@ -63,6 +72,19 @@ func HostTimezone(host Host) string {
 	}
 	zone := strings.TrimSpace(string(content))
 	if slices.Contains(Timezones(host), zone) {
+		return zone
+	}
+	return "UTC"
+}
+
+// hostWindowsTimezone returns the zone the form offers for the Windows zone
+// windowsName, and UTC when there is none.
+func hostWindowsTimezone(host Host, windowsName string) string {
+	zones, err := embeddedCLDRZones()
+	if err != nil {
+		return "UTC"
+	}
+	if zone := ianaOfWindowsZone(zones, windowsName, Timezones(host)); zone != "" {
 		return zone
 	}
 	return "UTC"

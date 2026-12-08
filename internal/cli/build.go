@@ -41,7 +41,8 @@ distribution, and bring the image here.
 
 On Windows, as frostroot.exe, build runs the Linux build in a guest under
 QEMU, which it never downloads: QEMU 11.1.0 for Windows, found where
-FROSTROOT_QEMU names, on PATH or in %ProgramFiles%\qemu; the guest image,
+FROSTROOT_QEMU names, else in a qemu directory beside frostroot.exe, on
+PATH or in %ProgramFiles%\qemu, in that order; the guest image,
 which frostroot guest fetch puts in place; and frostroot-linux-amd64 beside
 frostroot.exe, as the release's zip holds them. Only the files the build
 reads cross into the guest, and the lock and the output come back, each

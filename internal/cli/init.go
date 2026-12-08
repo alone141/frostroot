@@ -130,6 +130,10 @@ at the first boot. A disk image is built for Ubuntu only so far: the form
 offers it for the releases that build one, and --distro fedora
 --target disk is refused before any question.
 
+The timezone starts at this machine's: /etc/timezone's on Linux, and on
+Windows the Windows timezone, named as CLDR's windowsZones.xml names it. It
+is UTC when the form's list has no name for it.
+
 ` + mirrorUsageText + indexUsageText
 
 // mirrorUsageText is what the usage of init and edit says of --mirror,

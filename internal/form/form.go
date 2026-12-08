@@ -275,6 +275,11 @@ type Host struct {
 	// ReadFile reads a file; os.ReadFile in production. It supplies the
 	// timezone list and the host's own timezone.
 	ReadFile func(name string) ([]byte, error)
+	// WindowsTimezone returns the name of this Windows machine's timezone,
+	// its registry key such as "Turkey Standard Time"; HostTimezone maps it
+	// to an IANA zone. nil off Windows, where /etc/timezone decides, and ""
+	// or an error leaves the decision to /etc/timezone too.
+	WindowsTimezone func() (string, error)
 	// RecipeDir is where the recipe lives, so that a field naming files
 	// beside it can check them as they are typed; "" checks paths only.
 	RecipeDir string
