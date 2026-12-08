@@ -151,7 +151,7 @@ e2e_check "it left the two ACL records out of its copy" e2e_matches "$LAB/import
 e2e_check "its copy of the tarball is gone from beside the install directory" holds_only "$parentDir" "$distro"
 # What Windows made of the tarball, and nothing of import's: its copy of
 # itself is gone, and every name left is one WSL makes. WSL 1 keeps the
-# tree in rootfs, beside temp and, on newer Windows, fsserve; a Windows
+# tree in rootfs, beside temp and, on newer Windows, fsserver; a Windows
 # that registers WSL 2 distributions, as Windows 11 does, keeps ext4.vhdx.
 installHeld=$(find "$installDir" -mindepth 1 -maxdepth 1 -printf '%f
 ' | sort | tr '
@@ -159,7 +159,7 @@ installHeld=$(find "$installDir" -mindepth 1 -maxdepth 1 -printf '%f
 installForeign=
 for held in $installHeld; do
 	case $held in
-	rootfs | temp | fsserve | ext4.vhdx) ;;
+	rootfs | temp | fsserver | ext4.vhdx) ;;
 	*) installForeign="$installForeign$held " ;;
 	esac
 done

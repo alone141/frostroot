@@ -238,6 +238,15 @@ gather() {
 		mkdir -p "$dest/$(dirname "${file#"$logs"/}")"
 		cp "$file" "$dest/${file#"$logs"/}"
 	done < <(find "$logs" -type f -size -1024k -print0 2> /dev/null)
+	# A job's log and its artifacts are not always within reach, and a
+	# guest that did not start says why only on its console: the end of
+	# each of the newest logs goes out as an annotation too.
+	find "$logs" -type f -printf '%T@ %p
+' 2> /dev/null | sort -rn | head -n 4 | cut -d' ' -f2- |
+		while IFS= read -r file; do
+			printf '::warning title=%s::%s
+' "the end of ${file#"$logs"/}" 				"$(tail -c 6000 "$file" | tr -d '' | tail -n 45 | sed -e 's/%/%25/g' | awk 'BEGIN { ORS = "%0A" } { print }')"
+		done
 	return 0
 }
 
