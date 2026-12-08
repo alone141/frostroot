@@ -12,15 +12,12 @@ name: E2E
 # (scripts/e2e/ci-report.sh), and a small result file the report job puts
 # into one table. A run that fails uploads its lab's small text files.
 #
-# Not on pull requests: these take hours. A push to a test/ branch runs
-# them on that commit, as does "Run workflow", and they run weekly on
-# master.
+# Not on pull requests, and on no schedule: these take hours. A push to a
+# test/ branch runs them on that commit, as does "Run workflow".
 on:
   workflow_dispatch:
   push:
     branches: ["test/**"]
-  schedule:
-    - cron: "23 2 * * 1"
 
 permissions:
   contents: read
