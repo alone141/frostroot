@@ -34,14 +34,19 @@ type GuestImage struct {
 // offline build of guest/frostroot.lock, compressed with gzip -n -9.
 //
 // The sizes and checksums are what scripts/guest-image.sh measured for
-// that lock, built by frostroot 0.16.0 and compressed by Ubuntu 24.04's
-// gzip 1.12, and got again from a second run.
+// that lock, built by frostroot 0.17.0 and compressed by Ubuntu 24.04's
+// gzip 1.12. They were measured again on 2026-12-08, once and on one host,
+// after the build stopped leaving the build host's resolv.conf in the
+// image (/etc/.resolv.conf.systemd-resolved.bak): the earlier values were
+// of an image only the machine that measured them could build. The image
+// differs from that one in the one file. A second host has not yet built
+// it; until one has, "any host builds these bytes" is expected, not seen.
 var Guest = GuestImage{
 	URL:              "https://github.com/alone141/frostroot/releases/download/" + guestReleaseTag + "/" + guestImageFileName + ".gz",
 	FileName:         guestImageFileName,
-	CompressedSize:   1208380709,
-	CompressedSHA256: "13f25f8704a80edaa661df76d902d002b0a1be3021152eaeaa0b8e5b28ac23d6",
+	CompressedSize:   1208387158,
+	CompressedSHA256: "e2af2b5cfca155125a312c41f31881f9283229a15c53ff14c473634dcc2a6a4a",
 	Size:             3038773248,
-	SHA256:           "ea1e701c7e9f2f15d5c3aa98d12490ec69ae9ec43d126fda8d793a28497d4a2d",
+	SHA256:           "4628f69ddd991159f7499bdc07cfea4a93c1261fd87525c7de3d6b02e9794e34",
 	LockSHA256:       "c5cf66e45bac6b0cd7490d4bdb74b0ea4bb4912f196c1654c1c645bfcfc7209f",
 }
