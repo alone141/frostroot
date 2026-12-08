@@ -6,11 +6,13 @@ package remote
 // reads them out of this file with sed, so each stays a literal on a line
 // of its own.
 
-// guestReleaseTag is the release that publishes the guest image. The
-// version is chosen at release: until the owner names it, this is the
-// minor version after builder.Version. A release whose guest has not
-// changed publishes no new image and keeps this tag, so that its URL still
-// names the release that does.
+// guestReleaseTag is the release that publishes the guest image: v0.17.0,
+// the tag builder.Version 0.17.0 is released under. When it is the tag
+// being released, release.yml rebuilds the image and publishes it. A
+// release whose guest has not changed publishes no new image and keeps
+// this tag, so that its URL still names the release that does; one that
+// changes the guest names its own tag here, in the commit that changes the
+// pin.
 const guestReleaseTag = "v0.17.0"
 
 // guestImageFileName is the raw guest image's file name, the one
