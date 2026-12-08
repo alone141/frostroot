@@ -302,3 +302,84 @@ func TestAddCertificateNeedsAKnownImageAndAFile(t *testing.T) {
 		t.Errorf("AddCertificate ran %d times, want 1", added)
 	}
 }
+
+// TestNewImageGoesInTheFolderChosen: a new image with a folder is written
+// there, by its whole path; without one it goes where it always did.
+func TestNewImageGoesInTheFolderChosen(t *testing.T) {
+	for _, test := range []struct {
+		name, body string
+		wantStatus int
+		wantCall   string
+	}{
+		{"no folder", `{"answers":{}}`, http.StatusOK, "WriteAnswers"},
+		{"a folder", `{"answers":{},"folder":` + knownDirJSON + `}`, http.StatusOK, "WriteNewImage"},
+		{"a relative folder", `{"answers":{},"folder":"images/lab"}`, http.StatusBadRequest, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			server := newTestServer(t, &fakeCommands{})
+			response := server.do(t, request{method: http.MethodPost, target: "/api/images/new", body: test.body})
+			readBody(t, response)
+			if response.StatusCode != test.wantStatus {
+				t.Errorf("POST /api/images/new %s = %d, want %d", test.body, response.StatusCode, test.wantStatus)
+			}
+			changed := server.commands.changed()
+			if test.wantCall == "" && len(changed) > 0 || test.wantCall != "" && !slices.Equal(changed, []string{test.wantCall}) {
+				t.Errorf("POST /api/images/new %s changed %v, want %q", test.body, changed, test.wantCall)
+			}
+		})
+	}
+}
+
+// TestFolderAndNameChecksOnlyRead: the folder check takes a whole path,
+// and both checks answer what Commands says, changing nothing.
+func TestFolderAndNameChecksOnlyRead(t *testing.T) {
+	server := newTestServer(t, &fakeCommands{})
+	response := server.do(t, request{method: http.MethodGet, target: "/api/images/folder?dir=images%2Flab"})
+	readBody(t, response)
+	if response.StatusCode != http.StatusBadRequest || slices.Contains(server.commands.called(), "CheckFolder") {
+		t.Errorf("checking a relative folder = %d, want 400 and no check", response.StatusCode)
+	}
+	response = server.do(t, request{method: http.MethodGet, target: "/api/images/folder?dir=" + url.QueryEscape(knownDir)})
+	var folder FolderCheck
+	if err := json.Unmarshal([]byte(readBody(t, response)), &folder); err != nil || !folder.Usable || folder.Folder != knownDir {
+		t.Errorf("checking %s = %+v, %v; want it usable", knownDir, folder, err)
+	}
+	response = server.do(t, request{method: http.MethodGet, target: "/api/import/name?name=taken"})
+	var name NameCheck
+	if err := json.Unmarshal([]byte(readBody(t, response)), &name); err != nil || name.Free || name.Name != "taken" {
+		t.Errorf("checking the name taken = %+v, %v; want it not free", name, err)
+	}
+	if changed := server.commands.changed(); len(changed) > 0 {
+		t.Errorf("the checks changed %v", changed)
+	}
+}
+
+// TestStoreCertificateAsksOnlyForTheHostThatFailed: the store is asked
+// about the host the last job failed on, and about no host while none has;
+// a certificate it did not offer is not saved.
+func TestStoreCertificateAsksOnlyForTheHostThatFailed(t *testing.T) {
+	commands := &fakeCommands{jobOutcome: Outcome{Failure: &Failure{Kind: FailureCertificate, ExitCode: 2, Message: "x509", Host: "archive.ubuntu.com:443"}}}
+	server := newTestServer(t, commands)
+	response := server.do(t, request{method: http.MethodGet, target: "/api/certificates/store?host=evil.example:443"})
+	readBody(t, response)
+	if response.StatusCode != http.StatusNotFound {
+		t.Errorf("the store before any failure = %d, want 404", response.StatusCode)
+	}
+	readBody(t, server.do(t, request{method: http.MethodPost, target: "/api/jobs/vendor", body: `{"dir":` + knownDirJSON + `}`}))
+	waitForJob(t, server)
+	response = server.do(t, request{method: http.MethodGet, target: "/api/certificates/store?host=evil.example:443"})
+	var offer StoreCertificate
+	if err := json.Unmarshal([]byte(readBody(t, response)), &offer); err != nil || !offer.Found || offer.Host != "archive.ubuntu.com:443" {
+		t.Errorf("the store after the failure = %+v, %v; want the failed host's offer", offer, err)
+	}
+	if !slices.Contains(commands.called(), "StoreCertificate archive.ubuntu.com:443") {
+		t.Errorf("calls %v, want the store asked about the failed host alone", commands.called())
+	}
+	for body, want := range map[string]int{`{"sha256":"ab12"}`: http.StatusOK, `{"sha256":"ffff"}`: http.StatusUnprocessableEntity} {
+		response := server.do(t, request{method: http.MethodPost, target: "/api/certificates/store/save", body: body})
+		readBody(t, response)
+		if response.StatusCode != want {
+			t.Errorf("saving %s = %d, want %d", body, response.StatusCode, want)
+		}
+	}
+}

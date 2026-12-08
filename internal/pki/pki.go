@@ -2,16 +2,20 @@
 // file into one certificate each, because Debian's update-ca-certificates
 // hashes the first certificate of a file and ignores the rest, and it
 // re-encodes what it parsed so that what the image trusts is what frostroot
-// understood. It verifies no chains and knows no policy.
+// understood. It also reads Windows' ROOT stores and the certificates a
+// host presents, for a caller to compare. It verifies no chains and knows
+// no policy.
 package pki
 
 import (
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"time"
 )
@@ -32,6 +36,12 @@ var (
 	// more than "no certificate": it is the mistake people make, and the
 	// file should not have been handed out at all.
 	ErrPrivateKey = errors.New("this is a private key, not a certificate")
+	// ErrNoWindowsStore means WindowsRootCertificates was asked off
+	// Windows.
+	ErrNoWindowsStore = errors.New("only Windows has the certificate store frostroot reads")
+	// errChainRead ends a handshake once the server's certificates are
+	// read, before anything is sent over the connection.
+	errChainRead = errors.New("the certificates are read")
 )
 
 // certificateBlockType is the PEM type of a certificate. "X509 CERTIFICATE"
@@ -157,6 +167,41 @@ func Transport(pool *x509.CertPool, insecure bool) *http.Transport {
 		clone.TLSClientConfig = tlsConfig(pool, insecure)
 	}
 	return clone
+}
+
+// PresentedChain returns the certificates host, a host and port, presents
+// on a TLS connection, in the order it presents them, without verifying
+// them: what a network that re-signs HTTPS puts in place of the server's.
+// It connects as Transport's clients do, through the proxy the environment
+// names, and ends the handshake as soon as the certificates are read, before
+// it completes, so that no request and nothing else is sent, and nothing
+// the server says is trusted. It is for finding which authority a machine
+// already trusts signed them; ctx bounds it.
+func PresentedChain(ctx context.Context, host string) ([]*x509.Certificate, error) {
+	var chain []*x509.Certificate
+	transport := Transport(nil, true)
+	transport.DisableKeepAlives = true
+	config := transport.TLSClientConfig.Clone()
+	config.VerifyConnection = func(state tls.ConnectionState) error {
+		chain = state.PeerCertificates
+		return errChainRead
+	}
+	transport.TLSClientConfig = config
+	defer transport.CloseIdleConnections()
+	request, err := http.NewRequestWithContext(ctx, http.MethodHead, (&url.URL{Scheme: "https", Host: host, Path: "/"}).String(), nil)
+	if err != nil {
+		return nil, err
+	}
+	response, err := transport.RoundTrip(request)
+	if err == nil {
+		// Unreachable: the handshake always ends before the request.
+		_ = response.Body.Close() // a body nobody reads
+		return nil, fmt.Errorf("%s answered before its certificates were read", host)
+	}
+	if len(chain) == 0 {
+		return nil, err
+	}
+	return chain, nil
 }
 
 // tlsConfig is the client configuration for pool, or for no verification.

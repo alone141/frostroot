@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -53,7 +54,7 @@ func (f *fakeCommands) called() []string {
 }
 
 // mutatingCalls are the calls that change something.
-var mutatingCalls = []string{"OpenFolder", "WriteAnswers", "Build", "Vendor", "GuestFetch", "Import", "ShowInFolder", "AddCertificate"}
+var mutatingCalls = []string{"OpenFolder", "WriteAnswers", "WriteNewImage", "Build", "Vendor", "GuestFetch", "Import", "ShowInFolder", "AddCertificate"}
 
 // changed returns the calls so far that change something.
 func (f *fakeCommands) changed() []string {
@@ -147,6 +148,34 @@ func (f *fakeCommands) ShowInFolder(string) error {
 func (f *fakeCommands) AddCertificate(string, string) (string, error) {
 	f.record("AddCertificate")
 	return "certs/proxy.pem", nil
+}
+
+func (f *fakeCommands) CheckFolder(folder string) FolderCheck {
+	f.record("CheckFolder")
+	return FolderCheck{Folder: folder, Usable: true}
+}
+
+func (f *fakeCommands) WriteNewImage(_ context.Context, folder string, _ form.Values) (Written, error) {
+	f.record("WriteNewImage")
+	return Written{Wrote: true, Image: &Image{Dir: folder}}, nil
+}
+
+func (f *fakeCommands) StoreCertificate(_ context.Context, host string) (StoreCertificate, error) {
+	f.record("StoreCertificate " + host)
+	return StoreCertificate{Host: host, Found: true, Subject: "CN=Proxy Root", SHA256: "ab12"}, nil
+}
+
+func (f *fakeCommands) SaveStoreCertificate(sha256 string) (string, error) {
+	f.record("SaveStoreCertificate")
+	if sha256 != "ab12" {
+		return "", errors.New("that certificate was not offered")
+	}
+	return "/data/certificates/store-ab12.pem", nil
+}
+
+func (f *fakeCommands) CheckImportName(name string) NameCheck {
+	f.record("CheckImportName")
+	return NameCheck{Name: name, Offered: true, Free: name != "taken"}
 }
 
 // testServer is a server with fake commands, its log, and its clock.
@@ -281,8 +310,10 @@ func everyRoute(s testServer) []request {
 // exampleTarget is a route's path with what a page would ask of it.
 func exampleTarget(path string) string {
 	switch path {
-	case "/api/image", "/api/form":
+	case "/api/image", "/api/form", "/api/images/folder":
 		return path + "?dir=" + url.QueryEscape(knownDir)
+	case "/api/import/name":
+		return path + "?name=lab"
 	case "/api/browse":
 		return path + "?dir="
 	}
@@ -304,6 +335,8 @@ var exampleBody = map[string]string{
 	"/api/show":             `{"dir":` + knownDirJSON + `}`,
 	"/api/certificates/add": `{"dir":` + knownDirJSON + `,"file":` + knownDirJSON + `}`,
 	"/api/quit":             `{}`,
+
+	"/api/certificates/store/save": `{"sha256":"ab12"}`,
 }
 
 // TestRefusesARequestWithoutTheSession: every route, read or write, wants

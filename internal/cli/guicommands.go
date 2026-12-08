@@ -44,6 +44,19 @@ type guiCommands struct {
 	// image and the trust they were opened with, kept for the server's life
 	// as one form keeps them for its own.
 	indexes map[string]*packageIndexes
+	// storeOffers are the certificates StoreCertificate offered, by their
+	// SHA-256, which SaveStoreCertificate takes no other.
+	storeOffers map[string]*x509.Certificate
+
+	// rootStore is this machine's store of trusted authorities; nil means
+	// Windows' ROOT stores. Tests fake it.
+	rootStore rootStore
+	// readChain reads the certificates a host presents; nil means
+	// pki.PresentedChain. Tests answer it.
+	readChain func(ctx context.Context, host string) ([]*x509.Certificate, error)
+	// clock is the time a certificate's validity is judged at; nil means
+	// the system's.
+	clock func() time.Time
 }
 
 // newGuiCommands returns the commands for the App the gui command runs in.
@@ -53,6 +66,7 @@ func newGuiCommands(a *App, showInFolder func(path string) error) *guiCommands {
 		dataDir:      guiDataDir(a.Getenv, a.GOOS),
 		showInFolder: showInFolder,
 		indexes:      map[string]*packageIndexes{},
+		storeOffers:  map[string]*x509.Certificate{},
 	}
 }
 
@@ -290,7 +304,7 @@ var guiFailureKinds = map[failureKind]gui.FailureKind{
 // failureOf returns err as a page reads it: the classifier's kind, the exit
 // code the command line gives it, and frostroot's words.
 func failureOf(err error, kind failureKind) *gui.Failure {
-	failure := &gui.Failure{Kind: guiFailureKinds[kind], ExitCode: kind.exitCode(), Message: err.Error()}
+	failure := &gui.Failure{Kind: guiFailureKinds[kind], ExitCode: kind.exitCode(), Message: err.Error(), Host: certificateHost(err)}
 	var explained *aptError
 	if errors.As(err, &explained) {
 		failure.Explanation, failure.Missing = explained.explanation, explained.missing
@@ -323,6 +337,9 @@ func (c *guiCommands) Readiness(ctx context.Context) gui.Readiness {
 	}
 	if err != nil {
 		answer.Missing = failureOf(err, classifyFailure(err))
+	}
+	if ready.inGuest {
+		answer.GuestDownloadBytes, answer.GuestDiskBytes = app.pinnedGuestSizes()
 	}
 	return answer
 }
@@ -403,25 +420,27 @@ func (c *guiCommands) describeImage(dir string) gui.Image {
 		return image
 	}
 	image.Locked, image.LockedAt = true, lockInfo.ModTime().UTC().Format(time.RFC3339)
-	image.Vendored = isVendored(dir, lockPath)
+	image.Vendored, image.VendoredBytes = vendoredPool(dir, lockPath)
+	image.Changed, image.ChangedBecause = changedSinceLock(dir, imageRecipe)
 	return image
 }
 
-// isVendored reports whether every file the lock names is in its pool with
-// the size the lock records: what an offline build reads. The checksums are
-// build --offline's to check.
-func isVendored(dir, lockPath string) bool {
+// vendoredPool reports whether every file the lock names is in its pool
+// with the size the lock records: what an offline build reads. The
+// checksums are build --offline's to check. Its size is the sum of the
+// sizes the lock records, 0 when it leaves one out: nothing is measured.
+func vendoredPool(dir, lockPath string) (bool, int64) {
 	lock, err := recipe.LoadLock(lockPath)
 	if err != nil {
-		return false
+		return false, 0
 	}
 	entries, err := pool.Manifest(lock)
 	if err != nil || len(entries) == 0 {
-		return false
+		return false, 0
 	}
 	wheels, err := pool.WheelManifest(lock)
 	if err != nil {
-		return false
+		return false, 0
 	}
 	pools := []struct {
 		dir     string
@@ -430,15 +449,21 @@ func isVendored(dir, lockPath string) bool {
 		{filepath.Join(dir, filepath.FromSlash(pool.DirName(lock))), entries},
 		{filepath.Join(dir, filepath.FromSlash(pool.WheelsDirName)), wheels},
 	}
+	total, sized := int64(0), true
 	for _, vendored := range pools {
 		for _, entry := range vendored.entries {
 			info, err := os.Stat(filepath.Join(vendored.dir, entry.FileName))
 			if err != nil || !info.Mode().IsRegular() || (entry.Size > 0 && info.Size() != entry.Size) {
-				return false
+				return false, 0
 			}
+			total += entry.Size
+			sized = sized && entry.Size > 0
 		}
 	}
-	return true
+	if !sized {
+		total = 0
+	}
+	return true, total
 }
 
 // OpenFolder implements gui.Commands: a folder with a frostroot.toml is
@@ -577,28 +602,39 @@ func (c *guiCommands) CheckAnswers(dir string, answers form.Values) (gui.Check, 
 // in a folder of its own under the data directory, and edit for one that
 // has a recipe, once the form's answers are in.
 func (c *guiCommands) WriteAnswers(ctx context.Context, dir string, answers form.Values) (gui.Written, error) {
+	if dir != "" {
+		return c.writeAnswersIn(ctx, dir, false, "", answers)
+	}
+	imageName, _ := answers[form.KeyImageName].(string)
+	if err := recipe.CheckImageName(imageName); err != nil {
+		return gui.Written{Problems: []string{"Image name: " + err.Error()}}, nil
+	}
+	if c.dataDir == "" {
+		return gui.Written{}, errors.New("there is nowhere to put a new image: neither LOCALAPPDATA, XDG_DATA_HOME nor HOME is an absolute path")
+	}
+	dir = c.newImageDir(imageName)
+	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+		return gui.Written{}, err
+	}
+	createdDir := ""
+	if err := os.Mkdir(dir, 0o755); err == nil {
+		createdDir = dir
+	} else if !errors.Is(err, os.ErrExist) {
+		return gui.Written{}, err
+	}
+	return c.writeAnswersIn(ctx, dir, true, createdDir, answers)
+}
+
+// writeAnswersIn writes the recipe the answers make into dir: as init
+// writes a new image's, which never replaces a recipe, when isNew, and as
+// edit rewrites one otherwise. createdDir is the folder made for it, which
+// is removed again when nothing was written.
+func (c *guiCommands) writeAnswersIn(ctx context.Context, dir string, isNew bool, createdDir string, answers form.Values) (gui.Written, error) {
 	var lines []string
 	output := collected(&lines)
-	command, replace := "edit", true
-	createdDir, startDir := "", dir
-	if dir == "" {
-		command, replace = "init", false
-		imageName, _ := answers[form.KeyImageName].(string)
-		if err := recipe.CheckImageName(imageName); err != nil {
-			return gui.Written{Problems: []string{"Image name: " + err.Error()}}, nil
-		}
-		if c.dataDir == "" {
-			return gui.Written{}, errors.New("there is nowhere to put a new image: neither LOCALAPPDATA, XDG_DATA_HOME nor HOME is an absolute path")
-		}
-		dir = c.newImageDir(imageName)
-		if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
-			return gui.Written{}, err
-		}
-		if err := os.Mkdir(dir, 0o755); err == nil {
-			createdDir = dir
-		} else if !errors.Is(err, os.ErrExist) {
-			return gui.Written{}, err
-		}
+	command, replace, startDir := "edit", true, dir
+	if isNew {
+		command, replace, startDir = "init", false, ""
 	}
 	app := c.appFor(dir, output)
 	start, err := c.startingValues(app, startDir)
@@ -738,6 +774,16 @@ func absoluteOrEmpty(path, what string) error {
 
 // Build implements gui.Commands with build's body.
 func (c *guiCommands) Build(ctx context.Context, request gui.BuildRequest, report func(gui.Event)) gui.Outcome {
+	watch := &certificateWatch{}
+	outcome := c.build(ctx, request, watch.watching(report))
+	if outcome.Failure != nil && outcome.Failure.Host == "" {
+		outcome.Failure.Host = watch.failedHost()
+	}
+	return outcome
+}
+
+// build is Build, without the watch over its lines.
+func (c *guiCommands) build(ctx context.Context, request gui.BuildRequest, report func(gui.Event)) gui.Outcome {
 	output := notes(report)
 	defer output.flush()
 	if err := absoluteOrEmpty(request.CABundle, "--ca-bundle"); err != nil {
@@ -851,7 +897,7 @@ func (c *guiCommands) GuestFetch(ctx context.Context, request gui.GuestFetchRequ
 		}
 	}
 	app := c.appFor("", output)
-	outcome, err := app.guestFetch(ctx, guestFetchOptions{fromPath: request.From, caBundlePath: request.CABundle}, &guiSink{report: report})
+	outcome, err := app.guestFetch(ctx, guestFetchOptions{fromPath: request.From, caBundlePath: request.CABundle, insecure: request.Insecure}, &guiSink{report: report})
 	if err != nil {
 		return gui.Outcome{Failure: guestFetchFailure(err, outcome, ctx.Err() != nil, request.From != "")}
 	}
@@ -884,7 +930,10 @@ func (c *guiCommands) Import(ctx context.Context, request gui.ImportRequest, rep
 	defer output.flush()
 	app := c.appFor(request.Dir, output)
 	if app.GOOS != "windows" {
-		err := fixable(fmt.Errorf("import registers a WSL distribution, which only Windows does: run the Windows binary, %s, on the Windows machine", windowsBinaryName))
+		err := fixable(errImportNeedsWindows())
+		return gui.Outcome{Failure: failureOf(err, failureFixable)}
+	}
+	if err := absoluteOrEmpty(request.InstallDir, "the install folder"); err != nil {
 		return gui.Outcome{Failure: failureOf(err, failureFixable)}
 	}
 	imageRecipe, err := app.readRecipe(false)
@@ -903,13 +952,17 @@ func (c *guiCommands) Import(ctx context.Context, request gui.ImportRequest, rep
 	if name == "" {
 		name = imageRecipe.Image.Name
 	}
-	wslDir := filepath.Join(c.dataDir, "wsl")
-	if c.dataDir == "" {
-		err := fixable(errors.New("LOCALAPPDATA is not an absolute path, and the distribution goes under it"))
-		return gui.Outcome{Failure: failureOf(err, failureFixable)}
-	}
-	if err := os.MkdirAll(wslDir, 0o755); err != nil {
-		return gui.Outcome{Failure: failureOf(fixable(err), failureFixable)}
+	installDir := request.InstallDir
+	if installDir == "" {
+		wslDir := filepath.Join(c.dataDir, "wsl")
+		if c.dataDir == "" {
+			err := fixable(errors.New("LOCALAPPDATA is not an absolute path, and the distribution goes under it"))
+			return gui.Outcome{Failure: failureOf(err, failureFixable)}
+		}
+		if err := os.MkdirAll(wslDir, 0o755); err != nil {
+			return gui.Outcome{Failure: failureOf(fixable(err), failureFixable)}
+		}
+		installDir = filepath.Join(wslDir, name)
 	}
 	secondStage := app.runInstalledCopy
 	app.runInstalledCopy = func(ctx context.Context, executablePath string, args []string) (int, error) {
@@ -918,7 +971,7 @@ func (c *guiCommands) Import(ctx context.Context, request gui.ImportRequest, rep
 	}
 	outcome, err := app.importTarball(ctx, importOptions{
 		name:       name,
-		installDir: filepath.Join(wslDir, name),
+		installDir: installDir,
 		tarball:    filepath.Join(request.Dir, filepath.FromSlash(outputNames[1])),
 	}, &guiSink{report: report})
 	if err != nil {
@@ -928,7 +981,7 @@ func (c *guiCommands) Import(ctx context.Context, request gui.ImportRequest, rep
 	for _, line := range outcome.leftovers {
 		warnings = append(warnings, strings.TrimSuffix(line, "\n"))
 	}
-	return gui.Outcome{Result: &gui.Result{Name: name, Output: filepath.Join(wslDir, name), Warnings: warnings}}
+	return gui.Outcome{Result: &gui.Result{Name: name, Output: installDir, Warnings: warnings}}
 }
 
 // importFailure returns a failed import as a page reads it, with its exit

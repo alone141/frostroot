@@ -636,7 +636,26 @@ the API under `/api/`, which is also how the tests, the `gui` scenario and
   timezone is this machine's, as `init` reads it. A certificate file chosen
   for an image, PEM or DER, is copied into its `certs/` folder as PEM, and
   the recipe names it there.
+- **A network that re-signs HTTPS.** When a download or a build fails on a
+  certificate, on Windows the page first offers the authority this PC
+  already trusts: the server reads the certificates the failing host
+  presents, with one connection that verifies nothing and sends no
+  request, and looks in the current user's and the machine's `ROOT` stores
+  for the certificate that issued them, by its subject and by its
+  signature. Its subject, issuer, validity and SHA-256 are shown, and it is
+  used only when you choose it, exactly as a chosen file is: copied into an
+  Ubuntu image's `certs/`, or for the one run as `--ca-bundle`. It is added
+  to the roots frostroot trusts, never in their place. A build in the guest
+  says it failed on a certificate only in its lines, so the host is read
+  from apt's or Go's words there.
 
+- **A double-click.** `frostroot.exe` double-clicked in Explorer runs
+  `frostroot gui`: with no arguments, on a console no other process shares,
+  which is the one Windows opens for a program Explorer starts, it frees
+  that console, so that no black window stays, and opens the browser. If
+  the server cannot start, a window says what `frostroot gui` would have
+  printed. From `cmd`, PowerShell or Git Bash, `frostroot` with no
+  arguments still prints the usage and exits 1.
 - **Where it listens.** `127.0.0.1` only, at a random port, or `--port`.
   On a build machine without a desktop, forward the port:
   `ssh -L 8765:127.0.0.1:8765 HOST frostroot gui --port 8765 --no-browser`,
@@ -662,10 +681,15 @@ the API under `/api/`, which is also how the tests, the `gui` scenario and
   `$XDG_RUNTIME_DIR/frostroot-gui.json` on Linux, readable by you alone, so
   that a second `frostroot gui` opens the browser at the server that runs.
   New images go in `%LOCALAPPDATA%\frostroot\images\<name>`, which OneDrive
-  does not sync, or `$XDG_DATA_HOME/frostroot/images/<name>`; a folder with
-  a `frostroot.toml` anywhere else can be opened too, and is remembered in
-  `opened.json` beside them. Import registers the distribution in
-  `%LOCALAPPDATA%\frostroot\wsl\<name>`.
+  does not sync, or `$XDG_DATA_HOME/frostroot/images/<name>`, unless you
+  choose a folder: a new one, an empty one, or one holding only what
+  frostroot writes beside a recipe (a folder with a `frostroot.toml` is
+  opened instead, never written over). A folder with a `frostroot.toml`
+  anywhere else can be opened too, and is remembered in `opened.json`
+  beside them, as a folder chosen for a new image is. Import registers the
+  distribution in `%LOCALAPPDATA%\frostroot\wsl\<name>`, or in a new or
+  empty folder you choose, and says before it starts whether WSL has the
+  name already.
 - **What it runs.** The bodies of `init`, `edit`, `build`, `vendor`,
   `guest fetch` and `import`, in its own process, so a recipe, a lock or a
   tarball made through it is what the command makes from the same answers.
@@ -681,19 +705,23 @@ the API under `/api/`, which is also how the tests, the `gui` scenario and
 |---|---|
 | `GET /`, `GET /frostroot.css`, `GET /frostroot.js` | the page, its stylesheet and its script, from the binary |
 | `GET /api/session` | the version, and whether Show in folder is offered |
-| `GET /api/readiness` | whether this host can build, and the first thing it lacks |
-| `GET /api/images`, `GET /api/image?dir=` | the images the GUI knows: the recipe, whether it is built, locked and vendored |
+| `GET /api/readiness` | whether this host can build, the first thing it lacks, and on Windows the pinned guest image's sizes |
+| `GET /api/images`, `GET /api/image?dir=` | the images the GUI knows: the recipe, whether it is built, locked and vendored, the vendored files' size as the lock records it, and whether the recipe changed since the lock in a way `build --offline` refuses |
 | `POST /api/images/open` `{dir}` | remembers a folder with a `frostroot.toml` |
-| `POST /api/images/new` `{answers}` | `init`'s recipe, in a new folder named after the image |
+| `GET /api/images/folder?dir=` | whether a folder can take a new image: new, empty, or holding only what frostroot writes beside a recipe |
+| `POST /api/images/new` `{answers, folder}` | `init`'s recipe, in a new folder named after the image, or in `folder`, which is then remembered as an opened folder |
 | `POST /api/images/write` `{dir, answers}` | `edit`'s recipe |
 | `GET /api/form?dir=` | every question, with the answers they start from |
 | `POST /api/form/check` `{dir, answers}` | what keeps the answers from being written, and the recipe they make |
 | `POST /api/search` `{dir, answers, field, query}` | names from the index a search field searches |
-| `POST /api/jobs/build` `{dir, offline}`, `/vendor` `{dir, prune}`, `/guest-fetch` `{from}`, `/import` `{dir, name}` | starts the job |
+| `POST /api/jobs/build` `{dir, offline}`, `/vendor` `{dir, prune}`, `/guest-fetch` `{from, insecure}`, `/import` `{dir, name, installDir}` | starts the job |
+| `GET /api/import/name?name=` | whether `import` would take the name, by its own check, and a free name like a taken one; off Windows, that import is not offered |
 | `POST /api/jobs/cancel` | ends the job's context, or says why it cannot |
 | `GET /api/job`, `GET /api/events` | the job, and its events as server-sent events |
 | `GET /api/browse?dir=&files=` | the folders, and the files of the kinds asked for, to pick from |
 | `POST /api/certificates/add` `{dir, file}` | copies the certificate in `file`, PEM or DER, into the image's `certs/` as PEM, and answers the path the recipe names it by; the recipe is not changed |
+| `GET /api/certificates/store` | the authority in Windows' `ROOT` stores that issued what the host the last job failed on presents, as text; only that host is read |
+| `POST /api/certificates/store/save` `{sha256}` | writes the certificate it offered as PEM under the data directory, and answers the file, which is then used as a chosen file |
 | `POST /api/show` `{dir, file}` | opens the file manager there, unless started with `--no-browser` |
 | `POST /api/quit` | stops the server |
 

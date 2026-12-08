@@ -31,7 +31,10 @@ work in current Chrome, Edge and Firefox. The API under /api/ answers too.
 A new image starts from init's answers with build-essential, python3 and
 git ticked, and the timezone of this machine as init reads it. A
 certificate file chosen for an image is copied into its certs/ folder, as
-PEM.
+PEM. On Windows, after a download or a build fails on a certificate, the
+authority in Windows' own ROOT store that signed what the host presented is
+offered first, with its subject, issuer, validity and SHA-256, and used only
+when chosen, as a chosen file is.
 
 The address it opens carries a token, once: the server swaps it for a
 cookie and answers nothing without that cookie, nothing whose Host is not
@@ -48,8 +51,10 @@ server stops.
 
 New images go in %LOCALAPPDATA%\frostroot\images\<name> on Windows and
 $XDG_DATA_HOME/frostroot/images/<name>, or ~/.local/share/frostroot/images,
-on Linux; a folder with a frostroot.toml anywhere else can be opened too.
-Import registers the distribution in %LOCALAPPDATA%\frostroot\wsl\<name>.
+on Linux, unless a new or empty folder is chosen for one; a folder with a
+frostroot.toml anywhere else can be opened too, and is never written over.
+Import registers the distribution in %LOCALAPPDATA%\frostroot\wsl\<name>,
+or in a new or empty folder chosen for it.
 
 A build goes on when its page is closed. The server stops when a page asks
 it to, and after 10 minutes with no page, no job and no request (exit 0).

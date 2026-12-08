@@ -191,6 +191,10 @@ type App struct {
 	// probeGui reports whether a gui server answers at a URL with its
 	// token; nil means asking it over the loopback. Tests answer it.
 	probeGui func(ctx context.Context, url string) bool
+	// console is the console frostroot was started with, which tells a
+	// double-click from a shell; nil means this process's own. Tests fake
+	// it.
+	console console
 }
 
 // New returns an App wired to the real process.
@@ -273,7 +277,8 @@ Commands:
 
 init, edit, capture, build and vendor show a full-screen interface in a terminal
 and plain lines otherwise; --plain asks for the lines. Run "frostroot <command> -h"
-for a command's flags.
+for a command's flags. On Windows, frostroot.exe double-clicked in Explorer runs
+gui, and closes the console window Windows opened for it.
 `
 
 // Run executes the command named by args[0] and returns the process exit
@@ -281,6 +286,15 @@ for a command's flags.
 func (a *App) Run(args []string) int {
 	a.withDefaults()
 	if len(args) == 0 {
+		started := a.console
+		if started == nil {
+			started = systemConsole()
+		}
+		// Decided before anything is printed: a double-click in Explorer
+		// opens the GUI instead of flashing a console with the usage.
+		if doubleClicked(args, started.ProcessCount()) {
+			return a.runDoubleClicked(started, nil)
+		}
 		a.stderrf("%s", usageText)
 		return exitUserError
 	}
