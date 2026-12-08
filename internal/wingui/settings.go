@@ -129,9 +129,3 @@ func windowTitle(page Page) string {
 	}
 	return page.Title + " – frostroot"
 }
-
-// buttonText is a button's label as Windows draws it: an ampersand before
-// the letter Alt presses it with, as the label has it.
-func plainLabel(label string) string {
-	return strings.ReplaceAll(label, "&", "")
-}

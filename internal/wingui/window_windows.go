@@ -183,7 +183,7 @@ func (w *window) create() error {
 	}
 	w.controller = NewController(options)
 	if w.options.Demo != nil {
-		w.controller.StartDemo(w.options.Demo, w.options.Spec.Screen)
+		w.controller.StartDemo(w.options.Demo, w.options.Spec)
 	} else {
 		w.controller.Start()
 	}
@@ -230,7 +230,24 @@ func (w *window) place() int {
 			return swShowNormal
 		}
 	}
-	w.api.user("SetWindowPos", w.handle, 0, 0, 0, uintptr(w.scale(defaultWidth)), uintptr(w.scale(defaultHeight)), swpNoMove|swpNoZOrder|swpNoActivate)
+	// Its first size, where Windows put it; on a monitor too small for
+	// that, as much of the monitor as there is.
+	width, height, flags := w.scale(defaultWidth), w.scale(defaultHeight), uintptr(swpNoMove|swpNoZOrder|swpNoActivate)
+	x, y := 0, 0
+	monitor := monitorInfo{}
+	monitor.size = uint32(unsafe.Sizeof(monitor))
+	if nearest := w.api.user("MonitorFromWindow", w.handle, monitorDefaultToNearest); nearest != 0 && w.api.user("GetMonitorInfoW", nearest, uintptr(unsafe.Pointer(&monitor))) != 0 {
+		var placed rect
+		w.api.user("GetWindowRect", w.handle, uintptr(unsafe.Pointer(&placed)))
+		work := monitor.work
+		width, height = min(width, int(work.width())), min(height, int(work.height()))
+		if int(placed.left)+width > int(work.right) || int(placed.top)+height > int(work.bottom) {
+			x, y = int(work.right)-width, int(work.bottom)-height
+			x, y = min(x, int(work.left)+(int(work.width())-width)/2), min(y, int(work.top)+(int(work.height())-height)/2)
+			flags &^= swpNoMove
+		}
+	}
+	w.api.user("SetWindowPos", w.handle, 0, uintptr(x), uintptr(y), uintptr(width), uintptr(height), flags)
 	return swShowNormal
 }
 

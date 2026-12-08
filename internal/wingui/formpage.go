@@ -99,7 +99,7 @@ func (c *Controller) renderForm() {
 				c.navigate(route{name: routeHome})
 				return
 			}
-			c.form = &formModel{dir: dir, fields: questions.Fields, values: questions.Values.Clone(), searches: map[string]*searchModel{}}
+			c.form = &formModel{dir: dir, fields: questions.Fields, values: questions.Values.Clone(), searches: map[string]*searchModel{}, tab: c.firstTab}
 			c.show(c.formPage())
 			c.checkForm()
 		}
@@ -373,7 +373,14 @@ func (c *Controller) searchBlocks(field form.Field) []Block {
 		search = &searchModel{}
 		model.searches[key] = search
 	}
-	answer := c.input(key, field.Title, "The names, separated by spaces. Type them here, or search below and add what is found.", field.Placeholder)
+	// The form's own description says what the field's index holds, and for
+	// some fields ends in a key of the terminal's picker, which is not this
+	// window's.
+	described := strings.TrimSuffix(field.Description, "; Space adds")
+	if described != "" {
+		described = strings.ToUpper(described[:1]) + described[1:]
+	}
+	answer := c.input(key, field.Title, described+". The names are separated by spaces.", field.Placeholder)
 	findID, foundID, aboutID := "find:"+key, "found:"+key, "about:"+key
 	add := func(names []string) {
 		current := splitNames(model.values.String(key))
@@ -396,7 +403,8 @@ func (c *Controller) searchBlocks(field form.Field) []Block {
 		c.host.SetText(findID, "")
 	}
 	find := Block{
-		Kind: BlockInput, ID: findID, Label: "Search", Help: field.Description, Text: search.query,
+		Kind: BlockInput, ID: findID, Label: "Search", Text: search.query,
+		Help:        "Double-click a name that is found to add it, or choose it and press Add. A name typed here is added as it is.",
 		Placeholder: "two letters or more", Actions: []Action{c.action("&Add", addChosen)},
 	}
 	c.changes[findID] = func(value any) {

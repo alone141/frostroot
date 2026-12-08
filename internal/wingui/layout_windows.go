@@ -2,7 +2,10 @@
 
 package wingui
 
-import "unsafe"
+import (
+	"strings"
+	"unsafe"
+)
 
 // The sizes of the layout, at 100%.
 const (
@@ -81,7 +84,9 @@ func (w *window) editHeight() int   { return w.lineHeight + w.scale(8) }
 func (w *window) buttonHeight() int { return w.lineHeight + w.scale(10) }
 
 func (w *window) buttonWidth(action Action) int {
-	width, _ := w.textSize(w.fontText, plainLabel(action.Label), 0)
+	// The ampersand before the letter Alt presses the button with is not
+	// drawn.
+	width, _ := w.textSize(w.fontText, strings.ReplaceAll(action.Label, "&", ""), 0)
 	return max(width+w.scale(28), w.scale(84))
 }
 
@@ -279,19 +284,22 @@ func (w *window) arrange(it *item, x, y, width, height int, place bool) int {
 		labels()
 		control := w.editHeight()
 		field := width
-		for index := len(it.buttons) - 1; index >= 0; index-- {
-			buttonWidth := w.buttonWidth(it.buttons[index].action)
-			field -= buttonWidth + w.scale(8)
-			if place {
-				w.put(it.buttons[index].handle, x+field+w.scale(8), y-w.scale(1), buttonWidth, control+w.scale(2))
-			}
+		for _, view := range it.buttons {
+			field -= w.buttonWidth(view.action) + w.scale(8)
 		}
+		field = min(field, w.scale(560))
 		if place {
 			drop := control
 			if block.Kind == BlockSelect {
 				drop = w.scale(320) // a combo box's height is its list's when it drops
 			}
-			w.put(it.main, x, y, min(field, w.scale(560)), drop)
+			w.put(it.main, x, y, field, drop)
+			at := x + field + w.scale(8)
+			for _, view := range it.buttons {
+				buttonWidth := w.buttonWidth(view.action)
+				w.put(view.handle, at, y-w.scale(1), buttonWidth, control+w.scale(2))
+				at += buttonWidth + w.scale(8)
+			}
 		}
 		y += control
 	case BlockConfirm:

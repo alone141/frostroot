@@ -184,7 +184,7 @@ func (c *Controller) succeededPage(page *Page, result gui.Result) {
 		default:
 			page.Actions = append(page.Actions, show)
 		}
-		if job.Name == gui.JobBuild && !(known && image.Vendored) {
+		if job.Name == gui.JobBuild && (!known || !image.Vendored) {
 			page.Blocks = append(page.Blocks, note("\"Make it rebuildable offline\" downloads every package this build used into the image's folder, so it can be built again, byte for byte, years from now or on a machine with no network."))
 			page.Actions = append(page.Actions, vendorAction())
 		}

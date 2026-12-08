@@ -183,7 +183,8 @@ const (
 	flashwTray      = 0x0002
 	flashwTimerNoFG = 0x000C
 
-	monitorDefaultToNull = 0
+	monitorDefaultToNull    = 0
+	monitorDefaultToNearest = 2
 
 	actCtxResourceNameValid = 0x0008
 
@@ -345,6 +346,13 @@ type windowPlacement struct {
 	minPosition point
 	maxPosition point
 	normal      rect
+}
+
+type monitorInfo struct {
+	size    uint32
+	monitor rect
+	work    rect
+	flags   uint32
 }
 
 type flashInfo struct {

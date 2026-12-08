@@ -20,10 +20,12 @@ import (
 type DemoSpec struct {
 	Screen string
 	DPI    int
+	// Tab is the title of the tab the form opens on, "" for its first.
+	Tab string
 }
 
-// ParseDemo reads a demo's spec: "screen=fail-package,dpi=144", each part
-// optional.
+// ParseDemo reads a demo's spec: "screen=new,tab=Packages,dpi=144", each
+// part optional.
 func ParseDemo(spec string) (DemoSpec, error) {
 	parsed := DemoSpec{Screen: "home"}
 	for _, part := range strings.Split(spec, ",") {
@@ -41,8 +43,10 @@ func ParseDemo(spec string) (DemoSpec, error) {
 				return DemoSpec{}, fmt.Errorf("dpi=%s is not a DPI between 96 and 480", value)
 			}
 			parsed.DPI = dpi
+		case "tab":
+			parsed.Tab = value
 		default:
-			return DemoSpec{}, fmt.Errorf("a demo has screen= and dpi=, not %q", name)
+			return DemoSpec{}, fmt.Errorf("a demo has screen=, tab= and dpi=, not %q", name)
 		}
 	}
 	return parsed, nil
@@ -52,7 +56,7 @@ func ParseDemo(spec string) (DemoSpec, error) {
 func DemoScreens() []string {
 	return []string{
 		"home", "home-empty", "setup-guest", "setup-qemu", "new", "edit",
-		"build", "stopping", "done", "cancelled", "vendor-done", "offline-done",
+		"build", "stopping", "done", "canceled", "vendor-done", "offline-done",
 		"guest", "guest-fetch", "guest-done", "import", "import-taken", "import-done",
 		"fail-package", "fail-guest", "fail-qemu", "fail-disk", "fail-archive", "fail-mirror",
 		"fail-certificate", "fail-certificate-store", "fail-build", "fail-in-guest",
@@ -84,7 +88,7 @@ type Demo struct {
 	images    []gui.Image
 	values    map[string]form.Values
 	// outcome is how the next job ends, when it is not left to succeed,
-	// and endless makes a job run until it is cancelled.
+	// and endless makes a job run until it is canceled.
 	outcome *gui.Outcome
 	endless bool
 	// quick makes the next job tell its events without waiting between
@@ -297,7 +301,7 @@ func tell(ctx context.Context, report func(gui.Event), event gui.Event, pace tim
 	}
 }
 
-// interrupted is how a job that was cancelled ends.
+// interrupted is how a job that was canceled ends.
 func interrupted() gui.Outcome {
 	return gui.Outcome{Failure: &gui.Failure{Kind: gui.FailureInterrupted, ExitCode: 130, Message: "frostroot build: interrupted; nothing was written"}}
 }
@@ -546,7 +550,7 @@ func (c *Controller) openDemoScreen(demo *Demo, screen string) {
 		if screen == "stopping" {
 			c.host.After("demo-stop", 2*time.Second, c.cancelJob)
 		}
-	case "cancelled":
+	case "canceled":
 		outcome := interrupted()
 		demo.mutex.Lock()
 		demo.outcome = &outcome
@@ -572,8 +576,16 @@ func (c *Controller) openDemoScreen(demo *Demo, screen string) {
 		c.navigate(route{name: routeImport, dir: demoLab})
 	case "import-taken":
 		c.navigate(route{name: routeImport, dir: demoLab})
-		c.Changed("wsl-name", "Ubuntu")
-		c.checkImportName()
+		var rename func()
+		rename = func() {
+			if c.importing == nil {
+				c.host.After("demo-import", 20*time.Millisecond, rename)
+				return
+			}
+			c.Changed("wsl-name", "Ubuntu")
+			c.checkImportName()
+		}
+		rename()
 	case "import-done":
 		c.startImport(gui.ImportRequest{Dir: demoLab, Name: "lab"})
 	case "fail-certificate-store":
@@ -587,7 +599,9 @@ func (c *Controller) openDemoScreen(demo *Demo, screen string) {
 
 // StartDemo shows the first page and then goes to the demo's screen, once
 // home knows the images.
-func (c *Controller) StartDemo(demo *Demo, screen string) {
+func (c *Controller) StartDemo(demo *Demo, spec DemoSpec) {
+	screen := spec.Screen
+	c.firstTab = spec.Tab
 	c.Start()
 	var open func()
 	open = func() {

@@ -491,7 +491,7 @@ func TestCancelStopsABuildAndSaysSo(t *testing.T) {
 	}
 }
 
-func TestAnImportSaysWhenItCannotBeCancelled(t *testing.T) {
+func TestAnImportSaysWhenItCannotBeCanceled(t *testing.T) {
 	c, host, commands := newWindow(t)
 	c.Act("import-into-wsl")
 	if model := host.page.Find("wsl-name"); model == nil || model.Text != "lab" {
@@ -517,19 +517,19 @@ func TestAnImportSaysWhenItCannotBeCancelled(t *testing.T) {
 	expectWords(t, host.page, "Ubuntu-2 is in WSL.")
 }
 
-func TestAJobThatCannotBeCancelledOffersNoCancel(t *testing.T) {
+func TestAJobThatCannotBeCanceledOffersNoCancel(t *testing.T) {
 	c, host, _ := newWindow(t)
 	checked := false
 	c.startJob(gui.JobImport, demoLab, func(_ context.Context, report func(gui.Event)) gui.Outcome {
 		actionOf(t, host.page, "cancel")
 		report(gui.Event{Kind: gui.EventCannotCancel, Text: "Windows is registering the distribution, which cannot be interrupted"})
 		if slices.Contains(actionIDs(host.page), "cancel") {
-			t.Error("Cancel is still offered once the job said it cannot be cancelled")
+			t.Error("Cancel is still offered once the job said it cannot be canceled")
 		}
 		expectWords(t, host.page, "Windows is registering the distribution, which cannot be interrupted.")
 		c.cancelJob()
 		if c.job.job.State != gui.JobRunning {
-			t.Errorf("a job that cannot be cancelled is %s after Cancel", c.job.job.State)
+			t.Errorf("a job that cannot be canceled is %s after Cancel", c.job.job.State)
 		}
 		checked = true
 		return gui.Outcome{Result: &gui.Result{Name: "lab"}}
@@ -686,7 +686,7 @@ func TestClosingWhileAJobRuns(t *testing.T) {
 				t.Error("the window closed before the build cleaned up")
 			}
 			if ctx.Err() == nil {
-				t.Error("the build was not cancelled")
+				t.Error("the build was not canceled")
 			}
 			if host.closed {
 				t.Error("the window closed before the build returned")
@@ -747,6 +747,7 @@ func TestParseDemo(t *testing.T) {
 		{"1", DemoSpec{}, true},
 		{"screen=fail-package", DemoSpec{Screen: "fail-package"}, false},
 		{"screen=build, dpi=144", DemoSpec{Screen: "build", DPI: 144}, false},
+		{"screen=new,tab=Other packages", DemoSpec{Screen: "new", Tab: "Other packages"}, false},
 		{"screen=nowhere", DemoSpec{}, true},
 		{"dpi=12", DemoSpec{}, true},
 	}

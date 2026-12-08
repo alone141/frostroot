@@ -184,7 +184,9 @@ type Controller struct {
 	mirror      string
 	logShown    bool
 
-	form       *formModel
+	form *formModel
+	// firstTab is the tab a form opens on, for the demo; "" is its first.
+	firstTab   string
 	importing  *importModel
 	closing    bool
 	hidden     bool
