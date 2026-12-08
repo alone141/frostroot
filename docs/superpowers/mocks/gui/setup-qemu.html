@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: QEMU</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="1 · First run on Windows" data-prev="setup.html" data-next="guest-get.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where">Get ready · 1 of 2</span></header>
+    <section class="screen">
+        <h1>Set up QEMU</h1>
+        <p class="lead">
+            QEMU is a free program that runs a Linux machine in the background;
+            frostroot builds your image inside it.
+        </p>
+
+        <ul class="checklist">
+            <li>
+                <span class="mark">1</span>
+                <div class="body">
+                    <div class="title">Download QEMU 11.1.0 for Windows</div>
+                    <div class="detail">From qemu.weilnetz.de, the download qemu.org links to. It opens in your browser.</div>
+                </div>
+                <div class="side"><a class="button primary" href="#" data-show="#waiting">Download QEMU</a></div>
+            </li>
+            <li>
+                <span class="mark">2</span>
+                <div class="body">
+                    <div class="title">Run it, and when it asks where to install, paste this folder</div>
+                    <div class="detail">Its own suggestion, Program Files, needs an administrator. This one doesn't.</div>
+                    <div class="filecard" style="margin-top:8px;padding:8px 10px">
+                        <div class="body mono">C:\Users\you\AppData\Local\Programs\qemu</div>
+                        <button class="button" type="button">Copy</button>
+                    </div>
+                </div>
+            </li>
+            <li id="waiting" class="hidden">
+                <span class="mark run"></span>
+                <div class="body">
+                    <div class="title">Waiting for QEMU to appear in that folder…</div>
+                    <div class="detail">This moves on by itself when the installer finishes.
+                        <a href="guest-get.html">(mock: pretend it finished)</a></div>
+                </div>
+            </li>
+        </ul>
+
+        <p class="small" style="margin-top:16px">
+            Already have QEMU somewhere else, or unpacked it from a zip?
+            <a href="guest-get.html">Choose its folder</a>
+        </p>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>nothing of frostroot's. "Download QEMU" opens https://qemu.weilnetz.de/w64/ in the default browser.
+The GUI watches the folder it suggested; "Choose its folder" is a folder picker.
+The folder found is remembered by the GUI and given to every frostroot run as FROSTROOT_QEMU,
+so the user never sets a variable or edits PATH.</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>One sentence on what QEMU is; no word of "virtual machine", "hypervisor" or "PATH".</li>
+        <li>The install folder is under the user's own profile, so no admin; the GUI shows it with a Copy button because the installer has to be told.</li>
+        <li>The GUI notices QEMU by itself; there is no "I've done it" button to forget.</li>
+        <li>A wrong version (not 11.1.0) is shown here in the same place, as "This QEMU is version X; frostroot needs 11.1.0", with the same Download button.</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>Should <code>vm.Finder</code> also look in <code>%LOCALAPPDATA%\Programs\qemu</code>, so that the CLI finds what the GUI told people to do without <code>FROSTROOT_QEMU</code>?</li>
+        <li>Could the release ship a QEMU zip beside frostroot (licence: GPL-2.0, so with its source offer), so there is no step 1 at all?</li>
+        <li>Opening a browser on a locked-down PC may be blocked; the note should then say "copy this address".</li>
+    </ul>
+</aside>
+</body>
+</html>

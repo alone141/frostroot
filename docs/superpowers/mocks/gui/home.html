@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: home</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="2 · New image" data-prev="guest-fetch.html" data-next="new.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot</header>
+    <section class="screen">
+        <div class="banner ok" data-if-query="ready"><strong>Ready to build.</strong>QEMU and the guest image are in place. You won't see that setup again.</div>
+
+        <h1>Your images</h1>
+        <p class="lead">An image is a Linux system you describe once and can build again, the same, whenever you need it.</p>
+
+        <div class="actions" style="margin:0 0 20px">
+            <a class="button primary big" href="new.html">New image</a>
+            <a class="button" href="image.html">Open an image folder…</a>
+        </div>
+
+        <p class="muted" data-if-query="ready">No images yet. Your first takes a name, a few ticks and one button.</p>
+
+        <ul class="imagelist" data-unless-query="ready">
+            <li>
+                <a href="image-built.html">
+                    <div class="body">
+                        <div class="title">lab</div>
+                        <div class="detail">Ubuntu 26.04 · for WSL · built today · Documents › frostroot › lab</div>
+                    </div>
+                    <span class="tag ok">rebuildable offline</span>
+                </a>
+            </li>
+            <li>
+                <a href="image.html">
+                    <div class="body">
+                        <div class="title">course-2027</div>
+                        <div class="detail">Ubuntu 24.04 · for WSL · not built yet · H: › courses › 2027</div>
+                    </div>
+                    <span class="tag">not built</span>
+                </a>
+            </li>
+        </ul>
+        <p class="small muted" data-unless-query="ready">(mock: <a href="home.html?ready">Home on a first run</a>; every image page shows lab)</p>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>nothing. The list is the GUI's own memory of recipe folders it made or opened,
+each read for its frostroot.toml (name, release, target), frostroot.lock, dist\ and vendor\.</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>The home is the list of images, with New image as the one primary action. On a first run the list is empty and says so in one line.</li>
+        <li>An image is shown by its name, not its folder; the folder is shown because the user chose it (or accepted it).</li>
+        <li>"Rebuildable offline" is a state the user can see, so <code>vendor</code> has a visible reward.</li>
+        <li>"Open an image folder…" takes any folder with a frostroot.toml, including one a colleague committed to git.</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>Where the GUI keeps its list (a small file under <code>%APPDATA%\frostroot\</code> or <code>~/.config/frostroot/</code>), and what it shows for a folder that has gone.</li>
+        <li>Should the GUI also offer <code>capture</code> ("Make an image of a WSL distribution I already have") here? It is Linux-only today.</li>
+    </ul>
+</aside>
+</body>
+</html>

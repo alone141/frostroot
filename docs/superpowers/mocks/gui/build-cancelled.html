@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: build stopped</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="3 · Build" data-prev="build-stopping.html" data-next="done.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where"><a href="home.html">Images</a> › lab</span></header>
+    <section class="screen">
+        <h1>Build stopped</h1>
+        <p class="lead">Nothing was written. Your image and any earlier build of it are as they were.</p>
+        <div class="actions">
+            <a class="button primary" href="build.html">Build again</a>
+            <a class="button" href="image.html">Back to lab</a>
+        </div>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>nothing. Shown on exit 130 of build.</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>Says the promise frostroot keeps (a failed or interrupted build writes no lock, no tarball and leaves the previous pair) in one sentence, because that is the worry after a cancel.</li>
+        <li>The kept work directory frostroot names on Linux is not shown; it is in the log for whoever wants it.</li>
+    </ul>
+</aside>
+</body>
+</html>

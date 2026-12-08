@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: importing lab</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="4 · Done" data-prev="import.html" data-next="import-done.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where"><a href="home.html">Images</a> › lab › Import</span></header>
+    <section class="screen">
+        <h1>Importing lab into WSL</h1>
+        <p class="lead">Windows is unpacking it. This takes a minute or so.</p>
+        <ul class="checklist" data-sim data-sim-ms="1300" data-sim-next="import-done.html">
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body"><div class="title">Preparing the image for WSL</div></div>
+            </li>
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body"><div class="title">Registering lab; Windows unpacks the tarball</div></div>
+            </li>
+            <li data-step>
+                <span class="mark wait"></span>
+                <div class="body"><div class="title">Making student the user lab starts as</div></div>
+            </li>
+        </ul>
+        <div class="actions">
+            <a class="button" href="done.html" data-stop="done.html">Cancel</a>
+        </div>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>frostroot import (or wsl --import) as on the screen before. frostroot import's lines:
+"frostroot: copying … without the pax records WSL 1 refuses (SCHILY.xattr.system.posix_acl_*)"
+"frostroot: registering lab in …; Windows unpacks the tarball, which takes a minute or so"
+Cancel: one Ctrl-C; "import unregisters what it registered, once Windows has finished registering it" (exit 130).</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>The pax records are "preparing the image for WSL"; nobody needs the word ACL.</li>
+        <li>With <code>wsl --import</code> there is one step and no bar; the rows are frostroot import's.</li>
+    </ul>
+</aside>
+</body>
+</html>

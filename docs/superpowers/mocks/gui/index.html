@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot GUI mocks</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="Index of every screen">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot GUI mocks</header>
+    <section class="screen">
+        <h1>frostroot GUI: clickable mocks</h1>
+        <p class="lead">
+            Static screens to decide what the GUI is before its spec is written.
+            Each screen is a window of the GUI; the yellow note under it says
+            which frostroot command it runs and what it decides for the user.
+            Running screens move on by themselves. Use <b>back</b> and
+            <b>next</b> above the window to walk a flow, and the light/dark
+            button to check both themes. Narrow the browser to about 400 px to
+            see the small window.
+        </p>
+
+        <h2>Start here</h2>
+        <div class="actions" style="margin-top:0">
+            <a class="button primary big" href="setup.html">Walk the whole thing from a first run on Windows</a>
+        </div>
+
+        <h2>1. First run on Windows</h2>
+        <ul>
+            <li><a href="setup.html">Get ready to build</a>: the checklist, nothing in place yet</li>
+            <li><a href="setup-qemu.html">QEMU</a>: one sentence, where to unpack it, or find it</li>
+            <li><a href="guest-get.html">Get the guest image</a>: download, or from a file for an offline machine</li>
+            <li><a href="guest-fetch.html">Downloading the guest image</a>: progress</li>
+            <li><a href="guest-cert.html">The network re-signs secure connections</a>: asked only after a failed download</li>
+            <li><a href="guest-from-file.html">Guest image from a file</a>: checking and unpacking it</li>
+            <li><a href="setup-linux.html">First run on a Linux desktop</a>: the second target</li>
+        </ul>
+
+        <h2>2. New image</h2>
+        <ul>
+            <li><a href="home.html">Home</a>: your images, and New image</li>
+            <li><a href="new.html">New image</a>: the plain form's questions, in its order, advanced folded</li>
+            <li><a href="folder.html">Choose or make a folder</a>: only if the default place is not wanted</li>
+            <li><a href="image.html">The image, not built yet</a>: one Build button</li>
+        </ul>
+
+        <h2>3. Build</h2>
+        <ul>
+            <li><a href="build.html">Building</a>: the guest's steps and the build's own, in plain words</li>
+            <li><a href="build-stopping.html">Stopping</a>: Cancel is one Ctrl-C</li>
+            <li><a href="build-cancelled.html">Stopped</a>: nothing was written</li>
+        </ul>
+
+        <h2>4. Done</h2>
+        <ul>
+            <li><a href="done.html">Your image is ready</a>: where it is, Import into WSL, Make it rebuildable offline</li>
+            <li><a href="import.html">Import into WSL</a> (<code>wsl --import</code>) and
+                <a href="import-old.html">on Windows 10 1809</a> (<code>frostroot import</code>)</li>
+            <li><a href="import-run.html">Importing</a> and <a href="import-done.html">Imported</a></li>
+            <li><a href="vendor.html">Making it rebuildable offline</a> and <a href="vendor-done.html">Done</a></li>
+        </ul>
+
+        <h2>5. When something goes wrong</h2>
+        <ul>
+            <li><a href="fail-qemu.html">No QEMU</a></li>
+            <li><a href="fail-guest.html">No guest image</a></li>
+            <li><a href="fail-disk.html">Not enough disk</a></li>
+            <li><a href="fail-mirror.html">Mirror unreachable</a> (Ubuntu's archive, or the network's own mirror)</li>
+            <li><a href="fail-package.html">A package nobody has</a></li>
+            <li><a href="fail-build.html">The build failed</a>, with Show log</li>
+        </ul>
+
+        <h2>6. Change an image, and rebuild it offline</h2>
+        <ul>
+            <li><a href="image-built.html">An image that is built and vendored</a></li>
+            <li><a href="edit.html">Change an image</a>: the same questions, with its answers</li>
+            <li><a href="offline.html">Rebuilding offline</a> and <a href="offline-done.html">Rebuilt, identical</a></li>
+        </ul>
+
+        <p class="muted small">The decisions and open questions are listed in
+            <code>README.md</code> beside these files.</p>
+    </section>
+</main>
+</body>
+</html>

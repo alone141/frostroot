@@ -1,0 +1,777 @@
+/* frostroot GUI mocks: one stylesheet for every screen. Light and dark
+   follow the system, and the toggle in the mock bar overrides it. */
+
+:root {
+    --bg: #eef1f5;
+    --window: #ffffff;
+    --surface: #f6f8fa;
+    --border: #d5dbe3;
+    --text: #1b2330;
+    --muted: #5b6676;
+    --accent: #1c64c8;
+    --accent-text: #ffffff;
+    --accent-soft: #e4eefb;
+    --ok: #1d7a46;
+    --ok-soft: #e3f4ea;
+    --warn: #9a5b00;
+    --warn-soft: #fdf1dc;
+    --bad: #b42318;
+    --bad-soft: #fde8e6;
+    --note-bg: #fffbe8;
+    --note-border: #d9c36a;
+    --code-bg: #eef1f5;
+    --radius: 8px;
+    color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+    --bg: #11151b;
+    --window: #1a2029;
+    --surface: #222a35;
+    --border: #364152;
+    --text: #e6ebf2;
+    --muted: #9aa6b6;
+    --accent: #5b9bf0;
+    --accent-text: #0b1320;
+    --accent-soft: #1f3150;
+    --ok: #5cc98b;
+    --ok-soft: #173325;
+    --warn: #e7b04f;
+    --warn-soft: #3a2c12;
+    --bad: #f08b82;
+    --bad-soft: #3d1c1a;
+    --note-bg: #29261a;
+    --note-border: #6d6033;
+    --code-bg: #10151c;
+    color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --bg: #11151b;
+        --window: #1a2029;
+        --surface: #222a35;
+        --border: #364152;
+        --text: #e6ebf2;
+        --muted: #9aa6b6;
+        --accent: #5b9bf0;
+        --accent-text: #0b1320;
+        --accent-soft: #1f3150;
+        --ok: #5cc98b;
+        --ok-soft: #173325;
+        --warn: #e7b04f;
+        --warn-soft: #3a2c12;
+        --bad: #f08b82;
+        --bad-soft: #3d1c1a;
+        --note-bg: #29261a;
+        --note-border: #6d6033;
+        --code-bg: #10151c;
+        color-scheme: dark;
+    }
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 12px;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.45 "Segoe UI", system-ui, -apple-system, "Ubuntu", "Cantarell", sans-serif;
+}
+
+a {
+    color: var(--accent);
+}
+
+code,
+pre,
+.mono {
+    font-family: "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+    font-size: 13px;
+}
+
+/* The bar above the window: mock navigation, never part of the GUI. */
+.mockbar {
+    max-width: 720px;
+    margin: 0 auto 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    align-items: center;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.mockbar .flow {
+    flex: 1 1 auto;
+}
+
+.mockbar button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 2px 8px;
+    cursor: pointer;
+}
+
+/* The application window. */
+.window {
+    max-width: 720px;
+    margin: 0 auto;
+    background: var(--window);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 24px rgb(0 0 0 / 0.08);
+    overflow: hidden;
+}
+
+.titlebar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.titlebar .logo {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    background: linear-gradient(135deg, #7cc4ff, #1c64c8);
+}
+
+.titlebar .where {
+    margin-left: auto;
+}
+
+.screen {
+    padding: 22px 26px 26px;
+}
+
+.screen h1 {
+    font-size: 22px;
+    font-weight: 600;
+    margin: 0 0 6px;
+}
+
+.screen h2 {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 20px 0 8px;
+}
+
+.lead {
+    color: var(--muted);
+    margin: 0 0 18px;
+}
+
+/* Buttons: one primary per screen. */
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-top: 22px;
+}
+
+.button {
+    display: inline-block;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: none;
+    padding: 9px 18px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--window);
+    color: var(--text);
+    cursor: pointer;
+}
+
+.button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+}
+
+.button.big {
+    font-size: 17px;
+    padding: 12px 28px;
+}
+
+.button.danger {
+    color: var(--bad);
+}
+
+.link {
+    font: inherit;
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--accent);
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+/* Status rows: the first-run checklist and the build's steps. */
+.checklist {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.checklist li {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 12px 14px;
+    border-top: 1px solid var(--border);
+}
+
+.checklist li:first-child {
+    border-top: none;
+}
+
+.checklist .body {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.checklist .title {
+    font-weight: 600;
+}
+
+.checklist .detail {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.checklist .side {
+    flex: 0 0 auto;
+}
+
+.mark {
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 700;
+    border: 2px solid var(--border);
+    color: var(--muted);
+}
+
+.mark.ok {
+    border-color: var(--ok);
+    background: var(--ok);
+    color: var(--window);
+}
+
+.mark.ok::after {
+    content: "\2713";
+}
+
+.mark.bad {
+    border-color: var(--bad);
+    background: var(--bad);
+    color: var(--window);
+}
+
+.mark.bad::after {
+    content: "!";
+}
+
+.mark.run {
+    border-color: var(--accent);
+    border-right-color: transparent;
+    animation: spin 0.9s linear infinite;
+}
+
+.mark.wait::after {
+    content: "";
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.substeps {
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0 0 0 4px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.substeps li {
+    border: none;
+    padding: 2px 0;
+    display: flex;
+    gap: 8px;
+}
+
+.substeps li::before {
+    content: "\25CB";
+    width: 1em;
+}
+
+.substeps li.done::before {
+    content: "\2713";
+    color: var(--ok);
+}
+
+.substeps li.now {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.substeps li.now::before {
+    content: "\25B6";
+    color: var(--accent);
+}
+
+/* Progress bar. */
+.progress {
+    height: 10px;
+    border-radius: 5px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    margin: 10px 0 4px;
+}
+
+.progress > span {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--accent);
+    transition: width 0.4s;
+}
+
+.progress-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.progress-label > span:last-child {
+    flex: 0 0 auto;
+    text-align: right;
+}
+
+/* Banners. */
+.banner {
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    margin: 0 0 16px;
+    border: 1px solid transparent;
+}
+
+.banner.ok {
+    background: var(--ok-soft);
+    border-color: var(--ok);
+}
+
+.banner.warn {
+    background: var(--warn-soft);
+    border-color: var(--warn);
+}
+
+.banner.bad {
+    background: var(--bad-soft);
+    border-color: var(--bad);
+}
+
+.banner.info {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+}
+
+.banner strong {
+    display: block;
+    margin-bottom: 2px;
+}
+
+/* Form. */
+.section {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin: 0 0 12px;
+    padding: 4px 16px 14px;
+}
+
+.section > h2 {
+    margin: 12px 0 4px;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+}
+
+.field {
+    margin: 12px 0 0;
+}
+
+.field > label,
+.field > .label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 3px;
+}
+
+.field .help {
+    display: block;
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 5px;
+}
+
+input[type="text"],
+input[type="search"],
+select,
+textarea {
+    width: 100%;
+    font: inherit;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--window);
+    color: var(--text);
+}
+
+textarea {
+    min-height: 60px;
+}
+
+.toggle {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    margin: 12px 0 0;
+    cursor: pointer;
+}
+
+.toggle input {
+    margin-top: 4px;
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+}
+
+.toggle .label {
+    font-weight: 600;
+}
+
+.toggle .help {
+    display: block;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.choices {
+    display: grid;
+    gap: 8px;
+}
+
+.choice {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 9px 12px;
+    cursor: pointer;
+}
+
+.choice input {
+    margin-top: 4px;
+}
+
+.choice .help {
+    display: block;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.pills {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 6px;
+}
+
+.pill {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    font-size: 14px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.pill small {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.group-title {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 12px 0 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.chip {
+    font-size: 13px;
+    background: var(--accent-soft);
+    border-radius: 12px;
+    padding: 2px 10px;
+}
+
+/* Folded detail: advanced fields, logs. */
+details.fold {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin: 0 0 12px;
+    padding: 0 16px;
+}
+
+details.fold > summary {
+    cursor: pointer;
+    padding: 12px 0;
+    font-weight: 600;
+    list-style-position: outside;
+}
+
+details.fold > summary .summary-value {
+    font-weight: 400;
+    color: var(--muted);
+    margin-left: 6px;
+}
+
+details.fold[open] {
+    padding-bottom: 14px;
+}
+
+.log {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    max-height: 220px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 0;
+}
+
+.log .hl {
+    color: var(--bad);
+    font-weight: 700;
+}
+
+/* A file the user made, and where it is. */
+.filecard {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    background: var(--surface);
+}
+
+.filecard .icon {
+    width: 34px;
+    height: 40px;
+    border-radius: 4px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    flex: 0 0 auto;
+}
+
+.filecard .body {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.filecard .name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.filecard .detail {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+/* Home: the list of images. */
+.imagelist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+}
+
+.imagelist a {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    text-decoration: none;
+    color: inherit;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+}
+
+.imagelist a:hover {
+    border-color: var(--accent);
+}
+
+.imagelist .body {
+    flex: 1 1 auto;
+}
+
+.imagelist .title {
+    font-weight: 600;
+}
+
+.imagelist .detail {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.tag {
+    font-size: 12px;
+    border-radius: 10px;
+    padding: 1px 8px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.tag.ok {
+    color: var(--ok);
+    border-color: var(--ok);
+}
+
+.tag.warn {
+    color: var(--warn);
+    border-color: var(--warn);
+}
+
+.summary-grid {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 16px;
+    margin: 0;
+}
+
+.summary-grid dt {
+    color: var(--muted);
+}
+
+.summary-grid dd {
+    margin: 0;
+}
+
+.muted {
+    color: var(--muted);
+}
+
+.small {
+    font-size: 13px;
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* The mock note under each screen: what it runs and what it decides.
+   It is documentation for the spec, not part of the GUI. */
+.note {
+    max-width: 720px;
+    margin: 14px auto 0;
+    background: var(--note-bg);
+    border: 1px dashed var(--note-border);
+    border-radius: var(--radius);
+    padding: 10px 16px 12px;
+    font-size: 13px;
+}
+
+.note h2 {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin: 8px 0 4px;
+    color: var(--muted);
+}
+
+.note pre {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.note ul {
+    margin: 0;
+    padding-left: 18px;
+}
+
+.note .variants a {
+    margin-right: 10px;
+}
+
+/* A small window: the GUI must stay usable at about 400 px wide. */
+@media (max-width: 520px) {
+    body {
+        padding: 6px;
+    }
+
+    .screen {
+        padding: 16px 14px 18px;
+    }
+
+    .screen h1 {
+        font-size: 19px;
+    }
+
+    .actions .button {
+        flex: 1 1 100%;
+        text-align: center;
+    }
+
+    .summary-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .summary-grid dd {
+        margin-bottom: 6px;
+    }
+}

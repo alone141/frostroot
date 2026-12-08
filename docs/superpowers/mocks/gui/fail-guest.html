@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: no guest image</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="5 · When something goes wrong" data-prev="fail-qemu.html" data-next="fail-disk.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where"><a href="home.html">Images</a> › lab</span></header>
+    <section class="screen">
+        <div class="banner bad"><strong>The build didn't start: this version of frostroot needs a new guest image.</strong>Nothing was written.</div>
+        <h1>Get the guest image</h1>
+        <p class="lead">The Linux machine frostroot builds in is missing, or is the one an older frostroot used. Get the one this version expects (1.2 GB); then the build starts by itself.</p>
+        <div class="actions">
+            <a class="button primary" href="guest-get.html">Get the guest image</a>
+        </div>
+        <details class="fold" style="margin-top:18px">
+            <summary>What frostroot said</summary>
+            <pre class="log">frostroot: the guest image is not in place: C:\Users\you\AppData\Local\frostroot\guest\frostroot-guest-ubuntu-24.04-amd64.img is not the image this frostroot pins; run frostroot guest fetch</pre>
+        </details>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>was: frostroot build --plain → exit 1, remote.ErrNoGuest ("no …img; run frostroot guest fetch", or "is not the image this frostroot pins").
+Fix: frostroot guest fetch (or --from FILE), then build again without another click.</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>Most often seen after updating frostroot, whose new pin needs a new image; the headline says so rather than "missing".</li>
+        <li>After the guest is in place, the build the user asked for continues: they pressed Build once.</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>Should the GUI, after an update, fetch the new guest in the background before the first build is asked for?</li>
+        <li>The old image (3 GB) stays until replaced; does anything remove an unpinned one?</li>
+    </ul>
+</aside>
+</body>
+</html>

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: lab rebuilt exactly</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="6 · Change an image, rebuild offline" data-prev="offline.html" data-next="index.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where"><a href="home.html">Images</a> › lab</span></header>
+    <section class="screen">
+        <div class="banner ok">
+            <strong>lab is rebuilt, exactly as before.</strong>
+            Every package as written down. Every offline build of lab makes this same file, byte for byte.
+        </div>
+        <div class="filecard">
+            <div class="icon"></div>
+            <div class="body">
+                <div class="name">lab-ubuntu-26.04-amd64.tar.gz</div>
+                <div class="detail">152 MB · in Documents › frostroot › lab › dist</div>
+            </div>
+            <a class="button" href="#">Show in folder</a>
+        </div>
+        <div class="actions">
+            <a class="button primary big" href="import.html">Import into WSL</a>
+            <a class="button" href="image-built.html">Back to lab</a>
+        </div>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>nothing. Read from build --offline's stdout: "Wrote dist/lab-ubuntu-26.04-amd64.tar.gz (152 MB), rebuilt from
+frostroot.lock: 451 packages, every one as locked." and "Frozen at …: every offline build of this lock produces
+this tarball, byte for byte."</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>frostroot's own promise, word for word nearly; it is the point of the feature.</li>
+        <li>The warning for a lock written before frostroot 0.6 (no frozen instant, so not byte-identical) is shown as a yellow banner instead of the green one, with "Update packages and rebuild" as its fix.</li>
+    </ul>
+</aside>
+</body>
+</html>

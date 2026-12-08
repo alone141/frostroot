@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: the build failed</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="5 · When something goes wrong" data-prev="fail-package.html" data-next="image-built.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where"><a href="home.html">Images</a> › lab</span></header>
+    <section class="screen">
+        <div class="banner bad"><strong>The build failed while installing the requested packages.</strong>Nothing was written; an earlier build of lab is as it was.</div>
+        <h1>The build failed</h1>
+        <p class="lead">The first error frostroot found:</p>
+        <pre class="log">dpkg: error processing package docker-ce (--configure):
+ installed docker-ce package post-installation script subprocess returned error exit status 1</pre>
+
+        <div class="actions">
+            <a class="button primary" href="#" data-show="#full-log">Show log</a>
+            <a class="button" href="build.html">Try again</a>
+            <a class="button" href="#">Save the log for IT…</a>
+        </div>
+
+        <div id="full-log" class="hidden" style="margin-top:14px">
+            <pre class="log">frostroot: building lab in a Linux guest under QEMU
+…
+frostroot: Install requested packages
+frostroot:    60%  312 of 451 packages
+frostroot: build failed: mmdebstrap failed: exit status 1
+frostroot: the first error in /var/tmp/frostroot-…/mmdebstrap.log, line 4182:
+  <span class="hl">dpkg: error processing package docker-ce (--configure):</span>
+--- last lines of mmdebstrap output ---
+ installed docker-ce package post-installation script subprocess returned error exit status 1
+Errors were encountered while processing:
+ docker-ce
+E: Sub-process /usr/bin/dpkg returned an error code (1)
+frostroot: no lock or tarball was written
+frostroot: the build's logs and the guest's console are in C:\Users\you\Documents\frostroot\lab\…</pre>
+        </div>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>was: frostroot build --plain → exit 2. The GUI shows build's own "the first error in LOG, line N" line, the
+tail it prints after "--- last lines of mmdebstrap output ---", and the folder "the build's logs and the
+guest's console are in …" names.
+Show log: the whole of build's output, and the log files it brought back.
+Save the log for IT…: a save dialog; writes build's output and those log files into one .zip.</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>Which step failed is said in words (the phase that was running), and the first error is shown before anything else, because frostroot already found it.</li>
+        <li>No fix button: exit 2 is not something the user can fix by themself, so the actions are to look, retry, and hand it on.</li>
+        <li>The work directory frostroot keeps on Linux is not named; it is in the log.</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>Where the guest's logs land on Windows (the GUI shows the folder build names) and whether the GUI should clean them up after a later success.</li>
+        <li>Should the GUI offer <code>--keep-work</code> on "Try again", for whoever debugs it?</li>
+    </ul>
+</aside>
+</body>
+</html>

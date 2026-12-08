@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: the network re-signs secure connections</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="1 · First run on Windows" data-prev="guest-fetch.html" data-next="guest-fetch.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where">Get ready · 2 of 2</span></header>
+    <section class="screen">
+        <div class="banner warn">
+            <strong>The download was stopped by this network.</strong>
+            This network puts its own certificate on secure connections, which
+            many company networks do to inspect traffic. frostroot doesn't
+            trust that certificate yet.
+        </div>
+        <h1>Choose your network's certificate</h1>
+        <p class="lead">
+            Your IT department has it: ask for <i>the root certificate of the
+            proxy, as a .pem, .crt or .cer file</i>. frostroot keeps trusting
+            everything it trusted before and adds this one. It will use it
+            for builds too, so you are asked once.
+        </p>
+
+        <div class="actions">
+            <a class="button primary" href="guest-fetch.html">Choose the certificate file…</a>
+        </div>
+
+        <details class="fold" style="margin-top:20px">
+            <summary>I can't get the certificate</summary>
+            <p class="small">
+                You can download the guest image without checking the
+                connection. The image itself is still checked against the
+                checksum this frostroot expects, so a changed image is refused
+                either way. Builds will still need the certificate later, to
+                reach Ubuntu's sources over secure connections.
+            </p>
+            <a class="button" href="guest-fetch.html">Download without checking the connection</a>
+        </details>
+
+        <details class="fold">
+            <summary>What frostroot said</summary>
+            <pre class="log">frostroot guest fetch: Get "https://github.com/alone141/frostroot/releases/download/…": tls: failed to verify certificate: x509: certificate signed by unknown authority</pre>
+        </details>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>Choose the certificate file…:  frostroot guest fetch --ca-bundle FILE
+Download without checking:      frostroot guest fetch --insecure
+The GUI decides to show this screen from guest fetch's exit 2 with "x509:" or "certificate" in its stderr.</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>Nobody is asked about certificates up front; only a failed check brings this screen.</li>
+        <li>The file chosen is remembered by the GUI and passed as <code>--ca-bundle</code> to every later <code>guest fetch</code>, <code>init</code>/<code>edit</code> (key fetches, the package search), <code>build</code> and <code>vendor</code>.</li>
+        <li>The no-check download is folded away, and offered only for <code>guest fetch</code>, where the pinned checksum decides trust. It is never offered for a build.</li>
+        <li>The raw error is folded, for IT, not shown first.</li>
+    </ul>
+    <h2>Open</h2>
+    <ul>
+        <li>On a domain-joined PC, Windows usually trusts the proxy's root already, so <code>guest fetch</code> succeeds and only the build in the guest fails. Could the GUI (or frostroot) export that root from the Windows store and offer it, instead of asking IT?</li>
+        <li>A .cer from IT is often DER, not PEM: does frostroot accept DER, or does the GUI convert it?</li>
+        <li>Matching on "x509" in stderr is fragile: a distinct exit reason or a machine-readable error would be better.</li>
+    </ul>
+</aside>
+</body>
+</html>

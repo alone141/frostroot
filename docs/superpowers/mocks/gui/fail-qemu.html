@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frostroot mock: no QEMU</title>
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js"></script>
+</head>
+<body data-flow="5 · When something goes wrong" data-prev="build.html" data-next="fail-guest.html">
+<main class="window">
+    <header class="titlebar"><span class="logo"></span>frostroot<span class="where"><a href="home.html">Images</a> › lab</span></header>
+    <section class="screen">
+        <div class="banner bad"><strong>The build didn't start: QEMU isn't on this PC any more.</strong>Nothing was written.</div>
+        <h1>Set up QEMU again</h1>
+        <p class="lead">frostroot builds inside a Linux machine that QEMU runs. It was moved or removed. Set it up again, then build.</p>
+        <div class="actions">
+            <a class="button primary" href="setup-qemu.html">Set up QEMU</a>
+            <a class="button" href="build.html">Build again</a>
+        </div>
+        <details class="fold" style="margin-top:18px">
+            <summary>What frostroot said</summary>
+            <pre class="log">frostroot: QEMU not found: no qemu-system-x86_64.exe in PATH or C:\Program Files\qemu; QEMU for Windows comes from https://qemu.weilnetz.de/w64/, and its installer unpacks it without admin rights; then set FROSTROOT_QEMU to the directory it unpacked to, or put that directory on PATH</pre>
+        </details>
+        <p class="small muted">(Variant, for a QEMU of another version: "This QEMU is 9.2.0; frostroot needs QEMU 11.1.0." with the same button.)</p>
+    </section>
+</main>
+<aside class="note">
+    <h2>Runs</h2>
+    <pre>was: frostroot build --plain → exit 1, vm.ErrNoQEMU (or vm.ErrQEMUVersion).
+Fix button: the first-run QEMU screen; "Build again" re-runs build.</pre>
+    <h2>Decides for the user</h2>
+    <ul>
+        <li>Rarely seen: the GUI checks for QEMU before Build is enabled, so this comes only when QEMU vanished between the check and the build, or its folder was deleted.</li>
+        <li>frostroot's advice (set FROSTROOT_QEMU, or PATH) is what the GUI does itself; the user is sent to the screen that does it.</li>
+        <li>Exit 1, "something you can fix", always has a fix button; exit 2 has "Show log".</li>
+    </ul>
+</aside>
+</body>
+</html>
