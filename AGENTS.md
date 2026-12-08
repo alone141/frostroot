@@ -120,6 +120,9 @@ Hand-typed alternatives break in ways that are easy to miss:
   - hook text: `apt-trust`
   - pip's trust flags: `pip-trust`
   - the form: `tui`, and `tui` with `E2E_DISTRO=fedora`
+  - the double-click, the Windows timezone or the Windows certificate
+    store: `windows-gui`, in Git Bash on Windows, as an administrator for
+    the store
   - capture: `capture-roundtrip`
   - what the imported distribution does at first login: `wsl-boot`, which
     also stands in for the README's manual release check
