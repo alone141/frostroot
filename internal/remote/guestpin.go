@@ -6,14 +6,15 @@ package remote
 // reads them out of this file with sed, so each stays a literal on a line
 // of its own.
 
-// guestReleaseTag is the release that publishes the guest image: v0.17.0,
-// the tag builder.Version 0.17.0 is released under. When it is the tag
+// guestReleaseTag is the release that publishes the guest image: v0.17.1,
+// the tag builder.Version 0.17.1 is released under; the tag v0.17.0 was
+// pushed and published nothing, its release having failed. When it is the tag
 // being released, release.yml rebuilds the image and publishes it. A
 // release whose guest has not changed publishes no new image and keeps
 // this tag, so that its URL still names the release that does; one that
 // changes the guest names its own tag here, in the commit that changes the
 // pin.
-const guestReleaseTag = "v0.17.0"
+const guestReleaseTag = "v0.17.1"
 
 // guestImageFileName is the raw guest image's file name, the one
 // export.ImageRelPath gives the image of guest/frostroot.toml. The release
