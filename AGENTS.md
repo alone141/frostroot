@@ -476,7 +476,11 @@ Hand-typed alternatives break in ways that are easy to miss:
   version` and the zip's QEMU on a Windows runner, and, when `guestReleaseTag` in `internal/remote/guestpin.go` is
   the tag, rebuilds the guest image with `scripts/guest-image.sh` and
   publishes it; keep that constant on a line of its own, since the
-  workflow reads it with sed too.
+  workflow reads it with sed too. When the archive has dropped a package
+  the guest's lock names and Launchpad does not give it, the rebuild
+  takes the packages from snapshot.ubuntu.com at the lock's instant, as
+  the E2E workflow does, in up to five tries that keep what was
+  downloaded (`--pool`); a release still fails when neither answers.
 
 ## Working agreements
 
