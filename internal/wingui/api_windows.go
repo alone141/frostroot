@@ -542,14 +542,26 @@ func (a *api) find(library, name string) *syscall.Proc {
 	return proc
 }
 
+// The arguments of a call may be pointers converted to uintptr. Every
+// function they pass through on the way to Proc.Call says so with
+// go:uintptrescapes, which makes the compiler put what they point to on
+// the heap and keep it alive for the call. Without it a pointer to a local
+// was a number on a stack that could move, and one to a string a number the
+// collector did not see: the window then ended, now and then, with an
+// access violation in Windows, with no word from Go.
+
 // call calls a procedure and returns its result; 0 for one this Windows
 // lacks, which is what each of them returns when it fails.
+//
+//go:uintptrescapes
 func (a *api) call(library, name string, args ...uintptr) uintptr {
 	result, _ := a.callErr(library, name, args...)
 	return result
 }
 
 // callErr is call, with what GetLastError said.
+//
+//go:uintptrescapes
 func (a *api) callErr(library, name string, args ...uintptr) (uintptr, error) {
 	proc := a.find(library, name)
 	if proc == nil {
@@ -559,11 +571,18 @@ func (a *api) callErr(library, name string, args ...uintptr) (uintptr, error) {
 	return result, err
 }
 
-func (a *api) user(name string, args ...uintptr) uintptr   { return a.call("user32", name, args...) }
-func (a *api) gdi(name string, args ...uintptr) uintptr    { return a.call("gdi32", name, args...) }
+//go:uintptrescapes
+func (a *api) user(name string, args ...uintptr) uintptr { return a.call("user32", name, args...) }
+
+//go:uintptrescapes
+func (a *api) gdi(name string, args ...uintptr) uintptr { return a.call("gdi32", name, args...) }
+
+//go:uintptrescapes
 func (a *api) kernel(name string, args ...uintptr) uintptr { return a.call("kernel32", name, args...) }
 
 // send sends a message to a window and returns its answer.
+//
+//go:uintptrescapes
 func (a *api) send(window uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 	return a.user("SendMessageW", window, uintptr(msg), wParam, lParam)
 }
