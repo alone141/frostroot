@@ -28,6 +28,9 @@ checked against the lock's checksums, so that "frostroot build --offline" can
 rebuild the exact image without the archive or PyPI. Files already there and
 correct are kept, so rerunning resumes an interrupted download, and --prune
 removes files the lock does not name, a download that was cut short included.
+A file that cannot be fetched does not stop the others: every file that
+failed is named at the end, and a rerun has only those left to fetch; after
+20 failed files vendor stops asking.
 Packages the archive has since dropped are fetched from Launchpad, which keeps
 every file ever published, and a Fedora update its repository has dropped
 from Koji, Fedora's build system. All of them are HTTPS, so on a network that
