@@ -23,9 +23,12 @@ type testWindow struct {
 	handle     uintptr
 	controller *Controller
 	closed     chan error
-	// busy counts the work that runs off the window's thread, and spawned
-	// how much was ever started.
-	busy    sync.WaitGroup
+	// running counts the work that runs off the window's thread now, under
+	// idle's lock, and spawned how much was ever started. A WaitGroup will
+	// not do: the window starts work while the test waits for none, and a
+	// WaitGroup forbids an Add beside a Wait that found it at zero.
+	idle    *sync.Cond
+	running int
 	spawned atomic.Int64
 	user32  *syscall.LazyDLL
 }
@@ -34,15 +37,22 @@ type testWindow struct {
 // directory of the test's own, and closes it when the test ends.
 func openTestWindow(t *testing.T, spec DemoSpec) *testWindow {
 	t.Helper()
-	opened := &testWindow{t: t, closed: make(chan error, 1), user32: syscall.NewLazyDLL("user32.dll")}
+	opened := &testWindow{t: t, closed: make(chan error, 1), user32: syscall.NewLazyDLL("user32.dll"), idle: sync.NewCond(&sync.Mutex{})}
 	ready := make(chan struct{})
 	options := RunOptions{
 		DataDir: t.TempDir(), Demo: NewDemo(), Spec: spec, Hidden: true, NoDelay: true,
 		Spawn: func(run func()) {
 			opened.spawned.Add(1)
-			opened.busy.Add(1)
+			opened.idle.L.Lock()
+			opened.running++
+			opened.idle.L.Unlock()
 			go func() {
-				defer opened.busy.Done()
+				defer func() {
+					opened.idle.L.Lock()
+					opened.running--
+					opened.idle.L.Unlock()
+					opened.idle.Broadcast()
+				}()
 				run()
 			}()
 		},
@@ -93,7 +103,11 @@ func (o *testWindow) settle() {
 	o.t.Helper()
 	for {
 		before := o.spawned.Load()
-		o.busy.Wait()
+		o.idle.L.Lock()
+		for o.running != 0 {
+			o.idle.Wait()
+		}
+		o.idle.L.Unlock()
 		o.send(o.handle, messageWake, 0, 0)
 		o.do(func() {})
 		if o.spawned.Load() == before {
@@ -255,14 +269,28 @@ func TestWindowShowsHomeAndSavesANewImage(t *testing.T) {
 	expectSaid(t, opened.texts(), "New image", "Image name", "Where it is kept", "&Create and build")
 	opened.typeInto("Image name", "thesis")
 	opened.press("Only &save it")
-	opened.do(func() {
-		w := opened.window()
-		rows = nil
-		for _, row := range w.page.Side.Rows {
-			rows = append(rows, row.Label)
-		}
-		title = w.page.Side.Selected
-	})
+	// The save, the way back to home and the reading of the new image's
+	// state each run off the window's thread, one after another, and
+	// settle has returned between two of them: home is waited for, with
+	// its state, not read once.
+	onHome := func() bool {
+		opened.settle()
+		side := false
+		opened.do(func() {
+			w := opened.window()
+			rows = nil
+			if side = w.page.Side != nil; side {
+				for _, row := range w.page.Side.Rows {
+					rows = append(rows, row.Label)
+				}
+				title = w.page.Side.Selected
+			}
+		})
+		return side && slices.Contains(opened.texts(), "Not built yet.")
+	}
+	for deadline := time.Now().Add(10 * time.Second); !onHome() && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+	}
 	if !slices.Contains(rows, "thesis") || !strings.HasSuffix(title, "thesis") {
 		t.Errorf("after the save the images are %q and the chosen one %q, want thesis among them and chosen", rows, title)
 	}
