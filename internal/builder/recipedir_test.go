@@ -334,8 +334,18 @@ func (l *lockReplacingBootstrapper) Preflight(BootstrapSpec) error {
 	if err != nil {
 		return err
 	}
+	was, err := os.Stat(l.lockPath)
+	if err != nil {
+		return err
+	}
 	temporaryPath := l.lockPath + ".new"
 	if err := os.WriteFile(temporaryPath, content, 0o644); err != nil {
+		return err
+	}
+	// The hardest replacement to see: the same size and the same time, as
+	// two builds within one tick of the clock would leave. Only which file
+	// it is tells them apart.
+	if err := os.Chtimes(temporaryPath, was.ModTime(), was.ModTime()); err != nil {
 		return err
 	}
 	l.replaced = true
