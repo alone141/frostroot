@@ -572,7 +572,7 @@ systemd included.
 | `frostroot build --offline [--keep-work] [--plain]` | Rebuilds the image from `frostroot.lock` and `vendor/debs/` or `vendor/rpms/`, without the network. Fails unless the result has exactly the lock's packages. The lock is read, not written. A disk recipe's rebuild makes the same image, byte for byte. |
 | `frostroot import NAME INSTALL-DIR TARBALL` | On Windows, as `frostroot-windows-amd64.exe`: registers `TARBALL` as the WSL distribution `NAME` with its file system in `INSTALL-DIR`, as `wsl --import` does: needed on a Windows without it (Windows 10 before version 1903, or a machine with only WSL 1), and elsewhere giving what `wsl --import` gives. `INSTALL-DIR` must be new or empty. Registers a copy, written beside `INSTALL-DIR` and removed afterwards, without the pax records `SCHILY.xattr.system.posix_acl_*`, which WSL 1 refuses; runs a copy of itself from `INSTALL-DIR` while it does, since Windows puts the file system beside the program that registers it; then makes the user `/etc/wsl.conf` names in the image the default (root when it names none). Never prompts. A failed or interrupted import leaves nothing registered, and removes `INSTALL-DIR` if it made it. Off Windows it exits 1. |
 | `frostroot guest fetch [--from FILE] [--ca-bundle FILE] [--insecure]` | Downloads the Linux guest image this frostroot pins into `%LOCALAPPDATA%\frostroot\guest\`, or `~/.cache/frostroot/guest/` off Windows, for `build` on Windows to run in (see [The guest image](#the-guest-image)). Checks the compressed download and the image against the pinned sizes and SHA-256s before the image takes its name; a failed or interrupted fetch leaves nothing. Keeps an image already there with the pinned checksum. `--from` takes the compressed image from a file instead, without the network. Runs on Windows and Linux. |
-| `frostroot gui [--port PORT] [--tab \| --no-browser]` | Opens frostroot in a window of its own: a server at `127.0.0.1` on a random port, shown in an app-mode window of the Edge or Chrome already installed, or in a tab of the default browser with neither or with `--tab`; see [The window and its server](#the-window-and-its-server-frostroot-gui). It runs what `init`, `edit`, `build`, `vendor`, `guest fetch` and `import` run, in the same process, one job at a time. A second `frostroot gui` opens a window at the server that runs. Stops on Quit, 20 seconds after its window closed once no job runs, or after 10 minutes with no page, no job and no request. Its pages are in the binary; a new image starts with build-essential, python3 and git ticked. |
+| `frostroot gui [--port PORT] [--tab \| --no-browser]` | **Deprecated**: it gets no new features and a later release removes it; on Windows, `frostroot window` is the window to use. Opens frostroot in a window of its own: a server at `127.0.0.1` on a random port, shown in an app-mode window of the Edge or Chrome already installed, or in a tab of the default browser with neither or with `--tab`; see [The window and its server](#the-window-and-its-server-frostroot-gui). It runs what `init`, `edit`, `build`, `vendor`, `guest fetch` and `import` run, in the same process, one job at a time. A second `frostroot gui` opens a window at the server that runs. Stops on Quit, 20 seconds after its window closed once no job runs, or after 10 minutes with no page, no job and no request. Its pages are in the binary; a new image starts with build-essential, python3 and git ticked. |
 | `frostroot window` | On Windows: opens frostroot in a window of Windows' own, a Windows program with Windows' controls, with no browser and no server, which runs what `gui`'s pages run. It is what a double-click on `frostroot.exe` opens (see [The window that is a Windows program](#the-window-that-is-a-windows-program-frostroot-window)). |
 | `frostroot version` | Prints the version and the commit it was built from. |
 
@@ -611,6 +611,14 @@ before anything is fetched.
 | 130 | interrupted with Ctrl-C, at any step up to placing the image, or Ctrl-C or Esc in the form; nothing is written and the work directory is kept; `vendor` keeps finished downloads; `capture --plain` interrupted while it fetches signing keys keeps the recipe it wrote and its report, and names the keys still missing; `import` unregisters what it registered, once Windows has finished registering it; `guest fetch` leaves nothing; `build` on Windows interrupts the build in the guest and brings its logs back, and a second Ctrl-C ends the guest at once. A build killed outright may leave a hidden `.tmp` file in the recipe directory or `dist/`; the next build there removes it; for `window`, Ctrl-C in the console it was started from stops a job that runs, waits for it to clean up, and closes the window |
 
 ### The window and its server (`frostroot gui`)
+
+> **Deprecated.** The pages and their server get no new features, and a
+> later release removes them. `frostroot gui` says so on standard error
+> each time it starts and works as before until then. On Windows,
+> [`frostroot window`](#the-window-that-is-a-windows-program-frostroot-window)
+> runs the same commands in a window of Windows' own. On Linux and over
+> `ssh -L` there is no other window: `init`, `edit` and the other commands
+> in a terminal are what stays.
 
 `frostroot gui` is frostroot for someone who has never opened a terminal:
 a window of its own, with no tabs and no address bar, whose pages a small
@@ -769,9 +777,9 @@ the bodies of `init`, `edit`, `build`, `vendor`, `guest fetch` and
 installed and no administrator, and is made for Windows 10 1809 and
 later.
 
-`frostroot gui` is still there, and is the one to use on Linux, over
-`ssh -L`, or where a browser is what you want. The two do the same
-things; they look different because one is a page and the other a
+`frostroot gui` is still there, deprecated: it is the only window on
+Linux and over `ssh -L` until a later release removes it. The two do the
+same things; they look different because one is a page and the other a
 Windows program.
 
 - **A double-click.** `frostroot.exe` double-clicked in Explorer opens

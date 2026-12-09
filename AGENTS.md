@@ -23,7 +23,10 @@ same process, with its pages embedded in the binary
 or Chrome installed, or a tab of the default browser without either.
 `window` runs the same commands in a window of Windows' own
 (`internal/wingui`), a Win32 program with no browser and no server, and
-is what a double-click on `frostroot.exe` opens.
+is what a double-click on `frostroot.exe` opens. `gui` is deprecated, by
+the owner's decision of 2026-12-09: it says so on stderr each time it
+starts, gets fixes and no new features, and a later release removes it.
+Until then its rules and scenarios below hold as they are.
 
 The README's "Layout" section maps the packages.
 

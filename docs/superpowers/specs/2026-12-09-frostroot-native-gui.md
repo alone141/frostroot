@@ -19,6 +19,12 @@ implements with the commands' own bodies, in the same process.
 reaches, and what the browser tests drive. The native window is an
 addition for Windows.
 
+Since the owner's decision of 2026-12-09, `frostroot gui` is deprecated
+and a later release removes it (see
+[the GUI spec](2026-12-04-frostroot-gui.md#the-owners-decision-2026-12-09)).
+"Where it does less than `frostroot gui`" below is then what is lost with
+it, unless it is closed first.
+
 ## The toolkit
 
 Three ways to make a native window from a Go program that is cross-compiled

@@ -397,7 +397,9 @@ func TestGuiTabOpensATabWithABrowserThere(t *testing.T) {
 	if exitCode := app.Run([]string{"gui", "--tab"}); exitCode != exitInterrupted {
 		t.Fatalf("gui --tab = %d, want 130; stderr %s", exitCode, stderr.String())
 	}
-	if len(*tabs) != 1 || strings.Contains(stderr.String(), "window") {
+	// The deprecation names frostroot window; what gui says of its own
+	// showing is the rest.
+	if len(*tabs) != 1 || strings.Contains(strings.TrimPrefix(stderr.String(), guiDeprecation), "window") {
 		t.Errorf("tabs opened at %q, stderr %q; want one tab and no word of a window", *tabs, stderr.String())
 	}
 }
@@ -424,6 +426,30 @@ func TestGuiOpensAWindowAtTheServerThatRuns(t *testing.T) {
 	}
 	if readLaunchPage(t, launchPath) != running {
 		t.Error("the page sends the window elsewhere than the running server")
+	}
+}
+
+// TestGuiSaysItIsDeprecated: gui says on standard error that it is
+// deprecated and names frostroot window, whatever it goes on to do, and its
+// usage says so too.
+func TestGuiSaysItIsDeprecated(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	app, _ := newGuiRunApp(t, &stdout, &stderr)
+	if exitCode := app.Run([]string{"gui", "--tab", "--no-browser"}); exitCode != exitUserError {
+		t.Fatalf("gui --tab --no-browser = %d, want 1", exitCode)
+	}
+	for _, saying := range []string{"frostroot gui: deprecated", "frostroot window"} {
+		if !strings.Contains(stderr.String(), saying) {
+			t.Errorf("stderr %q does not say %q", stderr.String(), saying)
+		}
+	}
+	for _, saying := range []string{"Deprecated", "frostroot window"} {
+		if !strings.Contains(guiUsageText, saying) {
+			t.Errorf("the usage does not say %q", saying)
+		}
+	}
+	if stdout.Len() != 0 {
+		t.Errorf("the deprecation reached standard output: %q", stdout.String())
 	}
 }
 
