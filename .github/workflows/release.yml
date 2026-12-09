@@ -351,10 +351,10 @@ jobs:
             instant=$(date -u -d "@$epoch" +%Y%m%dT%H%M%SZ)
             mirror=https://snapshot.ubuntu.com/ubuntu/$instant
             echo "::warning title=guest image: vendor failed::trying again from $mirror, the archive at the lock's instant: $(grep -E 'frostroot|error|failed' "$RUNNER_TEMP/guest-image.log" | tail -n 5 | tr '\n' ' ')"
-            # The snapshot service answers 500 and 503 now and then: five
+            # The snapshot service answers 500 and 503 now and then: eight
             # tries, a minute apart. --pool keeps what a try downloaded, so
             # each fetches only what is still missing.
-            for try in 1 2 3 4 5; do
+            for try in 1 2 3 4 5 6 7 8; do
               scripts/guest-image.sh --frostroot files/frostroot-linux-amd64 --pool "$RUNNER_TEMP/guest-pool" --mirror "$mirror" guest-out 2>&1 | tee "$RUNNER_TEMP/guest-image.log"
               status=${PIPESTATUS[0]}
               if [ "$status" -ne 2 ] || grep -qE '^vendor: [0-9]+ s$' "$RUNNER_TEMP/guest-image.log"; then

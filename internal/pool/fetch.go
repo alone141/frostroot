@@ -35,9 +35,12 @@ const (
 	// maxUnknownFileBytes bounds a download whose size the lock does not
 	// record. The largest wheel on PyPI is a few hundred megabytes.
 	maxUnknownFileBytes = 2 << 30
-	// maxFetchFailures is how many files may fail before a fetch stops
-	// asking: one file a mirror has lost must not cost the others, and a
-	// mirror that is down must not be asked for every file in turn.
+	// maxFetchFailures is how many files may fail one after another, with
+	// none fetched between them, before a fetch stops asking: a mirror
+	// that is down must not be asked for every file in turn. Files that
+	// fail here and there among files that arrive never stop it, however
+	// many: an archive that has dropped seventy packages of a lock still
+	// has the other six hundred.
 	maxFetchFailures = 20
 )
 
@@ -161,7 +164,7 @@ type Summary struct {
 // *FetchError, or every failure as a *FetchFailuresError when there are several,
 // so that a later run, from another mirror perhaps, has only those left to
 // fetch. It stops early at a pool it cannot write, when ctx is done, and
-// after maxFetchFailures files.
+// after maxFetchFailures files have failed in a row.
 func Fetch(ctx context.Context, options FetchOptions) (Summary, error) {
 	if err := os.MkdirAll(options.Dir, 0o755); err != nil {
 		return Summary{}, err
@@ -229,6 +232,7 @@ type fetcher struct {
 	doneBytes int64
 	fetched   int
 	failures  []*FetchError // in the order they happened
+	inARow    int           // failures since the last file that arrived
 	stopped   bool          // the run was ended before every file was asked for
 }
 
@@ -256,7 +260,7 @@ func newFetcher(options FetchOptions, totalBytes int64) *fetcher {
 
 // fail records a file's failure and reports whether the run must stop:
 // the caller is done, the pool cannot be written, which the next file
-// would meet too, or maxFetchFailures files have failed. A download that
+// would meet too, or maxFetchFailures files have failed in a row. A download that
 // was cut off because the run had already stopped is not a failure of its
 // file, and is not recorded.
 func (f *fetcher) fail(caller context.Context, err error) (stop bool) {
@@ -270,7 +274,8 @@ func (f *fetcher) fail(caller context.Context, err error) (stop bool) {
 		failure = &FetchError{Err: err}
 	}
 	f.failures = append(f.failures, failure)
-	if caller.Err() != nil || errors.Is(err, ErrPoolWrite) || len(f.failures) >= maxFetchFailures {
+	f.inARow++
+	if caller.Err() != nil || errors.Is(err, ErrPoolWrite) || f.inARow >= maxFetchFailures {
 		f.stopped = true
 	}
 	return f.stopped
@@ -330,6 +335,7 @@ func (f *fetcher) fetchOne(ctx context.Context, entry Entry) error {
 	}
 	f.mutex.Lock()
 	f.fetched++
+	f.inARow = 0
 	if f.options.OnFileDone != nil {
 		f.options.OnFileDone(entry, sourceURL)
 	}
