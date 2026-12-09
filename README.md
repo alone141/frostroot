@@ -219,12 +219,30 @@ otherwise.
 
 ### On Windows
 
-To build on Windows, download `frostroot-windows-amd64.zip` and
-`SHA256SUMS` from a release after v0.16.0. The zip holds `frostroot.exe`
-and `frostroot-linux-amd64`, the Linux frostroot that `frostroot.exe` runs
-in its guest and whose SHA-256 it was built with, so the two stay side by
-side. In PowerShell or `cmd`, in the directory the files were downloaded
-to:
+Download `frostroot-windows-amd64.zip` from a
+[release](https://github.com/alone141/frostroot/releases), unzip it into
+any directory you can write, and double-click `frostroot.exe`, or run
+`frostroot.exe gui` (see [The window and its server](#the-window-and-its-server-frostroot-gui)).
+Nothing needs an administrator and nothing else needs installing: the zip
+holds the QEMU a build runs, and the window offers to fetch the guest
+image, about 1.2 GB (see [The guest image](#the-guest-image)), before the
+first build. The
+binary is not signed, so Windows may ask before it runs it. From
+PowerShell:
+
+```powershell
+Expand-Archive frostroot-windows-amd64.zip $HOME\frostroot
+cd $HOME\frostroot
+.\frostroot.exe guest fetch
+```
+
+and `frostroot.exe build` in a recipe directory builds as
+[Building on Windows](#building-on-windows) says. Keep the zip's files
+together: `frostroot.exe` runs the `frostroot-linux-amd64` beside it in its
+guest, and finds QEMU in the `qemu` folder beside it.
+
+To check the download first, get `SHA256SUMS` from the same release, and in
+PowerShell or `cmd`, in the directory the files were downloaded to:
 
 ```powershell
 certutil -hashfile frostroot-windows-amd64.zip SHA256
@@ -233,42 +251,75 @@ findstr frostroot-windows-amd64.zip SHA256SUMS
 
 The two lines must show the same checksum; with the GitHub CLI,
 `gh attestation verify frostroot-windows-amd64.zip --repo alone141/frostroot`
-checks the provenance, as for the Linux binary. Unpack the zip into any
-directory you can write; nothing of it needs an administrator. The binary
-is not signed, so Windows may ask before it runs it.
+checks the provenance, as for the Linux binary.
+
+#### What the zip contains
+
+- `frostroot.exe`, the Windows frostroot;
+- `frostroot-linux-amd64`, the Linux frostroot that `frostroot.exe` runs in
+  its guest, and whose SHA-256 it was built with;
+- `qemu\`, **QEMU 11.1.0 for Windows**, the version frostroot accepts,
+  built for frostroot from QEMU's own
+  [release tarball](https://download.qemu.org/qemu-11.1.0.tar.xz) with only
+  what frostroot asks of it: `qemu-system-x86_64.exe` with its own
+  emulation (TCG), the Windows Hypervisor Platform and user-mode
+  networking, `qemu-img.exe`, the nine DLLs those two load, and of
+  `share\` the UEFI firmware and the option ROMs frostroot's guest boots
+  with. It has no display, no sound, no USB passthrough and no network
+  protocol frostroot never uses. The folder is about 34 MB.
+
+QEMU is free software under the GNU General Public License, version 2, and
+each library it loads is under a licence of its own. `qemu\COPYING`,
+`qemu\COPYING.LIB`, `qemu\LICENSE` and `qemu\share\edk2-licenses.txt` are
+QEMU's licence texts. The DLLs are libraries of
+[MSYS2](https://www.msys2.org/) packages, unchanged: `qemu\PACKAGES.txt`
+names each DLL's package, version and licence, `qemu\licenses\` holds the
+licence texts each package ships, and `qemu\SOURCE.txt` says how the
+folder was built and where the source of everything in it is. The release
+that publishes the zip attaches that source too: `qemu-11.1.0.tar.xz`,
+QEMU's release, which holds the firmware's sources as well, and MSYS2's
+source package of each of the nine packages, a `mingw-w64-*.src.tar.zst`,
+at the version built with.
+
+The release workflow builds that QEMU on a Windows runner, in MSYS2, with
+`scripts/qemu-build.sh`, from the tarball `internal/vm/qemupin.go` pins by
+its SHA-256. Two things are not promised of it. The build is not the same
+bytes twice: MSYS2's compiler and libraries move, and `PACKAGES.txt` says
+which ones a folder was built with. And every build on Windows recorded in
+[docs/VERIFICATION.md](docs/VERIFICATION.md) so far ran another binary of
+the same version, the one from Stefan Weil's installer named below; the
+E2E workflow builds images with frostroot's own QEMU, and until a run of it
+is recorded there, those measurements are not of the QEMU the zip carries.
+
+Releases up to v0.17.0 zip only the two binaries; with those, set QEMU up
+by hand, as below.
+
+#### QEMU by hand
+
+Building from source, or keeping QEMU somewhere else, frostroot takes any
+**QEMU 11.1.0 for Windows**. QEMU's project publishes none itself; one is
+Stefan Weil's installer for [qemu.weilnetz.de](https://qemu.weilnetz.de/w64/),
+[`qemu-w64-setup-20260811.exe`](https://qemu.weilnetz.de/w64/2026/qemu-w64-setup-20260811.exe),
+an archive 7-Zip unpacks without an administrator. It is not the zip's
+QEMU, and frostroot neither downloads nor checks it:
 
 ```powershell
-Expand-Archive frostroot-windows-amd64.zip $HOME\frostroot
-```
-
-Then QEMU, which frostroot neither ships nor downloads: **QEMU 11.1.0 for
-Windows**, the one version it was measured with and the one it accepts,
-from [qemu.weilnetz.de](https://qemu.weilnetz.de/w64/). Its installer,
-`qemu-w64-setup-<date>.exe`, is an archive 7-Zip unpacks without an
-administrator, which is how the machine frostroot was measured on has it:
-
-```powershell
-7z x qemu-w64-setup-<date>.exe "-o$env:LOCALAPPDATA\qemu"
+7z x qemu-w64-setup-20260811.exe "-o$env:LOCALAPPDATA\qemu"
 [Environment]::SetEnvironmentVariable('FROSTROOT_QEMU', "$env:LOCALAPPDATA\qemu", 'User')
 ```
 
 `FROSTROOT_QEMU` names the directory that holds `qemu-system-x86_64.exe`,
 and when it is set frostroot looks nowhere else. Without it frostroot
-looks, in order, in a `qemu` directory beside `frostroot.exe`, passed over
-when it holds no `qemu-system-x86_64.exe`; on `PATH`; then in
-`%ProgramFiles%\qemu`, where the installer puts QEMU when an administrator
-runs it. A QEMU found in any of them must be 11.1.0. Last, the guest
-image, about 1.2 GB to download (see [The guest image](#the-guest-image)),
-in a new PowerShell, so that it sees the variable:
+looks, in order, in the `qemu` directory beside `frostroot.exe`, where the
+zip puts it, passed over when it holds no `qemu-system-x86_64.exe`; on
+`PATH`; then in `%ProgramFiles%\qemu`, where the installer puts QEMU when
+an administrator runs it. A QEMU found in any of them must be 11.1.0.
+Open a new PowerShell afterwards, so that it sees the variable.
+The zip's own QEMU can be built by hand too: `scripts/qemu-build.sh OUT`,
+in MSYS2's UCRT64 shell, writes `OUT\qemu`, and its header says what it
+builds and why.
 
-```powershell
-cd $HOME\frostroot
-.\frostroot.exe guest fetch
-```
-
-`frostroot.exe build` in a recipe directory then builds as
-[Building on Windows](#building-on-windows) says. How long it takes
-depends on whether QEMU can use the **Windows Hypervisor Platform**, a
+How long a build takes depends on whether QEMU can use the **Windows Hypervisor Platform**, a
 Windows feature an administrator turns on once (Windows 10 version 1803
 and newer). frostroot asks QEMU for it first and for its own emulation
 (TCG) after. Every build measured so far ran under TCG, on Windows 10
@@ -349,17 +400,24 @@ carry.
 
 ### Building on Windows
 
+Unzip the release's `frostroot-windows-amd64.zip`, then double-click
+`frostroot.exe`, or run `frostroot.exe gui`, for the window, or
+`frostroot.exe build` in a recipe directory: everything a build runs is in
+the zip but the guest image, which `guest fetch` or the window brings (see
+[On Windows](#on-windows)).
+
 `frostroot.exe build`, in a recipe directory on a Windows machine, builds
 the recipe in a Linux guest under QEMU and writes `frostroot.lock` and
 `dist\<name>-<distro>-<release>-amd64.tar.gz` there, as a Linux build does;
 `build --offline` rebuilds from the lock and `vendor\`. It needs no WSL and
 no administrator, and finds, before it starts anything:
 
-- **QEMU 11.1.0 for Windows**, the one version it was measured with, from
-  [qemu.weilnetz.de](https://qemu.weilnetz.de/w64/), unpacked without admin
-  rights as [On Windows](#on-windows) shows: in the directory
-  `FROSTROOT_QEMU` names, else in a `qemu` directory beside
-  `frostroot.exe`, else on `PATH`, else in `%ProgramFiles%\qemu`.
+- **QEMU 11.1.0 for Windows**, the one version it was measured with: the
+  release zip's, in the `qemu` directory beside `frostroot.exe`. Without
+  the zip, unpack one without admin rights as [QEMU by hand](#qemu-by-hand)
+  shows. frostroot looks in the directory `FROSTROOT_QEMU` names, else in a
+  `qemu` directory beside `frostroot.exe`, else on `PATH`, else in
+  `%ProgramFiles%\qemu`.
 - **The guest image**, which `frostroot guest fetch` puts in place (see
   [The guest image](#the-guest-image)).
 - **`frostroot-linux-amd64` beside `frostroot.exe`**, with the SHA-256 that
@@ -1888,7 +1946,8 @@ registers an image on a Windows without `wsl --import` (v0.16), a
 mirror of Ubuntu's archive named once in the recipe and used as it is, for
 a network whose only archive is its own, and `build` on a Windows without
 WSL or an administrator, in a Linux guest under QEMU, released as a zip of
-`frostroot.exe` and the Linux binary it runs (both v0.17).
+`frostroot.exe` and the Linux binary it runs (both v0.17), and with the
+QEMU it runs in that zip.
 
 **Deliberately not yet:** families other than Ubuntu and Fedora · flat apt
 repositories, and unsigned ones in `[[sources]]` (the recipe's own mirror
@@ -1896,7 +1955,7 @@ of Ubuntu's archive, in `[archive]`, may be unsigned: it is yours to trust)
 · a disk image built from the recipe's mirror · npm and cargo lockfiles ·
 Python source
 distributions · an ISO image, or a disk image of Fedora · on Windows,
-`capture`, the full-screen build screen, a QEMU that frostroot ships or
+`capture`, the full-screen build screen, a QEMU that frostroot itself
 fetches, a WSL 2 backend for `build`, and a Fedora image that is the same
 bytes as one built on Linux (Windows builds every target Linux does: an
 Ubuntu or Fedora tarball and an Ubuntu disk image) · building inside
@@ -2079,11 +2138,11 @@ internal/export/    tarball naming and atomic placement
 internal/paxstrip/  import's copy of a tarball, block by block, without the pax records WSL 1 refuses
 internal/wslapi/    Windows' wslapi.dll: register, configure, run in and unregister a distribution
 internal/transfer/  a set of files as a stream, each with its size and SHA-256, and the receiver that accepts only the names and sizes it was told to expect
-internal/vm/        finding QEMU and checking its version, its command line, the overlay, the per-boot keys and credentials, starting and ending it
+internal/vm/        finding QEMU and checking its version, the pin of the QEMU the Windows zip carries (qemupin.go), its command line, the overlay, the per-boot keys and credentials, starting and ending it
 internal/remote/    build on Windows: the guest image's pin and guest fetch, the SSH session to the guest (the only package using golang.org/x/crypto/ssh), and the launcher that runs the Linux build there and brings its outputs back
 guest/              the recipe and the committed lock of the guest image build on Windows boots
 testdata/           recipe fixtures
-scripts/            check.sh (every check before a push), integration.sh, mutate.sh, guest-image.sh (rebuild the guest image and check it against the pin), and wsl.sh/wsl.ps1 to run any of them in WSL from Windows
+scripts/            check.sh (every check before a push), integration.sh, mutate.sh, guest-image.sh (rebuild the guest image and check it against the pin), qemu-build.sh and windows-zip.sh (the Windows zip's qemu folder, built from QEMU's pinned release tarball in MSYS2, and the zip), and wsl.sh/wsl.ps1 to run any of them in WSL from Windows
 scripts/e2e/        real-build scenarios that check themselves: byte identity, what reaches the image, trust, the form in a terminal
 ```
 

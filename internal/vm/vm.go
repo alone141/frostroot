@@ -37,10 +37,6 @@ var (
 // qemu-img. When it is set, frostroot looks nowhere else.
 const QEMUEnvironment = "FROSTROOT_QEMU"
 
-// qemuDownloads is where QEMU for Windows comes from: the builds qemu.org's
-// download page links to for Windows.
-const qemuDownloads = "https://qemu.weilnetz.de/w64/"
-
 // The files a build needs from a QEMU installation, without the ".exe"
 // that Windows' programs carry. The firmware is under share in the
 // directory of the programs, which is where QEMU for Windows puts it.
@@ -65,9 +61,26 @@ const (
 // and built in it with QEMU 11.1.0 for Windows, the only version it ran
 // (docs/superpowers/specs/2026-11-16-frostroot-windows-builder.md, spikes
 // 1 to 7); spike 12, the oldest version to support, waits on the owner.
+// That QEMU was Stefan Weil's build; the zip's is frostroot's own build of
+// the same version (qemupin.go), which the E2E workflow builds with.
 // Widen it only for a version a person has run the windows-build scenario
-// with.
-var measuredQEMU = [2]Version{{Major: 11, Minor: 1, Patch: 0}, {Major: 11, Minor: 1, Patch: 0}}
+// with, and keep the pinned version, the one the release zip carries,
+// inside it.
+var measuredQEMU = [2]Version{pinnedQEMU, pinnedQEMU}
+
+// pinnedQEMU is qemuVersion, the version of the pinned QEMU (qemupin.go).
+var pinnedQEMU = versionOf(qemuVersion)
+
+// versionOf returns text, a version such as "11.1.0", as a Version. Only a
+// mistake in this package's constants can give it another form, so that
+// panics.
+func versionOf(text string) Version {
+	version, ok := parseVersion("QEMU emulator version " + text)
+	if !ok {
+		panic(fmt.Sprintf("vm: %q is not a QEMU version", text))
+	}
+	return version
+}
 
 // Version is a QEMU version, as `--version` says it.
 type Version struct {
@@ -196,8 +209,8 @@ func (f Finder) Find(ctx context.Context) (QEMU, error) {
 		}
 		searched = append(searched, directory)
 	}
-	return QEMU{}, fmt.Errorf("%w: no %s in %s; QEMU for Windows comes from %s, and its installer unpacks it without admin rights; then set %s to the directory it unpacked to, or put that directory on PATH",
-		ErrNoQEMU, f.executable(systemProgram), strings.Join(searched, " or "), qemuDownloads, QEMUEnvironment)
+	return QEMU{}, fmt.Errorf("%w: no %s in %s; frostroot's Windows zip carries QEMU in a qemu folder beside frostroot.exe: unzip all of it again, and if the folder goes missing, security software may have removed it; or install QEMU %s for Windows from %s, whose installer unpacks it without admin rights, and set %s to the directory it unpacked to, or put that directory on PATH",
+		ErrNoQEMU, f.executable(systemProgram), strings.Join(searched, " or "), qemuVersion, qemuInstallerURL, QEMUEnvironment)
 }
 
 // installation returns the QEMU in directory, or an error wrapping
@@ -254,8 +267,10 @@ func measuredRange() string {
 	return measuredQEMU[0].String() + " to " + measuredQEMU[1].String()
 }
 
-// versionLine matches the first line of `qemu-system-x86_64 --version`,
-// "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)"; a
+// versionLine matches the first line of `qemu-system-x86_64 --version`:
+// "QEMU emulator version 11.1.0" and nothing more from a build of QEMU's
+// release tarball, as the zip's is, or with the build's own name after
+// it, "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)"; a
 // distribution's build may say only two numbers.
 var versionLine = regexp.MustCompile(`^QEMU emulator version (\d+)\.(\d+)(?:\.(\d+))?(?:[\s(]|$)`)
 

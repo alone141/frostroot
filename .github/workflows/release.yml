@@ -2,13 +2,15 @@ name: Release
 
 # Pushing a tag such as v0.4.0 publishes a GitHub Release with a static
 # linux/amd64 binary, the windows/amd64 binary, a zip that holds the two
-# side by side for building on Windows, the guest image the Windows build
+# side by side with the QEMU a Windows build runs, the source archives of
+# that QEMU and of the libraries it loads, the guest image the Windows build
 # boots when this release pins a new one, and their checksums. The tag must
 # equal the version the binary reports, so a release never claims a version
 # other than its tag.
 #
-# Four jobs: the binaries and the zip are built on Linux; the Windows
-# binary out of the zip is run on Windows; the guest image is rebuilt from
+# Five jobs: QEMU is built on Windows, from its own release tarball; the
+# binaries and the zip are built on Linux; the Windows binary and the zip's
+# QEMU are run on Windows; the guest image is rebuilt from
 # guest/frostroot.lock and checked against the pin, when the pin names this
 # release; and only when all of that passed are the files checksummed,
 # attested and published. The files go from job to job as artifacts of this
@@ -21,11 +23,69 @@ permissions:
   contents: read
 
 jobs:
+  qemu:
+    # The zip's qemu folder: QEMU built from the release tarball
+    # internal/vm/qemupin.go pins, in the runner's MSYS2, with only what
+    # frostroot's command line uses, by scripts/qemu-build.sh, which says
+    # what it built, checks the tarball against the pin and runs the
+    # programs. With the folder come the sources of everything in it:
+    # QEMU's tarball, and MSYS2's source package of each library the
+    # programs load, at the version built with. The E2E workflow builds the
+    # same way, through the same script, and builds images with the result.
+    #
+    # The folder's artifact is not named release-*: the publish job takes
+    # every artifact so named as files of the release.
+    name: Build QEMU for the Windows zip
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      # MSYS2's UCRT64 shell, started in the checkout, with none of the
+      # runner's own programs on PATH.
+      MSYSTEM: UCRT64
+      CHERE_INVOKING: 1
+      MSYS2_PATH_TYPE: minimal
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Twice: an update of MSYS2's own runtime ends the shell that made
+      # it, and the second pass updates the rest.
+      - name: Update MSYS2
+        shell: pwsh
+        run: |
+          C:\msys64\usr\bin\bash.exe -lc "pacman --noconfirm -Syuu" *> update.log
+          C:\msys64\usr\bin\bash.exe -lc "pacman --noconfirm -Syuu" *>> update.log
+          exit 0
+      # MSYS2's bash is started by its path: named as the step's shell, it
+      # did not run the script. A failure is annotated with the end of what
+      # the build said.
+      - name: Build QEMU, and download the sources of what the folder holds
+        shell: pwsh
+        run: |
+          C:\msys64\usr\bin\bash.exe -lc "scripts/e2e/ci-windows.sh qemu-build"
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qemu-folder
+          path: ${{ runner.temp }}/qemu/
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-qemu-sources
+          path: |
+            ${{ runner.temp }}/qemu-sources/qemu-*.tar.xz
+            ${{ runner.temp }}/qemu-sources/mingw-w64-*.src.tar.zst
+          if-no-files-found: error
+          retention-days: 1
+          # xz's and zstd's output does not get smaller.
+          compression-level: 0
+
   build:
     name: Build the binaries
+    needs: qemu
     runs-on: ubuntu-latest
     outputs:
       guest: ${{ steps.guest.outputs.publish }}
+      qemu: ${{ steps.qemu.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -83,19 +143,38 @@ jobs:
             echo "frostroot-windows-amd64.exe does not hold the Linux binary's SHA-256 $sum"
             exit 1
           fi
-      - name: Zip the Windows binary with the Linux one
-        # frostroot.exe and frostroot-linux-amd64 side by side, as build on
-        # Windows looks for them. Each file is dated by the tagged commit and
-        # zip -X stores no owner and no time but that one, so that the zip of
-        # one commit is the same bytes whenever it is made.
+      # The folder the qemu job built, where the zip has it. Its sources go
+      # from that job to the publish job by themselves.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qemu-folder
+          path: zip/qemu
+      - name: Name the QEMU version the zip must hold
+        # The windows job requires it of the zip's programs.
+        id: qemu
         run: |
-          epoch=$(git log -1 --format=%ct)
-          mkdir zip
+          version=$(sed -n 's/^const qemuVersion = "\(.*\)"$/\1/p' internal/vm/qemupin.go)
+          if [ -z "$version" ]; then
+            echo "internal/vm/qemupin.go names no qemuVersion"
+            exit 1
+          fi
+          for file in qemu-system-x86_64.exe qemu-img.exe PACKAGES.txt SOURCE.txt COPYING; do
+            if [ ! -s "zip/qemu/$file" ]; then
+              echo "::error title=the qemu folder is not whole::the qemu job's folder has no $file"
+              exit 1
+            fi
+          done
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Zip the Windows binary with the Linux one and QEMU
+        # frostroot.exe and frostroot-linux-amd64 side by side, as build on
+        # Windows looks for them, and the qemu folder beside them, where it
+        # looks for QEMU. Each file is dated by the tagged commit, in byte
+        # order, and zip -X stores no owner and no time but that one, so that
+        # the zip of one commit is the same bytes whenever it is made.
+        run: |
           cp frostroot-windows-amd64.exe zip/frostroot.exe
           cp frostroot-linux-amd64 zip/frostroot-linux-amd64
-          chmod 0755 zip/frostroot.exe zip/frostroot-linux-amd64
-          touch -d "@$epoch" zip/frostroot.exe zip/frostroot-linux-amd64
-          (cd zip && TZ=UTC zip -X -9 ../frostroot-windows-amd64.zip frostroot.exe frostroot-linux-amd64)
+          scripts/windows-zip.sh --epoch "$(git log -1 --format=%ct)" frostroot-windows-amd64.zip zip
           unzip -l frostroot-windows-amd64.zip
       - name: Check the binaries
         # The Windows one runs in the windows job below.
@@ -140,6 +219,66 @@ jobs:
           $zipped = (Get-FileHash unzipped\frostroot.exe -Algorithm SHA256).Hash
           $alone = (Get-FileHash files\frostroot-windows-amd64.exe -Algorithm SHA256).Hash
           if ($zipped -ne $alone) { throw 'the zip holds another frostroot.exe than frostroot-windows-amd64.exe' }
+      - name: Run the zip's QEMU, and find it as build does
+        # The zip's own QEMU programs say the pinned version: the loader found
+        # every DLL they import. QEMU's own build says the version and
+        # nothing after it; a build that adds its commit in brackets passes
+        # too. Then frostroot.exe build, with no QEMU
+        # anywhere else and FROSTROOT_QEMU unset, must get past QEMU and stop
+        # at the guest image, which no runner has: that is Find taking the
+        # qemu folder beside it and accepting its version. A real build from
+        # the unzipped zip is the E2E workflow's qemu-beside.
+        shell: pwsh
+        env:
+          QEMU_VERSION: ${{ needs.build.outputs.qemu }}
+        run: |
+          if (-not $env:QEMU_VERSION) { throw 'the build job named no QEMU version' }
+          $want = @{ 'qemu-system-x86_64' = "QEMU emulator version $env:QEMU_VERSION"; 'qemu-img' = "qemu-img version $env:QEMU_VERSION" }
+          foreach ($program in $want.Keys) {
+            $output = @(& ".\unzipped\qemu\$program.exe" --version)
+            if ($LASTEXITCODE -ne 0) { throw "qemu\$program.exe --version exited $LASTEXITCODE" }
+            $line = "$($output[0])".TrimEnd()
+            Write-Output $line
+            if (-not ($line -eq $want[$program] -or $line.StartsWith($want[$program] + ' '))) { throw "qemu\$program.exe says '$line', which is not QEMU $env:QEMU_VERSION" }
+          }
+          Remove-Item Env:FROSTROOT_QEMU -ErrorAction SilentlyContinue
+          if (Get-Command qemu-system-x86_64.exe -ErrorAction SilentlyContinue) { throw 'a QEMU is on PATH, so build could find another one' }
+          if (Test-Path "$env:ProgramFiles\qemu") { throw "a QEMU is in $env:ProgramFiles\qemu, so build could find another one" }
+          New-Item -ItemType Directory recipe, empty-appdata | Out-Null
+          @'
+          [image]
+          name = "zip-check"
+          release = "24.04"
+          arch = "amd64"
+
+          [user]
+          name = "student"
+          sudo = true
+
+          [wsl]
+          systemd = true
+          default_user = "student"
+
+          [locale]
+          lang = "en_US.UTF-8"
+          timezone = "UTC"
+
+          [packages]
+          include = ["git"]
+          '@ | Set-Content -Encoding ascii recipe\frostroot.toml
+          # An empty LOCALAPPDATA: no guest image, whatever the runner holds.
+          $env:LOCALAPPDATA = (Resolve-Path empty-appdata).Path
+          Push-Location recipe
+          $said = @(& ..\unzipped\frostroot.exe build --plain 2>&1 | ForEach-Object { "$_" })
+          $status = $LASTEXITCODE
+          Pop-Location
+          $said | Write-Output
+          $text = $said -join "`n"
+          if ($status -ne 1) { throw "frostroot.exe build exited $status, not 1 for the missing guest image" }
+          # vm.ErrNoQEMU's and vm.ErrQEMUVersion's words, then
+          # remote.ErrNoGuest's.
+          if ($text -match 'QEMU not found|QEMU version frostroot') { throw 'frostroot.exe build did not take the QEMU beside it' }
+          if ($text -notmatch 'the guest image is not in place') { throw 'frostroot.exe build stopped before the guest image, not at it' }
 
   guest:
     name: Rebuild the guest image
@@ -219,6 +358,10 @@ jobs:
           merge-multiple: true
           path: files
       - name: Checksum every file
+        # The zip and the source archives among them: the zip's QEMU is under
+        # the GNU GPL and its libraries under licences of their own, and the
+        # release carries the source of each beside the zip, QEMU's tarball
+        # and every mingw-w64-*.src.tar.zst the qemu job downloaded.
         working-directory: files
         run: |
           ls -l

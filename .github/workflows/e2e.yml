@@ -376,13 +376,104 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  qemu:
+    # The QEMU the Windows zip carries, built as release.yml builds it: from
+    # QEMU's release tarball pinned in internal/vm/qemupin.go, in the
+    # runner's MSYS2, by scripts/qemu-build.sh, which also downloads the
+    # source of every library it puts in the folder. The folder is the
+    # QEMU of every Windows job below and of the zip; the sources are
+    # fetched to show that they can be, and go nowhere.
+    name: QEMU, built for the Windows zip
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      # MSYS2's UCRT64 shell, started in the checkout, with none of the
+      # runner's own programs on PATH.
+      MSYSTEM: UCRT64
+      CHERE_INVOKING: 1
+      MSYS2_PATH_TYPE: minimal
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Twice: an update of MSYS2's own runtime ends the shell that made
+      # it, and the second pass updates the rest. What it says is long and
+      # says nothing of frostroot; the build fails by itself on an MSYS2
+      # it cannot use.
+      - name: Update MSYS2
+        shell: pwsh
+        run: |
+          C:\msys64\usr\bin\bash.exe -lc "pacman --noconfirm -Syuu" *> update.log
+          C:\msys64\usr\bin\bash.exe -lc "pacman --noconfirm -Syuu" *>> update.log
+          exit 0
+      # MSYS2's bash is started by its path: named as the step's shell, it
+      # did not run the script.
+      - name: Build QEMU, and download the sources of what the folder holds
+        shell: pwsh
+        run: |
+          C:\msys64\usr\bin\bash.exe -lc "scripts/e2e/ci-windows.sh qemu-build"
+          exit $LASTEXITCODE
+      - name: Keep the folder for the zip and the Windows jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-qemu
+          path: ${{ runner.temp }}/qemu/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep the result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-result-qemu
+          path: ${{ runner.temp }}/ci/results/
+          if-no-files-found: warn
+          retention-days: 7
+
+  windows-zip:
+    # The Windows release zip, made as release.yml makes it: the two
+    # binaries built the same way, the qemu folder the qemu job built with
+    # scripts/qemu-build.sh, and the zip by scripts/windows-zip.sh, on Linux
+    # as the release does. The Windows half of cross-host builds from it,
+    # unzipped.
+    name: The Windows zip, as the release makes it
+    needs: qemu
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Build the binaries as release.yml does
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o frostroot-linux-amd64 ./cmd/frostroot
+          sum=$(sha256sum frostroot-linux-amd64 | cut -d' ' -f1)
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w -X frostroot/internal/cli.linuxBinarySHA256=$sum" -o frostroot-windows-amd64.exe ./cmd/frostroot
+          grep -qaF "$sum" frostroot-windows-amd64.exe
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-qemu
+          path: zip/qemu
+      - name: Make the zip as release.yml does
+        run: |
+          cp frostroot-windows-amd64.exe zip/frostroot.exe
+          cp frostroot-linux-amd64 zip/frostroot-linux-amd64
+          scripts/windows-zip.sh --epoch "$(git log -1 --format=%ct)" frostroot-windows-amd64.zip zip
+          ls -l frostroot-windows-amd64.zip
+          sha256sum frostroot-windows-amd64.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-windows-zip
+          path: frostroot-windows-amd64.zip
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
   windows-build:
     # frostroot.exe through windows-build: builds in its Linux guest under
-    # QEMU 11.1.0, which a hosted runner runs by emulation (no nested
-    # virtualization), with FROSTROOT_QEMU naming QEMU. Each step is
-    # scripts/e2e/ci-windows.sh, which says what it does.
+    # the QEMU the qemu job built, which a hosted runner runs by emulation
+    # (no nested virtualization), with FROSTROOT_QEMU naming its folder.
+    # Each step is scripts/e2e/ci-windows.sh, which says what it does.
     name: windows-build
-    needs: guest-image
+    needs: [guest-image, qemu]
     runs-on: windows-latest
     timeout-minutes: 340
     steps:
@@ -394,7 +485,11 @@ jobs:
         id: binaries
         shell: bash
         run: scripts/e2e/ci-windows.sh binaries
-      - name: Install QEMU 11.1.0, checked against its pinned SHA-512
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-qemu
+          path: ${{ runner.temp }}/qemu
+      - name: Run the QEMU the qemu job built, and require the pinned version
         id: qemu
         shell: bash
         run: scripts/e2e/ci-windows.sh qemu
@@ -439,14 +534,24 @@ jobs:
 
   windows-cross-host:
     # The Windows half of cross-host-identical, from the Linux half's
-    # directory; then one small build by frostroot.exe itself with QEMU
-    # only in a qemu folder beside it and FROSTROOT_QEMU unset, where a
-    # person who unzipped both side by side has it. Not a second full
-    # windows-build that way: it would add hours under emulation, and the
-    # scenario copies frostroot.exe into its lab, away from a folder beside
-    # it.
-    name: cross-host-identical (Windows half) and QEMU beside frostroot.exe
-    needs: [guest-image, cross-host-linux]
+    # directory, with the QEMU the qemu job built through FROSTROOT_QEMU;
+    # then one small build from the release zip the windows-zip job made,
+    # unzipped into an empty directory, by its frostroot.exe with QEMU only
+    # in its qemu folder and FROSTROOT_QEMU unset, as a person who unzipped
+    # it has it. The folder is the same one in both; that build is what
+    # shows it still boots the guest and builds after the zip was made of
+    # it on Linux and PowerShell unzipped it, and that frostroot.exe finds
+    # it beside itself. Not a second full windows-build that way: it would
+    # add hours under emulation, and the scenario copies frostroot.exe into
+    # its lab, away from a folder beside it.
+    name: cross-host-identical (Windows half) and the release zip's QEMU
+    needs: [guest-image, cross-host-linux, qemu, windows-zip]
+    # A failed windows-zip job fails the zip's build alone, which then
+    # finds no zip, and leaves the cross-host half to run.
+    if: >-
+      ${{ !cancelled() && needs.guest-image.result == 'success' &&
+      needs.cross-host-linux.result == 'success' &&
+      needs.qemu.result == 'success' }}
     runs-on: windows-latest
     timeout-minutes: 240
     steps:
@@ -458,7 +563,11 @@ jobs:
         id: binaries
         shell: bash
         run: scripts/e2e/ci-windows.sh binaries
-      - name: Install QEMU 11.1.0, checked against its pinned SHA-512
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-qemu
+          path: ${{ runner.temp }}/qemu
+      - name: Run the QEMU the qemu job built, and require the pinned version
         id: qemu
         shell: bash
         run: scripts/e2e/ci-windows.sh qemu
@@ -470,6 +579,11 @@ jobs:
         with:
           name: e2e-carry
           path: ${{ runner.temp }}/carry
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: e2e-windows-zip
+          path: ${{ runner.temp }}/zip
       - name: guest fetch --from the image the guest-image job built
         id: guest
         shell: bash
@@ -480,7 +594,7 @@ jobs:
         env:
           E2E_CROSS_HOST_FROM: ${{ runner.temp }}/carry
         run: scripts/e2e/ci-windows.sh scenario --qemu "cross-host-identical (Windows half)" cross-host-identical
-      - name: Build with QEMU beside frostroot.exe and FROSTROOT_QEMU unset
+      - name: Build from the unzipped release zip, with its own QEMU and FROSTROOT_QEMU unset
         if: success() || failure()
         shell: bash
         timeout-minutes: 90
@@ -577,7 +691,7 @@ jobs:
     # any run did not pass (the one allowed skip, import-boot without WSL,
     # aside) or any job ended without a success.
     name: Report
-    needs: [linux, cross-host-linux, guest-image, pages, windows-build, windows-cross-host, windows-gui]
+    needs: [linux, cross-host-linux, guest-image, pages, qemu, windows-zip, windows-build, windows-cross-host, windows-gui]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 15
