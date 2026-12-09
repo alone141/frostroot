@@ -474,3 +474,32 @@ func TestEscPressesThePagesCancel(t *testing.T) {
 	opened.settle()
 	expectSaid(t, opened.texts(), "Your images")
 }
+
+// TestProceduresAreFoundFromAnyGoroutine: a job's goroutine posts to the
+// window while the window's thread calls Windows, and both look a procedure
+// up. The table they share had no lock, and a build could end the program
+// with "concurrent map read and map write", as CI's Windows job once did.
+func TestProceduresAreFoundFromAnyGoroutine(t *testing.T) {
+	loaded, err := loadAPI()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var finders sync.WaitGroup
+	for finder := range 8 {
+		finders.Add(1)
+		go func() {
+			defer finders.Done()
+			for i := range 500 {
+				// Names no Windows has, new ones each time, so that every
+				// lookup writes the table, among lookups of one it has.
+				if loaded.find("user32", "NoSuchProcedure"+string(rune('A'+finder))+string(rune('a'+i%26))+string(rune('a'+i/26%26))) != nil {
+					t.Error("user32 has a procedure of a made-up name")
+				}
+				if loaded.find("user32", "PostMessageW") == nil {
+					t.Error("user32 has no PostMessageW")
+				}
+			}
+		}()
+	}
+	finders.Wait()
+}
