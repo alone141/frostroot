@@ -11,6 +11,10 @@
 #
 #   FROSTROOT_E2E_ROOT=/tmp/frostroot-e2e E2E_FROSTROOT=/c/path/to/frostroot.exe scripts/e2e/run.sh windows-gui
 #
+# A double-click opens frostroot's own window, which windows-window drives,
+# unless FROSTROOT_DOUBLE_CLICK is gui: it is here, so that what is proved
+# is still gui's window and its server.
+#
 # The double-click. Explorer starts a program with ShellExecute, and so does
 # PowerShell's Start-Process without -NoNewWindow; Windows makes the
 # program a console of its own, which frostroot frees once it sees that no
@@ -97,6 +101,7 @@ $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 $env:LOCALAPPDATA = $env:E2E_DC_APPDATA
 $env:FROSTROOT_GUI_BROWSER = $env:E2E_DC_BROWSER
+$env:FROSTROOT_DOUBLE_CLICK = "gui"
 $process = Start-Process -FilePath $env:E2E_DC_EXE -WorkingDirectory $env:E2E_DC_DIR -PassThru
 [IO.File]::WriteAllText($env:E2E_DC_PIDFILE, [string]$process.Id)
 $wait = [int]$env:E2E_DC_WAIT_MS
