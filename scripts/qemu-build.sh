@@ -31,6 +31,7 @@
 #   the x86_64 system emulator alone, with TCG and WHPX (-accel whpx, -accel
 #   tcg), user-mode networking (-netdev user, libslirp), pixman for the
 #   standard VGA card a q35 machine has (-display none does not remove it),
+#   libfdt, which the x86_64 emulator does not build without,
 #   and the tools, for qemu-img. Every other optional feature is off
 #   (--without-default-features): no GTK, SDL, sound, SPICE, VNC, USB
 #   passthrough, curl, SSH, GnuTLS or guest agent.
@@ -133,7 +134,7 @@ pacman -S --needed --noconfirm \
 	make diffutils tar xz bzip2 patch bison flex findutils \
 	"$prefix-gcc" "$prefix-pkgconf" "$prefix-ninja" "$prefix-meson" \
 	"$prefix-python" "$prefix-python-pip" "$prefix-python-setuptools" \
-	"$prefix-glib2" "$prefix-pixman" "$prefix-libslirp" "$prefix-zlib" \
+	"$prefix-glib2" "$prefix-pixman" "$prefix-libslirp" "$prefix-zlib" "$prefix-dtc" \
 	> "$work/pacman.log" 2>&1 || fail "pacman could not install the packages: $(tail -n 15 "$work/pacman.log")"
 
 # download URL FILE fetches URL into FILE, or fails saying which.
@@ -176,6 +177,7 @@ say "configuring"
 		--enable-whpx \
 		--enable-slirp \
 		--enable-pixman \
+		--enable-fdt=system \
 		--enable-tools \
 		--enable-strip \
 		--disable-docs \

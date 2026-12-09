@@ -2,9 +2,11 @@
 # The Windows jobs of .github/workflows/e2e.yml, in Git Bash on a hosted
 # runner: what each step does, here rather than in the workflow, so that
 # it can be read, shellchecked and run by hand on a Windows machine with
-# RUNNER_TEMP naming a scratch directory.
+# RUNNER_TEMP naming a scratch directory. qemu-build alone runs in MSYS2's
+# UCRT64 shell, and release.yml's qemu job runs it too.
 #
 # usage: scripts/e2e/ci-windows.sh binaries
+#        scripts/e2e/ci-windows.sh qemu-build
 #        scripts/e2e/ci-windows.sh qemu
 #        scripts/e2e/ci-windows.sh guest
 #        scripts/e2e/ci-windows.sh scenario [--qemu] LABEL NAME
@@ -16,10 +18,15 @@
 #   binaries      frostroot-linux-amd64, then frostroot.exe with its
 #                 SHA-256 compiled in, as release.yml builds them, into
 #                 $RUNNER_TEMP/frostroot
-#   qemu          the whole of the QEMU for Windows installer pinned in
-#                 internal/vm/qemupin.go, checked against its SHA-512 and
-#                 unpacked with 7-Zip into $RUNNER_TEMP/qemu, by
-#                 scripts/qemu-bundle.sh --full
+#   qemu-build    scripts/qemu-build.sh, in MSYS2's UCRT64 shell: QEMU
+#                 built from the release tarball internal/vm/qemupin.go
+#                 pins, the zip's qemu folder made of it at
+#                 $RUNNER_TEMP/qemu, and the sources of everything in it
+#                 downloaded to $RUNNER_TEMP/qemu-sources. The folder is
+#                 the artifact every other job takes its QEMU from.
+#   qemu          checks the folder the qemu job built, downloaded to
+#                 $RUNNER_TEMP/qemu: both programs are there, run, and say
+#                 the pinned version. It downloads nothing.
 #   guest         frostroot.exe guest fetch --from the .img.gz the
 #                 guest-image job built, under $RUNNER_TEMP/guest
 #   scenario      scripts/e2e/ci-report.sh run LABEL NAME with
@@ -79,8 +86,57 @@ build_binaries() {
 	"$bin/frostroot.exe" version | tr -d '\r'
 }
 
-install_qemu() {
-	"$repo/scripts/qemu-bundle.sh" --full "$temp" || fail "scripts/qemu-bundle.sh --full failed"
+# pinned_qemu_version prints qemuVersion of internal/vm/qemupin.go.
+pinned_qemu_version() {
+	sed -n 's/^const qemuVersion = "\(.*\)"$/\1/p' "$repo/internal/vm/qemupin.go"
+}
+
+# build_qemu runs in MSYS2's UCRT64 shell, which has the pacman and the
+# compiler scripts/qemu-build.sh needs; Git Bash has neither.
+build_qemu() {
+	local label="QEMU, built for the Windows zip" sources=$temp/qemu-sources work=/c/qb line
+	# A short path of its own: QEMU's tree is deep, and Windows' limit is
+	# 260 characters.
+	mkdir -p "$work" || fail "cannot make $work"
+	cd "$repo" || fail "cannot enter $repo"
+	if ! QEMU_BUILD_TEMP=$work "$report" step "build QEMU" "$repo/scripts/qemu-build.sh" --sources "$sources" "$temp"; then
+		"$report" record "$label" FAIL "FAIL: scripts/qemu-build.sh failed; the annotation \"build QEMU failed\" holds the end of what it said"
+		return 1
+	fi
+	line="$(find "$qemuDir" -maxdepth 1 -iname '*.dll' | wc -l) DLLs, $(du -sk "$qemuDir" | cut -f1) KiB; $(find "$sources" -maxdepth 1 -type f | wc -l) source archives, $(du -sk "$sources" | cut -f1) KiB"
+	if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+		{
+			echo "## The QEMU built on this runner"
+			echo
+			echo "$line"
+			echo
+			echo '```'
+			cat "$qemuDir/PACKAGES.txt"
+			echo '```'
+		} >> "$GITHUB_STEP_SUMMARY"
+	fi
+	"$report" record "$label" PASS "PASS: QEMU $(pinned_qemu_version) built from its release tarball: $line"
+}
+
+check_qemu() {
+	local version program line
+	version=$(pinned_qemu_version)
+	[ -n "$version" ] || fail "internal/vm/qemupin.go gives no qemuVersion"
+	for program in qemu-system-x86_64 qemu-img; do
+		[ -f "$qemuDir/$program.exe" ] ||
+			fail "no $program.exe in $qemuDir, where the folder the qemu job built is downloaded to; it holds: $(find "$qemuDir" -maxdepth 1 2> /dev/null | head -n 30 | paste -s -d' ')"
+		line=$("$qemuDir/$program.exe" --version 2>&1) ||
+			fail "$qemuDir/$program.exe --version failed: $(printf '%s' "$line" | tr -d '\r' | tail -n 3)"
+		line=$(printf '%s\n' "$line" | tr -d '\r' | sed -n 1p)
+		say "$program: $line"
+		# QEMU's own build says the version and nothing after it; another
+		# build may add its commit in brackets.
+		case "$line" in
+		"QEMU emulator version $version" | "QEMU emulator version $version "* | "qemu-img version $version" | "qemu-img version $version "*) ;;
+		*) fail "$qemuDir/$program.exe is not QEMU $version: it says \"$line\"" ;;
+		esac
+	done
+	say "$(find "$qemuDir" -maxdepth 1 -iname '*.dll' | wc -l) DLLs beside them, $(du -sk "$qemuDir" | cut -f1) KiB in all"
 }
 
 fetch_guest() {
@@ -268,8 +324,9 @@ gather() {
 case "${1:-}" in
 binaries) "$report" step "build the binaries" "$0" _binaries ;;
 _binaries) build_binaries ;;
-qemu) "$report" step "install QEMU 11.1.0" "$0" _qemu ;;
-_qemu) install_qemu ;;
+qemu-build) build_qemu ;;
+qemu) "$report" step "the QEMU the qemu job built" "$0" _qemu ;;
+_qemu) check_qemu ;;
 guest) "$report" step "guest fetch --from" "$0" _guest ;;
 _guest) fetch_guest ;;
 scenario)

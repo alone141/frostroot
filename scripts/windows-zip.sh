@@ -7,7 +7,7 @@
 # usage: scripts/windows-zip.sh --epoch SECONDS ZIP DIR
 #
 #   DIR     the tree to zip: frostroot.exe, frostroot-linux-amd64 and the
-#           qemu folder scripts/qemu-bundle.sh makes. Its files are dated
+#           qemu folder scripts/qemu-build.sh makes. Its files are dated
 #           SECONDS, the tagged commit's time, and given mode 0755 for the
 #           programs and 0644 for every other file, in place.
 #   ZIP     the zip to write; it must not exist

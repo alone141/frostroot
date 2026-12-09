@@ -9,9 +9,11 @@ loader loads the first kind when the program starts and the second on first
 use; a DLL a program opens with LoadLibrary is in neither. Exits 1, saying
 which file, when a file is not a PE file this reads.
 
-scripts/qemu-bundle.sh follows these names from qemu-system-x86_64.exe and
-qemu-img.exe to the DLLs beside them, to copy only those. It reads the
-files on any system: the bundle is made on Linux.
+scripts/qemu-build.sh follows these names from the qemu-system-x86_64.exe
+and qemu-img.exe it built to MSYS2's DLLs, to copy only those into the
+Windows zip's qemu folder, and scripts/e2e/ci-windows.sh reads the unzipped
+folder with it, to name a DLL the folder lacks. It reads the files on any
+system.
 """
 import struct
 import sys
