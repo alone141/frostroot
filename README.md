@@ -1602,7 +1602,7 @@ every file ever published to Ubuntu; the checksum decides, not the source.
 Rerunning after an interruption resumes; a corrupt file is replaced. A file
 that cannot be fetched does not stop the others: `vendor` goes on, names
 every file that failed at the end and exits 2, so that a rerun, with
-`--mirror` perhaps, has only those left to fetch. After 20 failed files it
+`--mirror` perhaps, has only those left to fetch. After 20 files have failed in a row it
 stops asking, since a mirror that is down would fail them all.
 
 `build --offline` refuses to start unless the lock still describes the

@@ -479,7 +479,7 @@ Hand-typed alternatives break in ways that are easy to miss:
   workflow reads it with sed too. When the archive has dropped a package
   the guest's lock names and Launchpad does not give it, the rebuild
   takes the packages from snapshot.ubuntu.com at the lock's instant, as
-  the E2E workflow does, in up to five tries that keep what was
+  the E2E workflow does, in up to eight tries that keep what was
   downloaded (`--pool`); a release still fails when neither answers.
 
 ## Working agreements

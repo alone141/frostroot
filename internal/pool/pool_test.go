@@ -799,8 +799,34 @@ func TestFetchGoesOnPastAFileThatFails(t *testing.T) {
 	}
 }
 
-// TestFetchStopsAskingAMirrorThatIsDown: after maxFetchFailures files the
-// fetch stops, and says the others were not asked for.
+// TestFetchGoesOnPastManyFilesAmongOnesThatArrive: an archive that has
+// dropped many packages of a lock still has the others, so files that fail
+// among files that arrive never stop the fetch, however many. Counting
+// every failure stopped the rebuild of the guest image at a tenth of it:
+// the archive had dropped 72 of its 662 packages.
+func TestFetchGoesOnPastManyFilesAmongOnesThatArrive(t *testing.T) {
+	var entries, kept []Entry
+	for i := range maxFetchFailures + 10 {
+		arrives := entryFor(fmt.Sprintf("pkg%02d-kept", i), "1")
+		entries = append(entries, entryFor(fmt.Sprintf("pkg%02d-dropped", i), "1"), arrives)
+		kept = append(kept, arrives)
+	}
+	mirror := newFakeMirror(t, kept...)
+	options := fetchOptions(t, mirror, entries...)
+	options.Workers = 1
+	summary, err := Fetch(context.Background(), options)
+	var failures *FetchFailuresError
+	if !errors.As(err, &failures) || len(failures.Failures) != len(kept) || failures.Stopped {
+		t.Fatalf("err = %v, want %d failures and no early stop", err, len(kept))
+	}
+	if summary.Fetched != len(kept) {
+		t.Errorf("fetched %d files, want the %d the mirror has", summary.Fetched, len(kept))
+	}
+	assertPoolHolds(t, options.Dir, kept...)
+}
+
+// TestFetchStopsAskingAMirrorThatIsDown: after maxFetchFailures files have
+// failed in a row the fetch stops, and says the others were not asked for.
 func TestFetchStopsAskingAMirrorThatIsDown(t *testing.T) {
 	var entries []Entry
 	for i := range maxFetchFailures + 15 {
