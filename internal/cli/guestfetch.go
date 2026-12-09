@@ -141,7 +141,7 @@ func (a *App) guestFetchClient(out sink, caBundlePath string, insecure bool) (*h
 	if a.guestClient != nil {
 		return a.guestClient, nil
 	}
-	return &http.Client{Transport: pki.Transport(rootCAs, insecure)}, nil
+	return &http.Client{Transport: pki.Transport(rootCAs, insecure), CheckRedirect: pki.CheckRedirect}, nil
 }
 
 // guestProgress returns the function a fetch tells how far it has read,

@@ -55,7 +55,7 @@ type HTTPClient struct {
 func (c HTTPClient) Get(ctx context.Context, url string) ([]byte, error) {
 	client := c.Client
 	if client == nil {
-		client = &http.Client{Timeout: httpTimeout, Transport: pki.Transport(c.RootCAs, c.Insecure)}
+		client = &http.Client{Timeout: httpTimeout, Transport: pki.Transport(c.RootCAs, c.Insecure), CheckRedirect: pki.CheckRedirect}
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {

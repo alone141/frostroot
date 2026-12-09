@@ -241,7 +241,7 @@ func newFetcher(options FetchOptions, totalBytes int64) *fetcher {
 	if f.client == nil {
 		transport := pki.Transport(options.RootCAs, options.Insecure)
 		transport.ResponseHeaderTimeout = responseHeaderTimeout
-		f.client = &http.Client{Transport: transport}
+		f.client = &http.Client{Transport: transport, CheckRedirect: pki.CheckRedirect}
 	}
 	if f.workers <= 0 {
 		f.workers = DefaultWorkers

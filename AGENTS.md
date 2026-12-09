@@ -282,7 +282,10 @@ Hand-typed alternatives break in ways that are easy to miss:
   in place of them. `--ca-bundle` reaches neither the image nor the lock.
 - Every HTTP client comes from `pki.Transport`, which keeps the proxy
   environment and requires TLS 1.2 or newer. It is the only place
-  `InsecureSkipVerify` is set.
+  `InsecureSkipVerify` is set. Every client names `pki.CheckRedirect`
+  too, which never follows a redirect from https to anything else;
+  `TestEveryClientChecksItsRedirects` reads the module for a client
+  without it.
 - A checksum decides what is trusted, not a server: the pinned pip's
   SHA-256, `--require-hashes`, and vendor's check before it renames a file
   into place. The first build from an unverified mirror is the exception,

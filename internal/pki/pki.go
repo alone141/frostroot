@@ -32,6 +32,9 @@ type Certificate struct {
 var (
 	// ErrNoCertificate means the file holds no PEM CERTIFICATE block.
 	ErrNoCertificate = errors.New("no certificate in this file")
+	// ErrInsecureRedirect means an https server answered with a redirect
+	// to an address that is not https, which CheckRedirect refuses.
+	ErrInsecureRedirect = errors.New("refusing a redirect from https to an address that is not https")
 	// ErrPrivateKey means the file holds a private key. Saying so is worth
 	// more than "no certificate": it is the mistake people make, and the
 	// file should not have been handed out at all.
@@ -163,10 +166,30 @@ func Transport(pool *x509.CertPool, insecure bool) *http.Transport {
 	}
 	clone := transport.Clone()
 	clone.TLSHandshakeTimeout = tlsHandshakeTimeout
-	if pool != nil || insecure {
-		clone.TLSClientConfig = tlsConfig(pool, insecure)
-	}
+	// Always frostroot's own configuration, with the host's roots too: the
+	// TLS 1.2 floor is then the project's on every path, not Go's default.
+	clone.TLSClientConfig = tlsConfig(pool, insecure)
 	return clone
+}
+
+// maxRedirects is how many redirects a client follows, which is Go's own
+// limit for a client without a CheckRedirect.
+const maxRedirects = 10
+
+// CheckRedirect is the CheckRedirect of every client frostroot makes. It
+// follows redirects as Go does by default, up to maxRedirects, but never
+// from https to anything else: a server, or whoever answers as one, that
+// sends an https request on to http would hand the rest of the exchange to
+// anyone on the path. The error wraps ErrInsecureRedirect and names the
+// host only, since an address may carry credentials.
+func CheckRedirect(request *http.Request, via []*http.Request) error {
+	if len(via) >= maxRedirects {
+		return fmt.Errorf("stopped after %d redirects", maxRedirects)
+	}
+	if len(via) > 0 && via[len(via)-1].URL.Scheme == "https" && request.URL.Scheme != "https" {
+		return fmt.Errorf("%w: %s sent the request on to %s://%s", ErrInsecureRedirect, via[len(via)-1].URL.Host, request.URL.Scheme, request.URL.Host)
+	}
+	return nil
 }
 
 // PresentedChain returns the certificates host, a host and port, presents

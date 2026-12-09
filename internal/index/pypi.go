@@ -237,7 +237,7 @@ func fetchPyPI(ctx context.Context, options Options) ([]Project, error) {
 		// decompress transparently and the count below would be of the
 		// decompressed stream.
 		transport.DisableCompression = true
-		client = &http.Client{Transport: transport}
+		client = &http.Client{Transport: transport, CheckRedirect: pki.CheckRedirect}
 	}
 	url := pypiIndexURL(options)
 	requestCtx, cancelRequest := context.WithCancelCause(ctx)

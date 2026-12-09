@@ -171,5 +171,5 @@ func (a *App) mirrorClient(trustPEM []byte, insecure bool) (*http.Client, error)
 	}
 	transport := pki.Transport(rootCAs, insecure)
 	transport.ResponseHeaderTimeout = mirrorAnswerTimeout
-	return &http.Client{Transport: transport}, nil
+	return &http.Client{Transport: transport, CheckRedirect: pki.CheckRedirect}, nil
 }
