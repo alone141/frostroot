@@ -2,6 +2,7 @@ package wingui
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -381,6 +382,30 @@ func TestSwitchingTheFamilyAsksItsQuestions(t *testing.T) {
 	release := host.page.Find(fieldID(form.KeyRelease))
 	if release == nil || release.Label != "Fedora release" || !slices.ContainsFunc(release.Options, func(option Option) bool { return option.Value == release.Selected }) {
 		t.Errorf("the release question is %+v, want Fedora's with one of its releases chosen", release)
+	}
+}
+
+// TestMatchRowsSayEverythingTheIndexSaid: a row of a search shows every
+// field of a match, the repository it comes from among them, so that a
+// field added to gui.Match cannot be left off the window unnoticed.
+func TestMatchRowsSayEverythingTheIndexSaid(t *testing.T) {
+	match := gui.Match{}
+	fields := reflect.ValueOf(&match).Elem()
+	for i := range fields.NumField() {
+		fields.Field(i).SetString("the-" + strings.ToLower(fields.Type().Field(i).Name))
+	}
+	rows := matchOptions([]gui.Match{match})
+	if len(rows) != 1 {
+		t.Fatalf("one match made %d rows", len(rows))
+	}
+	for i := range fields.NumField() {
+		if said := fields.Field(i).String(); !strings.Contains(rows[0].Label+" "+rows[0].Detail, said) {
+			t.Errorf("the row %q, %q does not say %s", rows[0].Label, rows[0].Detail, said)
+		}
+	}
+	plain := matchOptions([]gui.Match{{Name: "tmux", Version: "3.4", Description: "terminal multiplexer"}})
+	if plain[0].Detail != "3.4  terminal multiplexer" {
+		t.Errorf("a match of the archive reads %q", plain[0].Detail)
 	}
 }
 

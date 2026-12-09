@@ -418,11 +418,20 @@ func (c *Controller) searchBlocks(field form.Field) []Block {
 	return []Block{answer, find, found, {Kind: BlockNote, ID: aboutID, Text: search.about}}
 }
 
-// matchOptions are an index's finds as a list's rows.
+// matchOptions are an index's finds as a list's rows. A row says everything
+// the index said of the package: its version, then the recipe source it
+// comes from, its component and its section, then what it is.
+// TestMatchRowsSayEverythingTheIndexSaid holds it to that.
 func matchOptions(matches []gui.Match) []Option {
 	options := make([]Option, 0, len(matches))
 	for _, match := range matches {
-		detail := match.Description
+		var said []string
+		for _, part := range []string{match.Origin, match.Component, match.Section, match.Description} {
+			if part != "" {
+				said = append(said, part)
+			}
+		}
+		detail := strings.Join(said, " · ")
 		if match.Version != "" {
 			detail = strings.TrimSpace(match.Version + "  " + detail)
 		}

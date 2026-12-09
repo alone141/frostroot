@@ -3,6 +3,7 @@ package gui
 import (
 	"io/fs"
 	"net/http"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -208,6 +209,20 @@ func TestScriptUsesOnlyRoutesTheServerHas(t *testing.T) {
 	for _, path := range named {
 		if !routes[path[1]] {
 			t.Errorf("the script names %s, which is no route", path[1])
+		}
+	}
+}
+
+// TestScriptShowsEveryFieldOfAMatch: the script reads every field a search
+// answers for a package, the repository it comes from among them, so that
+// a field added to Match cannot be left off the page unnoticed.
+func TestScriptShowsEveryFieldOfAMatch(t *testing.T) {
+	script := embeddedPage(t, "pages/frostroot.js")
+	fields := reflect.TypeOf(Match{})
+	for i := range fields.NumField() {
+		name, _, _ := strings.Cut(fields.Field(i).Tag.Get("json"), ",")
+		if !strings.Contains(script, "match."+name) {
+			t.Errorf("the script never reads match.%s", name)
 		}
 	}
 }
