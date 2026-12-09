@@ -1374,7 +1374,7 @@ before using it:
 | The `.deb` packages apt installs | the archive's and each source's signatures, as always |
 | Everything `vendor` downloads | the lock's SHA-256 of every file |
 | The package picker and the PyPI search in `init`, `edit` and `capture` | nothing, but they only suggest names, and `build` checks every one |
-| A PPA's signing key, fetched by `init`, `edit` or `capture` | **nothing**: the fingerprint is Launchpad's answer over the same connection, and every later build trusts the key. The command prints the PPA's Launchpad page to compare it with. |
+| A PPA's signing key, fetched by `init`, `edit` or `capture` | **nothing**: the fingerprint is Launchpad's answer over the same connection, and every later build trusts the key. The command prints the PPA's Launchpad page to compare it with, and prints it too without `--insecure` when the connection was verified with an authority of `--ca-bundle` or `[certificates]`: a network that inspects TLS can answer as Launchpad. |
 | The first `[python]` resolve | **nothing**: PyPI signs no packages, so whoever is on the network path decides what is resolved, and the lock then pins it by hash for every rebuild |
 
 The last row is the one that matters, so the lock records it:

@@ -77,6 +77,9 @@ func (a *App) printedTrustPool(extraPEM []byte, caBundlePath string) (*x509.Cert
 // known, and sets it again when they change. Tests that inject KeyClient are
 // left alone.
 func (a *App) ensureKeyClient(rootCAs *x509.CertPool, insecure bool) {
+	// Known whoever made the client: a pool is given only when --ca-bundle
+	// or the recipe's [certificates] added an authority to the host's.
+	a.keyClientAddedAuthorities = rootCAs != nil
 	if a.KeyClient != nil && !a.ownKeyClient {
 		return
 	}
@@ -144,6 +147,10 @@ type App struct {
 	// ownKeyClient is true once ensureKeyClient set KeyClient, which it may
 	// then set again; a KeyClient a test injected is never replaced.
 	ownKeyClient bool
+	// keyClientAddedAuthorities is true when the key client verifies
+	// against more than the host's own roots: an authority of --ca-bundle
+	// or of the recipe's [certificates], which can answer as any host.
+	keyClientAddedAuthorities bool
 	// IndexClient fetches the package index the recipe form searches, and
 	// asks the recipe's mirror which pockets it has before a build; nil
 	// means a client honoring the proxy environment. Tests answer from

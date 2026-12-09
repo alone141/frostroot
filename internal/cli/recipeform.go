@@ -404,9 +404,16 @@ func (a *App) fetchMissingKeys(ctx context.Context, out sink, commandName string
 		// Launchpad's answer over that same connection, so with --insecure
 		// the key and the check of it came from the same unverified place,
 		// and the file is trusted by every build from now on.
-		if insecure && discovered {
-			if owner, name, isPPA := sources.PPAOf(source.URL); isPPA {
+		// With an authority of --ca-bundle or the recipe's [certificates]
+		// the connection was verified, but by a party that can answer as
+		// Launchpad and as the keyserver: a network that inspects TLS
+		// chooses the key just the same.
+		if owner, name, isPPA := sources.PPAOf(source.URL); isPPA && discovered {
+			switch {
+			case insecure:
 				out.Note(fmt.Sprintf("warning: the fingerprint of %s came from Launchpad over an unverified connection, and so did the key; compare it with %s before building.\n", source.Name, sources.PPAPageURL(owner, name)))
+			case a.keyClientAddedAuthorities:
+				out.Note(fmt.Sprintf("warning: the fingerprint of %s came from Launchpad over a connection verified with an authority of --ca-bundle or [certificates], which can answer as Launchpad, and so did the key; compare it with %s before building.\n", source.Name, sources.PPAPageURL(owner, name)))
 			}
 		}
 	}
