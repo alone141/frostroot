@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -34,6 +35,10 @@ const (
 	// maxUnknownFileBytes bounds a download whose size the lock does not
 	// record. The largest wheel on PyPI is a few hundred megabytes.
 	maxUnknownFileBytes = 2 << 30
+	// maxFetchFailures is how many files may fail before a fetch stops
+	// asking: one file a mirror has lost must not cost the others, and a
+	// mirror that is down must not be asked for every file in turn.
+	maxFetchFailures = 20
 )
 
 // Errors of a fetch. Compare with errors.Is; a *FetchError wraps them and
@@ -70,6 +75,38 @@ func (e *FetchError) Error() string {
 }
 
 func (e *FetchError) Unwrap() error { return e.Err }
+
+// FetchFailuresError is what a fetch returns when more than one file failed: each
+// failure, in the order of the files' names. errors.Is and errors.As see
+// every one of them.
+type FetchFailuresError struct {
+	Failures []*FetchError
+	// Stopped means the fetch stopped asking after these, so other files
+	// may be missing too.
+	Stopped bool
+}
+
+func (e *FetchFailuresError) Error() string {
+	var message strings.Builder
+	fmt.Fprintf(&message, "%d files could not be fetched", len(e.Failures))
+	if e.Stopped {
+		message.WriteString(", and the others were not asked for after that")
+	}
+	message.WriteString(":")
+	for _, failure := range e.Failures {
+		message.WriteString("\n  " + failure.Error())
+	}
+	return message.String()
+}
+
+// Unwrap returns every failure, for errors.Is and errors.As.
+func (e *FetchFailuresError) Unwrap() []error {
+	failures := make([]error, len(e.Failures))
+	for i, failure := range e.Failures {
+		failures[i] = failure
+	}
+	return failures
+}
 
 // FetchOptions configure Fetch. Callbacks may be nil; they are called from
 // several goroutines but never concurrently with each other.
@@ -119,8 +156,12 @@ type Summary struct {
 // Fetch makes options.Dir hold every entry: it verifies what is there,
 // downloads what is missing or corrupt, and checks each download against
 // the lock's size and SHA-256 before renaming it into place. Partial
-// downloads never keep the final name. The first failure cancels the other
-// downloads and is returned; a later run resumes.
+// downloads never keep the final name. A file that fails does not stop the
+// others: the fetch goes on and returns the failure at the end, as a
+// *FetchError, or every failure as a *FetchFailuresError when there are several,
+// so that a later run, from another mirror perhaps, has only those left to
+// fetch. It stops early at a pool it cannot write, when ctx is done, and
+// after maxFetchFailures files.
 func Fetch(ctx context.Context, options FetchOptions) (Summary, error) {
 	if err := os.MkdirAll(options.Dir, 0o755); err != nil {
 		return Summary{}, err
@@ -144,6 +185,7 @@ func Fetch(ctx context.Context, options FetchOptions) (Summary, error) {
 	}
 
 	fetcher := newFetcher(options, TotalSize(needed))
+	caller := ctx
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	jobs := make(chan Entry)
@@ -154,10 +196,9 @@ func Fetch(ctx context.Context, options FetchOptions) (Summary, error) {
 			defer workers.Done()
 			for entry := range jobs {
 				if ctx.Err() != nil {
-					continue // drain: a failure or Ctrl-C already ended the run
+					continue // drain: Ctrl-C or a failure that stops the run ended it
 				}
-				if err := fetcher.fetchOne(ctx, entry); err != nil {
-					fetcher.fail(err)
+				if err := fetcher.fetchOne(ctx, entry); err != nil && fetcher.fail(caller, err) {
 					cancel()
 				}
 			}
@@ -174,10 +215,7 @@ func Fetch(ctx context.Context, options FetchOptions) (Summary, error) {
 
 	summary.Fetched = fetcher.fetched
 	summary.FetchedBytes = fetcher.doneBytes
-	if fetcher.firstErr != nil {
-		return summary, fetcher.firstErr
-	}
-	return summary, ctx.Err()
+	return summary, fetcher.failure(caller)
 }
 
 // fetcher is the shared state of one Fetch.
@@ -190,7 +228,8 @@ type fetcher struct {
 	mutex     sync.Mutex // guards everything below and the callbacks
 	doneBytes int64
 	fetched   int
-	firstErr  error
+	failures  []*FetchError // in the order they happened
+	stopped   bool          // the run was ended before every file was asked for
 }
 
 func newFetcher(options FetchOptions, totalBytes int64) *fetcher {
@@ -215,13 +254,45 @@ func newFetcher(options FetchOptions, totalBytes int64) *fetcher {
 	return f
 }
 
-// fail records the first error of the run.
-func (f *fetcher) fail(err error) {
+// fail records a file's failure and reports whether the run must stop:
+// the caller is done, the pool cannot be written, which the next file
+// would meet too, or maxFetchFailures files have failed. A download that
+// was cut off because the run had already stopped is not a failure of its
+// file, and is not recorded.
+func (f *fetcher) fail(caller context.Context, err error) (stop bool) {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
-	if f.firstErr == nil {
-		f.firstErr = err
+	if f.stopped {
+		return true
 	}
+	var failure *FetchError
+	if !errors.As(err, &failure) {
+		failure = &FetchError{Err: err}
+	}
+	f.failures = append(f.failures, failure)
+	if caller.Err() != nil || errors.Is(err, ErrPoolWrite) || len(f.failures) >= maxFetchFailures {
+		f.stopped = true
+	}
+	return f.stopped
+}
+
+// failure returns what the run returns: nil, the caller's own error when
+// it ended the run before any file failed, the one failure, or all of
+// them by file name.
+func (f *fetcher) failure(caller context.Context) error {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	switch {
+	case len(f.failures) == 0:
+		return caller.Err()
+	case len(f.failures) == 1 || caller.Err() != nil:
+		// Interrupted: the first failure is the interruption or what came
+		// before it, as it always was.
+		return f.failures[0]
+	}
+	failures := slices.Clone(f.failures)
+	slices.SortStableFunc(failures, func(a, b *FetchError) int { return strings.Compare(a.Entry.FileName, b.Entry.FileName) })
+	return &FetchFailuresError{Failures: failures, Stopped: f.stopped}
 }
 
 // addProgress accounts for bytes just written and reports the total.

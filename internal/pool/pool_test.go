@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -758,6 +759,63 @@ func TestFetchFallsBackWhenTheMirrorDroppedAFile(t *testing.T) {
 	assertPoolHolds(t, options.Dir, dropped, kept)
 	if !strings.HasPrefix(sources["dropped"], librarian.server.URL) || !strings.HasPrefix(sources["kept"], mirror.server.URL) {
 		t.Errorf("sources = %v", sources)
+	}
+}
+
+// TestFetchGoesOnPastAFileThatFails: one file the mirror has lost does not
+// cost the others. It did: the first failure ended the run, and a run from
+// another mirror then had nearly every file to fetch again. Every failure
+// is returned, by file name, and the second run asks only for those.
+func TestFetchGoesOnPastAFileThatFails(t *testing.T) {
+	gone, broken := entryFor("agone", "1"), entryFor("broken", "1")
+	kept := []Entry{entryFor("curl", "1"), entryFor("git", "1"), entryFor("tzdata", "1"), entryFor("zlib", "1")}
+	mirror := newFakeMirror(t, kept...)
+	mirror.statuses[broken.URLPath] = []int{http.StatusBadGateway, http.StatusBadGateway}
+	options := fetchOptions(t, mirror, append([]Entry{gone, broken}, kept...)...)
+	// One at a time, the failing files first: the others come after them.
+	options.Workers = 1
+	summary, err := Fetch(context.Background(), options)
+	var failures *FetchFailuresError
+	if !errors.As(err, &failures) || len(failures.Failures) != 2 || failures.Stopped {
+		t.Fatalf("err = %v, want both failures and no early stop", err)
+	}
+	if failures.Failures[0].Entry.Package != "agone" || failures.Failures[1].Entry.Package != "broken" {
+		t.Errorf("failures = %v, want agone then broken, by file name", err)
+	}
+	if !errors.Is(err, ErrNotFound) || !strings.Contains(err.Error(), "2 files could not be fetched") || !strings.Contains(err.Error(), "502") {
+		t.Errorf("err = %v, want the count, ErrNotFound and the status", err)
+	}
+	if summary.Fetched != len(kept) {
+		t.Errorf("fetched %d files, want the %d the mirror has", summary.Fetched, len(kept))
+	}
+	assertPoolHolds(t, options.Dir, kept...)
+
+	// The second run, from a mirror that has them, fetches those two only.
+	second := newFakeMirror(t, gone, broken)
+	options.MirrorURL = second.server.URL
+	summary, err = Fetch(context.Background(), options)
+	if err != nil || summary.Fetched != 2 || summary.Present != len(kept) || second.requestCount() != 2 {
+		t.Errorf("second fetch: summary %+v, err %v, requests %d; want only the two that failed", summary, err, second.requestCount())
+	}
+}
+
+// TestFetchStopsAskingAMirrorThatIsDown: after maxFetchFailures files the
+// fetch stops, and says the others were not asked for.
+func TestFetchStopsAskingAMirrorThatIsDown(t *testing.T) {
+	var entries []Entry
+	for i := range maxFetchFailures + 15 {
+		entries = append(entries, entryFor(fmt.Sprintf("lost%02d", i), "1"))
+	}
+	mirror := newFakeMirror(t)
+	options := fetchOptions(t, mirror, entries...)
+	options.Workers = 1
+	_, err := Fetch(context.Background(), options)
+	var failures *FetchFailuresError
+	if !errors.As(err, &failures) || len(failures.Failures) != maxFetchFailures || !failures.Stopped {
+		t.Fatalf("err = %v, want %d failures and an early stop", err, maxFetchFailures)
+	}
+	if mirror.requestCount() != maxFetchFailures || !strings.Contains(err.Error(), "the others were not asked for") {
+		t.Errorf("requests = %d, err = %v; want %d requests and the stop said", mirror.requestCount(), err, maxFetchFailures)
 	}
 }
 
