@@ -375,7 +375,7 @@ func checkLockTarget(lock recipe.Lockfile, imageRecipe recipe.Recipe) error {
 // another run replaced it meanwhile.
 func loadOfflineLock(recipeDir string) (string, recipe.Lockfile, os.FileInfo, error) {
 	lockPath := filepath.Join(recipeDir, LockFileName)
-	lockInfo, err := os.Stat(lockPath)
+	lockInfo, err := statOpened(lockPath)
 	if err == nil {
 		var lock recipe.Lockfile
 		if lock, err = recipe.LoadLock(lockPath); err == nil {
@@ -388,6 +388,25 @@ func loadOfflineLock(recipeDir string) (string, recipe.Lockfile, os.FileInfo, er
 	// A lock that does not parse, written by a newer frostroot or edited
 	// by hand, is the person's to fix, as vendor says it is.
 	return "", recipe.Lockfile{}, nil, fmt.Errorf("%w: %w", pool.ErrBadLock, err)
+}
+
+// statOpened describes the file at filePath as it is now, through a handle of
+// its own. os.Stat's answer will not do for os.SameFile on Windows, where
+// it learns which file it describes only when asked, by opening the path
+// again: after another file was renamed over this one it names that file,
+// and a lock replaced by one of the same size within one tick of the clock
+// passed for the one that was read. A handle's answer holds the file's
+// identity from the start.
+func statOpened(filePath string) (os.FileInfo, error) {
+	file, err := os.Open(filePath)
+	if err != nil {
+		return nil, err
+	}
+	info, err := file.Stat()
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	return info, err
 }
 
 // checkLockUnchanged fails when the lock file is no longer the one the plan
