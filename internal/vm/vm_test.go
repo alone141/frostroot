@@ -307,6 +307,9 @@ func TestParseVersion(t *testing.T) {
 		{"QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.4)\n", Version{8, 2, 2}, true},
 		{"\nQEMU emulator version 9.1\n", Version{9, 1, 0}, true},
 		{"QEMU emulator version 11.1.0", Version{11, 1, 0}, true},
+		// The zip's QEMU, built from the release tarball: nothing after
+		// the version.
+		{"QEMU emulator version 11.1.0\r\nCopyright (c) 2003-2026 Fabrice Bellard and the QEMU Project developers\r\n", Version{11, 1, 0}, true},
 		{"QEMU emulator version 11.1.0rc2\n", Version{}, false},
 		{"qemu-img version 11.1.0\n", Version{}, false},
 		{"QEMU emulator version 99999999999999999999.1.0\n", Version{}, false},

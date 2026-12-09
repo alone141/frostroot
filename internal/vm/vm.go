@@ -61,6 +61,8 @@ const (
 // and built in it with QEMU 11.1.0 for Windows, the only version it ran
 // (docs/superpowers/specs/2026-11-16-frostroot-windows-builder.md, spikes
 // 1 to 7); spike 12, the oldest version to support, waits on the owner.
+// That QEMU was Stefan Weil's build; the zip's is frostroot's own build of
+// the same version (qemupin.go), which the E2E workflow builds with.
 // Widen it only for a version a person has run the windows-build scenario
 // with, and keep the pinned version, the one the release zip carries,
 // inside it.
@@ -265,8 +267,10 @@ func measuredRange() string {
 	return measuredQEMU[0].String() + " to " + measuredQEMU[1].String()
 }
 
-// versionLine matches the first line of `qemu-system-x86_64 --version`,
-// "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)"; a
+// versionLine matches the first line of `qemu-system-x86_64 --version`:
+// "QEMU emulator version 11.1.0" and nothing more from a build of QEMU's
+// release tarball, as the zip's is, or with the build's own name after
+// it, "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)"; a
 // distribution's build may say only two numbers.
 var versionLine = regexp.MustCompile(`^QEMU emulator version (\d+)\.(\d+)(?:\.(\d+))?(?:[\s(]|$)`)
 
