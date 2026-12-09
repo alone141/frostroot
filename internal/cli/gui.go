@@ -23,6 +23,11 @@ import (
 
 const guiUsageText = `usage: frostroot gui [--port PORT] [--tab | --no-browser]
 
+Deprecated: the pages and their server get no new features and a later
+release removes them. On Windows, frostroot window opens the same commands
+in a window of Windows' own. frostroot gui says so on standard error each
+time it starts, and works as before until it is removed.
+
 Open frostroot in a window of its own: a server at 127.0.0.1 on a random
 port, which runs what init, edit, build, vendor, guest fetch and import
 run, in this process, one job at a time, shown in a window of the Edge or
@@ -97,6 +102,11 @@ then open the printed address on your own machine.
 // seconds.
 const guiIdleCheck = 5 * time.Second
 
+// guiDeprecation is what gui says on standard error each time it starts,
+// by the owner's decision of 2026-12-09: information, which changes
+// neither what gui does nor its exit code.
+const guiDeprecation = "frostroot gui: deprecated: the pages and their server get no new features and a later release removes them; on Windows, frostroot window opens the same commands in a window of Windows' own\n"
+
 // guiShowing is how gui shows its pages.
 type guiShowing int
 
@@ -132,6 +142,7 @@ func (a *App) runGui(args []string) int {
 	if exitCode, stop := a.parseFlags(flags, args); stop {
 		return exitCode
 	}
+	a.stderrf(guiDeprecation)
 	if *port < 0 || *port > 65535 {
 		a.stderrf("frostroot gui: --port %d is not a TCP port\n", *port)
 		return exitUserError

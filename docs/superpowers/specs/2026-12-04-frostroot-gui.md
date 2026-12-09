@@ -60,6 +60,28 @@ browser opens, as before. Not chosen: embedding WebView2, which Windows 10
 now happens; answer 1 and the sections written from it are kept as they
 were decided.
 
+## The owner's decision, 2026-12-09
+
+With `frostroot window`, a Windows program of its own
+([its spec](2026-12-09-frostroot-native-gui.md)), on a branch, the owner
+said:
+
+> "I want to deprecate the web service."
+
+Asked how far, the owner chose **marking it deprecated**: `frostroot gui`
+keeps working, says on standard error each time it starts that it is
+deprecated and names `frostroot window`, and its usage and the README say
+so; no new feature goes into the pages or the server, and fixes still do.
+Not chosen: removing it now, and deprecating it on Windows only.
+
+Removal is a later release's, and waits for what the native window has not
+shown yet: a real build and a real import through it. What removal takes
+away, since the native window is Windows only: any window on Linux, and
+the GUI over `ssh -L`. The types the native window shares with the server
+(`gui.Commands`, its requests and events) live in `internal/gui` and move
+out of it before the server goes. Everything below is kept as it was
+decided.
+
 ## Goal
 
 A person who has never opened a terminal gets frostroot's whole

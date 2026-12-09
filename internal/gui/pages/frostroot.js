@@ -1013,11 +1013,15 @@
                 var found = answer.body;
                 about.textContent = "Searched " + (found.index || "the index") + ": " + found.total + " found." + ((found.unread || []).length ? " Not read: " + found.unread.join(", ") + "." : "");
                 (found.matches || []).forEach(function (match) {
+                    // A row says everything the index said of the package:
+                    // the recipe source it comes from, its component and
+                    // its section, then what it is.
+                    var said = [match.origin, match.component, match.section, match.description].filter(Boolean).join(" · ");
                     results.appendChild(el("li", {}, [el("button", {type: "button", onClick: function () {
                         add([match.name]);
                         input.value = "";
                         results.classList.add("hidden");
-                    }}, [match.name + (match.version ? " " + match.version : ""), match.description ? el("small", {text: match.description}) : null])]));
+                    }}, [match.name + (match.version ? " " + match.version : ""), said ? el("small", {text: said}) : null])]));
                 });
                 results.classList.toggle("hidden", (found.matches || []).length === 0);
             });

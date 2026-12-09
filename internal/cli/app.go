@@ -25,6 +25,7 @@ import (
 	"frostroot/internal/remote"
 	"frostroot/internal/sources"
 	"frostroot/internal/tui"
+	"frostroot/internal/wingui"
 )
 
 // readCABundle reads the file --ca-bundle named, or returns nil when the
@@ -201,6 +202,9 @@ type App struct {
 	// double-click from a shell; nil means this process's own. Tests fake
 	// it.
 	console console
+	// openWindowHost opens frostroot's own window and returns when it is
+	// closed; nil means wingui.Run. Tests record what it was given.
+	openWindowHost func(options wingui.RunOptions) (alreadyRunning bool, err error)
 }
 
 // New returns an App wired to the real process.
@@ -280,12 +284,14 @@ Commands:
              on Windows runs in
   gui        open frostroot in a window of its own, served on this machine's
              loopback
+  window     open frostroot in a window of Windows' own, with no browser
+             (the Windows binary)
   version    print the version
 
 init, edit, capture, build and vendor show a full-screen interface in a terminal
 and plain lines otherwise; --plain asks for the lines. Run "frostroot <command> -h"
 for a command's flags. On Windows, frostroot.exe double-clicked in Explorer runs
-gui, and closes the console window Windows opened for it.
+window, and closes the console window Windows opened for it.
 `
 
 // Run executes the command named by args[0] and returns the process exit
@@ -300,6 +306,9 @@ func (a *App) Run(args []string) int {
 		// Decided before anything is printed: a double-click in Explorer
 		// opens the GUI instead of flashing a console with the usage.
 		if doubleClicked(args, started.ProcessCount()) {
+			if a.doubleClickOpensWindow() {
+				return a.runDoubleClickedCommand(started, a.runWindow, "window", nil)
+			}
 			return a.runDoubleClicked(started, nil)
 		}
 		a.stderrf("%s", usageText)
@@ -325,6 +334,8 @@ func (a *App) Run(args []string) int {
 		return a.runGuest(commandArgs)
 	case "gui":
 		return a.runGui(commandArgs)
+	case "window":
+		return a.runWindow(commandArgs)
 	case "version", "--version", "-v":
 		return a.runVersion(commandArgs)
 	case "help", "-h", "--help":

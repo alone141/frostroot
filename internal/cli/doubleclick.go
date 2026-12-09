@@ -66,22 +66,28 @@ func (b *tailBuffer) String() string {
 // gui prints is kept instead; when gui ends with a failure, what it printed
 // is shown in a window, since nothing printed can be seen any more.
 func (a *App) runDoubleClicked(con console, guiArgs []string) int {
+	return a.runDoubleClickedCommand(con, a.runGui, "gui", guiArgs)
+}
+
+// runDoubleClickedCommand runs the command a double-click opens, gui or
+// window, as runDoubleClicked says.
+func (a *App) runDoubleClickedCommand(con console, run func(args []string) int, command string, args []string) int {
 	output := &tailBuffer{}
 	a.Stdout, a.Stderr = output, output
-	_ = con.Free() // a console that cannot be freed is a window left open, and the GUI runs all the same
-	exitCode := a.runGui(guiArgs)
+	_ = con.Free() // a console that cannot be freed is a window left open, and the command runs all the same
+	exitCode := run(args)
 	if exitCode != exitSuccess {
-		_ = con.ShowMessage(doubleClickTitle, doubleClickMessage(output.String())) // a window that cannot be shown leaves nowhere to say it
+		_ = con.ShowMessage(doubleClickTitle, doubleClickMessage(command, output.String())) // a window that cannot be shown leaves nowhere to say it
 	}
 	return exitCode
 }
 
-// doubleClickMessage is what the window says: what gui printed, as it
-// printed it.
-func doubleClickMessage(printed string) string {
+// doubleClickMessage is what the window says: what the command printed, as
+// it printed it.
+func doubleClickMessage(command, printed string) string {
 	printed = strings.TrimSpace(printed)
 	if printed == "" {
-		return "frostroot gui stopped without saying why."
+		return "frostroot " + command + " stopped without saying why."
 	}
 	return printed
 }
