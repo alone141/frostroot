@@ -5,6 +5,7 @@ package wingui
 import (
 	"fmt"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"unsafe"
 )
@@ -432,7 +433,11 @@ func stringAt(pointer *uint16) string {
 // path in the system directory.
 type api struct {
 	libraries map[string]*syscall.DLL
-	procs     map[string]*syscall.Proc
+	// procsMutex guards procs: a job's goroutine posts to the window
+	// (Host.Post) while the window's thread calls too, and both look a
+	// procedure up.
+	procsMutex sync.Mutex
+	procs      map[string]*syscall.Proc
 	// styled is true when the common controls are version 6, which draws
 	// with visual styles.
 	styled bool
@@ -521,9 +526,11 @@ func (a *api) loadCommonControls(systemDir string, loadLibraryEx *syscall.Proc) 
 }
 
 // find returns the procedure name of library, or nil when this Windows
-// lacks it.
+// lacks it. Any goroutine may call it.
 func (a *api) find(library, name string) *syscall.Proc {
 	key := library + "." + name
+	a.procsMutex.Lock()
+	defer a.procsMutex.Unlock()
 	if proc, known := a.procs[key]; known {
 		return proc
 	}
