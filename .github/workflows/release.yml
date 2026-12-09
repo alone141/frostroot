@@ -232,6 +232,14 @@ jobs:
         env:
           QEMU_VERSION: ${{ needs.build.outputs.qemu }}
         run: |
+          # What fails here is said in an annotation, with what the programs
+          # printed: a log is not always within reach.
+          $said = @()
+          trap {
+            $lines = @("$_") + @($said | Select-Object -Last 25)
+            Write-Output ("::error title=the zip's QEMU::" + (($lines -join "`n") -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A'))
+            exit 1
+          }
           if (-not $env:QEMU_VERSION) { throw 'the build job named no QEMU version' }
           $want = @{ 'qemu-system-x86_64' = "QEMU emulator version $env:QEMU_VERSION"; 'qemu-img' = "qemu-img version $env:QEMU_VERSION" }
           foreach ($program in $want.Keys) {
@@ -279,6 +287,9 @@ jobs:
           # remote.ErrNoGuest's.
           if ($text -match 'QEMU not found|QEMU version frostroot') { throw 'frostroot.exe build did not take the QEMU beside it' }
           if ($text -notmatch 'the guest image is not in place') { throw 'frostroot.exe build stopped before the guest image, not at it' }
+          # Actions ends a pwsh step with the last program's exit status,
+          # and the last program was the build that was meant to exit 1.
+          exit 0
 
   guest:
     name: Rebuild the guest image
@@ -321,10 +332,42 @@ jobs:
         # The release's own Linux binary rebuilds guest/frostroot.lock
         # offline; the script fails unless the image, compressed with
         # gzip -n -9, has every size and SHA-256 guestpin.go names.
+        # When the archive has dropped a package the lock names and
+        # Launchpad does not give it either, vendor fails (status 2 with no
+        # "vendor: N s" line): the packages then come from
+        # snapshot.ubuntu.com at the lock's instant, as in the E2E
+        # workflow. --pool carries the downloads from one try to the next.
+        # The pin is checked the same either way.
         run: |
+          # The step's shell stops at the first failure; this one reads
+          # the script's status and may try again.
+          set +e
           chmod +x files/frostroot-linux-amd64
           mkdir guest-out
-          scripts/guest-image.sh --frostroot files/frostroot-linux-amd64 guest-out
+          scripts/guest-image.sh --frostroot files/frostroot-linux-amd64 --pool "$RUNNER_TEMP/guest-pool" guest-out 2>&1 | tee "$RUNNER_TEMP/guest-image.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -eq 2 ] && ! grep -qE '^vendor: [0-9]+ s$' "$RUNNER_TEMP/guest-image.log"; then
+            epoch=$(sed -n 's/^source_date_epoch = \([0-9]*\)$/\1/p' guest/frostroot.lock)
+            instant=$(date -u -d "@$epoch" +%Y%m%dT%H%M%SZ)
+            mirror=https://snapshot.ubuntu.com/ubuntu/$instant
+            echo "::warning title=guest image: vendor failed::trying again from $mirror, the archive at the lock's instant: $(grep -E 'frostroot|error|failed' "$RUNNER_TEMP/guest-image.log" | tail -n 5 | tr '\n' ' ')"
+            # The snapshot service answers 500 and 503 now and then: five
+            # tries, a minute apart. --pool keeps what a try downloaded, so
+            # each fetches only what is still missing.
+            for try in 1 2 3 4 5; do
+              scripts/guest-image.sh --frostroot files/frostroot-linux-amd64 --pool "$RUNNER_TEMP/guest-pool" --mirror "$mirror" guest-out 2>&1 | tee "$RUNNER_TEMP/guest-image.log"
+              status=${PIPESTATUS[0]}
+              if [ "$status" -ne 2 ] || grep -qE '^vendor: [0-9]+ s$' "$RUNNER_TEMP/guest-image.log"; then
+                break
+              fi
+              echo "::warning title=guest image: snapshot try $try failed::$(grep -E 'frostroot vendor|error|failed' "$RUNNER_TEMP/guest-image.log" | tail -n 2 | tr '\n' ' ')"
+              sleep 60
+            done
+          fi
+          if [ "$status" -ne 0 ]; then
+            echo "::error title=guest image::scripts/guest-image.sh exited $status: $(grep -E '^DIFFERS |frostroot|error|failed' "$RUNNER_TEMP/guest-image.log" | tail -n 8 | tr '\n' ' ')"
+            exit 1
+          fi
           ls -l guest-out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

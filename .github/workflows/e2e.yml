@@ -252,7 +252,7 @@ jobs:
           out=$RUNNER_TEMP/guest-out
           mkdir -p "$out"
           label="guest image against its pin"
-          scripts/guest-image.sh "$out" 2>&1 | tee "$RUNNER_TEMP/guest-image.log"
+          scripts/guest-image.sh --pool "$RUNNER_TEMP/guest-pool" "$out" 2>&1 | tee "$RUNNER_TEMP/guest-image.log"
           status=${PIPESTATUS[0]}
           path="the archive the lock names, with vendor's Launchpad fallback"
           # Status 2 with no "vendor: N s" line is vendor failing: a
@@ -262,7 +262,7 @@ jobs:
             instant=$(date -u -d "@$epoch" +%Y%m%dT%H%M%SZ)
             mirror=https://snapshot.ubuntu.com/ubuntu/$instant
             echo "::warning title=guest image: vendor failed::trying again from $mirror, the archive at the lock's instant: $(grep -E 'frostroot|error|failed' "$RUNNER_TEMP/guest-image.log" | tail -n 5 | tr '\n' ' ')"
-            scripts/guest-image.sh --mirror "$mirror" "$out" 2>&1 | tee "$RUNNER_TEMP/guest-image-snapshot.log"
+            scripts/guest-image.sh --pool "$RUNNER_TEMP/guest-pool" --mirror "$mirror" "$out" 2>&1 | tee "$RUNNER_TEMP/guest-image-snapshot.log"
             status=${PIPESTATUS[0]}
             path="snapshot.ubuntu.com at the lock's instant, $mirror, after vendor from the archive failed"
             cp "$RUNNER_TEMP/guest-image-snapshot.log" "$RUNNER_TEMP/guest-image.log"
