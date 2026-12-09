@@ -59,6 +59,9 @@ type filterSpec struct {
 }
 
 // invoke calls a method of a COM object and reports whether it succeeded.
+// Its arguments may be pointers, as api.call's may.
+//
+//go:uintptrescapes
 func invoke(object *comObject, method int, args ...uintptr) bool {
 	all := append([]uintptr{uintptr(unsafe.Pointer(object))}, args...)
 	result, _, _ := syscall.SyscallN(object.methods[method], all...)
