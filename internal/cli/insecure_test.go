@@ -258,6 +258,48 @@ func TestEditInsecureSaysWhereToCheckAPPAKey(t *testing.T) {
 	}
 }
 
+// TestEditWithAnAddedAuthoritySaysWhereToCheckAPPAKey: a network that
+// inspects TLS, whose authority --ca-bundle names, can answer as Launchpad
+// and as the keyserver, so a PPA's key fetched there is to be compared too.
+// Only --insecure said so; with the host's roots alone nothing is said.
+func TestEditWithAnAddedAuthoritySaysWhereToCheckAPPAKey(t *testing.T) {
+	const warning = "came from Launchpad over a connection verified with an authority of --ca-bundle or [certificates], which can answer as Launchpad, and so did the key; compare it with https://launchpad.net/~deadsnakes/+archive/ubuntu/ppa before building.\n"
+	docker, _ := sources.Lookup("docker")
+	dockerKey := dockerKeyFixture(t)
+	answers := func() *fakeKeyClient {
+		return &fakeKeyClient{answers: map[string][]byte{
+			docker.KeyURL: dockerKey,
+			"https://api.launchpad.net/1.0/~deadsnakes/+archive/ubuntu/ppa":                                []byte(`{"signing_key_fingerprint": "` + docker.Fingerprints[0] + `"}`),
+			"https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0x" + docker.Fingerprints[0]: dockerKey,
+		}}
+	}
+	bundle := filepath.Join(t.TempDir(), "corp.pem")
+	if err := os.WriteFile(bundle, corpCertificatePEM(t), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	exitCode, stdout, stderr := runEditWithKeyClient(newRecipeDir(t, "sources.toml"), answersWith(map[int]string{answerWrite: "y"}), answers(), "--ca-bundle", bundle)
+	if exitCode != exitSuccess {
+		t.Fatalf("exit code = %d, stderr %s", exitCode, stderr)
+	}
+	if !strings.Contains(stderr, "warning: the fingerprint of ppa-deadsnakes-ppa "+warning) {
+		t.Errorf("stderr lacks the warning for the PPA:\n%s", stderr)
+	}
+	if strings.Contains(stderr, "fingerprint of docker") || strings.Contains(stderr, "unverified connection") {
+		t.Errorf("a catalog key is warned of, or the connection called unverified:\n%s", stderr)
+	}
+	if !strings.Contains(stdout, "Saved the signing key of ppa-deadsnakes-ppa") {
+		t.Errorf("stdout lacks the saved-key line:\n%s", stdout)
+	}
+
+	exitCode, _, stderr = runEditWithKeyClient(newRecipeDir(t, "sources.toml"), answersWith(map[int]string{answerWrite: "y"}), answers())
+	if exitCode != exitSuccess {
+		t.Fatalf("with the host's roots: exit code = %d, stderr %s", exitCode, stderr)
+	}
+	if strings.Contains(stderr, "compare it with") {
+		t.Errorf("with the host's roots alone a PPA's key is warned of:\n%s", stderr)
+	}
+}
+
 func TestKeyClientInsecureAcceptsAnyCertificate(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		_, _ = writer.Write([]byte("ok"))
