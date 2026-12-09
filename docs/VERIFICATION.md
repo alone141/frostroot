@@ -627,3 +627,28 @@ window, no file dialog or message box was opened, and high contrast, a
 real 150% monitor and the keyboard were not tried: the
 [native window spec](superpowers/specs/2026-12-09-frostroot-native-gui.md#what-was-verified-and-how)
 says what stands on a test and what on nothing yet.
+
+v0.17.1 is the first release whose Windows zip carries QEMU, built by
+frostroot itself, and the first that publishes the guest image; the tag
+v0.17.0 was pushed and published nothing. On 2026-12-09 the E2E workflow
+ran on hosted runners with the QEMU `scripts/qemu-build.sh` built there
+(run 48279181354, on the content that became the release's QEMU change):
+every job passed, among them `windows-build`, both halves of
+`cross-host-identical`, and a build from the unzipped zip with only the
+QEMU inside it. The runners build under emulation, not the Windows
+Hypervisor Platform. The release itself (run 48362232453) passed in one
+run: QEMU built, the zip's programs ran on a Windows runner, and the guest
+image was rebuilt to the pinned bytes. The archive had by then dropped 72
+of the guest lock's 662 packages and Launchpad timed out on most, so the
+rebuild took 61 of them from snapshot.ubuntu.com at the lock's instant, in
+three tries. From the published release, on Windows 10 Enterprise LTSC
+2019 (1809) without the Hypervisor Platform: the zip's SHA-256 was the one
+`SHA256SUMS` gives; unzipped, both QEMU programs said 11.1.0 with only
+Windows on `PATH`; and `frostroot.exe build` of a 24.04 recipe with `git`,
+with `FROSTROOT_QEMU` unset and the guest image already in place, wrote
+its image in 781 seconds. Not done for this version: `guest fetch` of the
+published image, a build with the Hypervisor Platform, a build or an
+import through `frostroot window`, the README's WSL boot check, `wsl-boot`
+and `import-boot` on a PC, and `cross-host-identical` on a PC. The
+laptop's run for the version before it (#196) found that a Fedora image
+does not start under WSL; nothing in this version changes that.
