@@ -1,6 +1,14 @@
 /dist/
 /frostroot
 /frostroot.exe
+# What the release and the E2E workflow build in the checkout. An untracked
+# file makes Go stamp the next binary built there as modified, and
+# frostroot version then says +dirty: the Windows binary of every release
+# up to v0.17.1 did, being built after the Linux one.
+/frostroot-linux-amd64
+/frostroot-windows-amd64.exe
+/frostroot-windows-amd64.zip
+/zip/
 *.tmp
 *.tar
 *.tar.gz
