@@ -4,7 +4,7 @@
 # runs this before it publishes the image, and anyone can run it to check
 # that the published image is the one the source names.
 #
-# usage: scripts/guest-image.sh [--frostroot FILE] [--ca-bundle FILE] [--mirror URL] [--keep-raw] [OUTPUT-DIR]
+# usage: scripts/guest-image.sh [--frostroot FILE] [--ca-bundle FILE] [--mirror URL] [--pool DIR] [--keep-raw] [OUTPUT-DIR]
 #
 #   guest/ is copied to a new work directory under /var/tmp, and there
 #   frostroot vendor fetches every package the lock names, frostroot build
@@ -20,6 +20,13 @@
 #   --mirror URL      passed to vendor: where to fetch the packages from
 #                     when the lock's mirror no longer has them, such as a
 #                     snapshot of the archive
+#   --pool DIR        keep what vendor downloaded in DIR when vendor fails,
+#                     and start from what DIR holds: a second run, from
+#                     another --mirror perhaps, then fetches only what the
+#                     first lacked. vendor checks every file it finds there
+#                     against the lock, as it does a pool of its own. DIR
+#                     is on the file system of /var/tmp, and is gone once
+#                     vendor has succeeded
 #   --keep-raw        put the raw image beside the compressed one
 #   OUTPUT-DIR        where the image goes when it matches the pin, by
 #                     default the current directory; a file of the same
@@ -28,7 +35,7 @@
 # On a match the work directory is removed. On anything else, Ctrl-C
 # included, it is kept, with the images and the logs, and its path is
 # printed. Every run makes its own, so a second run never meets the first's
-# files.
+# files, but the downloads --pool carries over.
 #
 # Exit status: 0 when the image, its compressed copy and the lock all match
 # the pin; 1 when any of them differs, after printing both values; 2 when a
@@ -57,6 +64,7 @@ fail() {
 
 frostroot=""
 vendorFlags=()
+pool=""
 keepRaw=0
 outputDir=$callerDir
 while [ "$#" -gt 0 ]; do
@@ -76,6 +84,11 @@ while [ "$#" -gt 0 ]; do
 	--mirror)
 		[ "$#" -ge 2 ] || fail "--mirror needs a URL"
 		vendorFlags+=(--mirror "$2")
+		shift 2
+		;;
+	--pool)
+		[ "$#" -ge 2 ] || fail "--pool needs a directory"
+		pool=$(realpath -m -- "$2")
 		shift 2
 		;;
 	--keep-raw)
@@ -149,8 +162,21 @@ lockSHA256=$(sha256sum "$recipeDir/frostroot.lock" | cut -d' ' -f1)
 # stay in the work directory, so that removing it removes the run.
 export XDG_CACHE_HOME=$work/cache
 
+if [ -n "$pool" ] && [ -d "$pool" ]; then
+	mv -- "$pool" "$recipeDir/vendor"
+	echo "pool: starting from the $(find "$recipeDir/vendor" -type f | wc -l) files of $pool"
+fi
 started=$SECONDS
-(cd "$recipeDir" && "$work/frostroot" vendor --plain "${vendorFlags[@]}") 2>&1 | tee "$work/vendor.log"
+vendorStatus=0
+(cd "$recipeDir" && "$work/frostroot" vendor --plain "${vendorFlags[@]}") 2>&1 | tee "$work/vendor.log" || vendorStatus=$?
+if [ "$vendorStatus" -ne 0 ]; then
+	if [ -n "$pool" ] && [ -d "$recipeDir/vendor" ]; then
+		mkdir -p -- "$(dirname "$pool")"
+		mv -- "$recipeDir/vendor" "$pool"
+		echo "pool: kept the $(find "$pool" -type f | wc -l) files vendor has in $pool"
+	fi
+	fail "frostroot vendor exited $vendorStatus"
+fi
 echo "vendor: $((SECONDS - started)) s"
 started=$SECONDS
 (cd "$recipeDir" && "$work/frostroot" build --offline --plain) 2>&1 | tee "$work/build.log"
