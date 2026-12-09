@@ -401,6 +401,46 @@ becomes "Unzip frostroot again", not a trip to QEMU's site.
 
 ## QEMU in the release (the owner's answer 6)
 
+*The owner's decision of 2026-12-09: frostroot builds its own QEMU.* The
+zip no longer carries part of a prebuilt QEMU. What is below was decided
+first and stays as it was written; where it says where the QEMU comes
+from, what its licences and sources are, and how large it is, this note
+replaces it.
+
+- **What changed.** The release workflow builds QEMU 11.1.0 on a Windows
+  runner, in MSYS2's UCRT64 environment, with `scripts/qemu-build.sh`,
+  from QEMU's own release tarball, which `internal/vm/qemupin.go` pins by
+  its SHA-256. It builds the x86_64 system emulator alone, with TCG, WHPX,
+  user-mode networking and `qemu-img`, and every other optional feature
+  off. `scripts/qemu-bundle.sh`, which cut the folder out of Stefan
+  Weil's installer, is gone, and so are the installer's SHA-512 and
+  Weil's tree from the pin; the installer's URL stays only as the hint
+  `vm`'s "QEMU not found" gives a person who does not use the zip.
+- **Why.** The folder cut from the installer held 104 DLLs, of MSYS2
+  packages whose versions the installer does not say, with no licence
+  text for any of them and no source to attach. None could be dropped
+  either: the two programs import every one of them, directly or through
+  another, so the Windows loader refuses to start without it, whether
+  frostroot's command line ever reaches its code or not. Only a QEMU
+  built without those features loads fewer.
+- **What the zip holds now.** The two programs, nine DLLs of nine MSYS2
+  packages (libfdt, glib, iconv, intl, pcre2, pixman, slirp, winpthread,
+  zlib), the same five firmware files, QEMU's licence texts, the licence
+  texts each package ships under `licenses\`, `PACKAGES.txt`, which names
+  each DLL's package, version and licence, and `SOURCE.txt`: about 34 MB,
+  as a hosted runner built it. The release attaches QEMU's tarball and
+  MSYS2's source package of each of the nine packages at the version
+  built with, about 230 MB together.
+- **What is not promised.** The build is not the same bytes twice: MSYS2's
+  compiler and libraries move, and `PACKAGES.txt` records which ones a
+  folder was built with. And the QEMU frostroot ships is no longer the
+  binary the earlier measurements were made with: `windows-build` and
+  `cross-host-identical` ran Weil's build of 11.1.0. Until the E2E
+  workflow has run them against frostroot's own build, nothing recorded
+  says that build boots the guest and builds an image; one run of the
+  script on a hosted runner showed that it builds, says its version and
+  lists the tcg and whpx accelerators, and no more.
+
 - **The zip.** Today a release is three loose files:
   `frostroot-linux-amd64`, `frostroot-windows-amd64.exe` and `SHA256SUMS`
   (**read**: `release.yml:46-73`). A Windows user must already fetch two
@@ -421,7 +461,8 @@ becomes "Unzip frostroot again", not a trip to QEMU's site.
   exact source tarball of the pinned build, and the zip's `qemu\COPYING`
   and `qemu\SOURCE.txt` say where that source is. *As built: two archives, Weil's
   tree at the commit the programs name and QEMU's 11.1.0 release for the
-  firmware; the DLLs' sources are not among them (open question 2).*
+  firmware; the DLLs' sources are not among them (open question 2).
+  Superseded on 2026-12-09 by the note at the head of this section.*
 - **Finding it.** `vm.Finder` looks, in order:
   1. `FROSTROOT_QEMU`;
   2. `qemu\` beside the running binary;
@@ -436,7 +477,8 @@ becomes "Unzip frostroot again", not a trip to QEMU's site.
 - **Size.** The zip grows by the QEMU folder (**assumed**: well under
   200 MB; the spike measures it). *Measured 2026-12-08: the `qemu`
   folder is 134 MB, the unzipped zip 165 MB with both binaries, the zip
-  56 MB.* The guest image is still fetched by
+  56 MB. Superseded on 2026-12-09: the folder frostroot builds is about
+  34 MB.* The guest image is still fetched by
   `guest fetch`, not bundled.
 - **The CLI too.** A command-line user of the zip no longer installs QEMU
   either. The README's Windows section, `vm`'s tests and the scenarios'
@@ -614,4 +656,9 @@ still re-run with the Go binary in pull request 0.
    licence is the GNU AGPL, version 3, if it is Oracle's (**assumed**,
    not checked). Weil's tree was verified as the source of the programs
    by the commit their `--version` names; that a build of it gives these
-   bytes was not.*
+   bytes was not.* *2026-12-09: answered, and the paragraph above is
+   superseded. The owner's decision is that frostroot builds its own QEMU
+   from QEMU's release tarball; the zip then holds nine DLLs, none of them
+   Berkeley DB, each with its package, version, licence text and source.
+   The note at the head of "QEMU in the release" says what changed, why,
+   and what is not promised.*

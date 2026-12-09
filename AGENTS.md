@@ -47,7 +47,7 @@ The README's "Layout" section maps the packages.
 | Break one line and run the tests | `scripts/mutate.sh --sed FILE 'SED'` | Restores the file however the run ends. |
 | Run real-build scenarios | `scripts/e2e/run.sh`, then `scripts/e2e/run.sh NAME` | No arguments lists them. Each scenario checks its own results. See [scripts/e2e/README.md](scripts/e2e/README.md). |
 | Remove what the scenarios made | `scripts/e2e/clean.sh` | Deletes everything under `/var/tmp/frostroot-e2e-<uid>`. |
-| Run the scenarios on hosted runners | the E2E workflow, `.github/workflows/e2e.yml` | On a push to a `test/...` branch or "Run workflow"; never on its own. Every Linux scenario in the environments below, the guest image against its pin, `gui-pages` in Chromium and Firefox, and on Windows `windows-build`, both halves of `cross-host-identical`, `windows-gui` and `import-boot`. Read the results in its annotations and summary; `scripts/e2e/ci-report.sh` writes them. |
+| Run the scenarios on hosted runners | the E2E workflow, `.github/workflows/e2e.yml` | On a push to a `test/...` branch or "Run workflow"; never on its own. Every Linux scenario in the environments below, the guest image against its pin, `gui-pages` in Chromium and Firefox, and on Windows QEMU built with `scripts/qemu-build.sh`, about 20 minutes, then with that QEMU `windows-build`, both halves of `cross-host-identical`, `windows-gui` and `import-boot`. Read the results in its annotations and summary; `scripts/e2e/ci-report.sh` writes them. |
 | Re-record the TUI's golden frames | `FROSTROOT_UPDATE_FRAMES=1 go test ./internal/tui/` | Then read the diff; each frame is what a person sees. |
 | Rebuild the guest image and check it against the pin | `scripts/guest-image.sh` | `vendor` and `build --offline` of `guest/` in a copy under `/var/tmp`, then `gzip -n -9`; prints the values in the pin's form and fails unless they are `internal/remote/guestpin.go`'s. Needs what a disk build needs, and the network for `vendor`. |
 | Build the binary | `go build ./cmd/frostroot` | `frostroot version` shows the commit, with `+dirty` if there are uncommitted changes. |
@@ -152,11 +152,13 @@ Hand-typed alternatives break in ways that are easy to miss:
     machine with `E2E_FROSTROOT` naming the `frostroot.exe` cross-compiled
     from the change, the Linux binary beside it; with `E2E_DISTRO=fedora`
     and `E2E_TARGET=disk` too when the change can reach them
-  - the QEMU pin (`internal/vm/qemupin.go`), `scripts/qemu-bundle.sh` or
-    `scripts/windows-zip.sh`: the E2E workflow, whose Windows half of
-    cross-host builds from the zip they make (`ci-windows.sh
-    qemu-beside`); a pin of another version changes the version `vm`
-    accepts, so `windows-build` runs with that QEMU first
+  - the QEMU pin (`internal/vm/qemupin.go`), `scripts/qemu-build.sh` or
+    `scripts/windows-zip.sh`: the E2E workflow, which builds QEMU with the
+    script on a Windows runner, runs every Windows scenario with that
+    QEMU, and whose Windows half of cross-host builds from the zip made of
+    it (`ci-windows.sh qemu-beside`). Nothing else runs the script: it
+    needs MSYS2, and no check on Linux builds QEMU. A pin of another
+    version changes the version `vm` accepts too
   - the launcher, the guest image, the guest's lock, or `internal/builder`,
     and every release: `cross-host-identical`, both halves, the Linux
     half in Linux and the Windows half on Windows, for Ubuntu, Fedora and
@@ -349,9 +351,16 @@ Hand-typed alternatives break in ways that are easy to miss:
 - `build` never downloads the guest image, and the frostroot program
   never downloads QEMU. `guest fetch` is the one way the image arrives,
   checked against the pin in `internal/remote/guestpin.go`. QEMU arrives
-  in the release's Windows zip, put there by the release workflow
-  (`scripts/qemu-bundle.sh`) from the installer `internal/vm/qemupin.go`
-  pins, or is installed by hand.
+  in the release's Windows zip, or is installed by hand. The zip's QEMU
+  is frostroot's own build, by the owner's decision of 2026-12-09: the
+  release workflow builds it on a Windows runner (`scripts/qemu-build.sh`)
+  from QEMU's release tarball, which `internal/vm/qemupin.go` pins, with
+  only what `internal/vm`'s command line uses. Every DLL in the folder is
+  named in its `PACKAGES.txt` with its MSYS2 package, version and licence,
+  its licence texts are in the folder, and its source is attached to the
+  release; a feature that makes QEMU load another library adds all of
+  that or is not turned on. The build is not promised to be the same
+  bytes twice.
 - QEMU is ended only after the build in the guest has exited: a Ctrl-C is
   the guest build's SIGINT, and the guest is waited for while it cleans
   up. A second Ctrl-C is the one exception, and ends QEMU at once. The
@@ -460,9 +469,10 @@ Hand-typed alternatives break in ways that are easy to miss:
   refuses to publish. Keep the line as `const Version = "X.Y.Z"`, because
   the workflow reads it with sed. Pushing the tag is the owner's decision.
   The workflow builds the Linux binary first and compiles its SHA-256 into
-  the Windows one, zips the two with the `qemu` folder
-  `scripts/qemu-bundle.sh` makes (zipped by `scripts/windows-zip.sh`),
-  attaches QEMU's source archives the pin names, runs `frostroot.exe
+  the Windows one, zips the two with the `qemu` folder a Windows runner
+  built with `scripts/qemu-build.sh` (zipped by `scripts/windows-zip.sh`),
+  attaches QEMU's release tarball and the source package of every library
+  in the folder, runs `frostroot.exe
   version` and the zip's QEMU on a Windows runner, and, when `guestReleaseTag` in `internal/remote/guestpin.go` is
   the tag, rebuilds the guest image with `scripts/guest-image.sh` and
   publishes it; keep that constant on a line of its own, since the

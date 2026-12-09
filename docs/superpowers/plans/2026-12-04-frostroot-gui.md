@@ -314,7 +314,11 @@ Task 14, QEMU in the zip, is written on the branch
 `feat/qemu-in-the-zip`, after the owner said "include qemu in the zip"
 without naming a build. The build is the one frostroot was already
 measured with, chosen by default and the owner's to change: QEMU 11.1.0
-for Windows by Stefan Weil, `qemu-w64-setup-20260811.exe`. What was done:
+for Windows by Stefan Weil, `qemu-w64-setup-20260811.exe`. What was done
+(the pin, the folder and the source below are superseded by the owner's
+decision of 2026-12-09, in the note after this list; what was tested on
+the LTSC 2019 machine was tested of that folder, not of the one frostroot
+builds now):
 
 - **The pin** is `internal/vm/qemupin.go`: the installer's URL and
   SHA-512, and two source archives with their SHA-256. `vm` accepts the
@@ -348,6 +352,41 @@ for Windows by Stefan Weil, `qemu-w64-setup-20260811.exe`. What was done:
   booted. Not run: the workflows; a full build from the zip is the E2E
   workflow's `qemu-beside`, and `wsl-boot` from the zip waits for a
   release or a dry run.
+
+**The owner's decision of 2026-12-09: frostroot builds its own QEMU.**
+The folder cut from Weil's installer held 104 DLLs of MSYS2 packages
+whose versions the installer does not say, with no licence text and no
+source for any of them, and none could be left out: the two programs
+import every one, directly or through another, so the loader refuses to
+start without it. What was done instead, on the branch
+`feat/qemu-zip-licences`:
+
+- **The build** is `scripts/qemu-build.sh`, in MSYS2's UCRT64 shell on a
+  Windows runner: QEMU 11.1.0 from QEMU's own release tarball, the
+  x86_64 system emulator alone with TCG, WHPX, user-mode networking and
+  `qemu-img`, everything else off. `scripts/qemu-bundle.sh` is deleted.
+- **The pin** is that tarball's URL and SHA-256. The installer's SHA-512
+  and Weil's tree are gone from it; the installer's URL stays only as the
+  hint `vm`'s error gives a person without the zip.
+- **The folder** holds the two programs, 9 DLLs of 9 MSYS2 packages
+  (libfdt, glib, iconv, intl, pcre2, pixman, slirp, winpthread, zlib),
+  the same five files of `share\`, QEMU's licence texts, each package's
+  licence texts under `licenses\`, `PACKAGES.txt` (each DLL's package,
+  version and licence) and `SOURCE.txt`: about 34 MB, on a hosted runner.
+- **The source** attached to a release is QEMU's tarball and MSYS2's
+  source package of each of the nine packages at the version built with,
+  about 230 MB together.
+- **The workflows**: a job on `windows-latest` builds the folder, in
+  `release.yml` for the zip and in the E2E workflow for the zip and for
+  every Windows job, which no longer unpack the installer.
+- **Not promised**: the build is not the same bytes twice, since MSYS2's
+  compiler and libraries move. And the QEMU shipped is no longer the
+  binary `windows-build` and `cross-host-identical` were measured with,
+  which was Weil's, until the E2E workflow has run against this one.
+- **Run so far**: the script once on a hosted `windows-latest` runner,
+  where it built, both programs said 11.1.0, and `-accel help` listed
+  tcg and whpx. Not run: either workflow as it is now written, a guest
+  booted by this QEMU, or a build with it.
 
 What the code taught, where it departs from this plan:
 

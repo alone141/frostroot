@@ -258,30 +258,50 @@ checks the provenance, as for the Linux binary.
 - `frostroot.exe`, the Windows frostroot;
 - `frostroot-linux-amd64`, the Linux frostroot that `frostroot.exe` runs in
   its guest, and whose SHA-256 it was built with;
-- `qemu\`, part of **QEMU 11.1.0 for Windows** as Stefan Weil builds it for
-  [qemu.weilnetz.de](https://qemu.weilnetz.de/w64/), the build frostroot
-  was measured with and the version it accepts: `qemu-system-x86_64.exe`,
-  `qemu-img.exe`, the DLLs those two load, and of `share\` the UEFI firmware
-  and the option ROMs frostroot's guest boots with. The rest of the
-  installer is left out. The unzipped folder is about 165 MB, the zip about
-  56 MB.
+- `qemu\`, **QEMU 11.1.0 for Windows**, the version frostroot accepts,
+  built for frostroot from QEMU's own
+  [release tarball](https://download.qemu.org/qemu-11.1.0.tar.xz) with only
+  what frostroot asks of it: `qemu-system-x86_64.exe` with its own
+  emulation (TCG), the Windows Hypervisor Platform and user-mode
+  networking, `qemu-img.exe`, the nine DLLs those two load, and of
+  `share\` the UEFI firmware and the option ROMs frostroot's guest boots
+  with. It has no display, no sound, no USB passthrough and no network
+  protocol frostroot never uses. The folder is about 34 MB.
 
 QEMU is free software under the GNU General Public License, version 2, and
-its libraries are under their own licences. `qemu\COPYING`,
-`qemu\COPYING.LIB` and `qemu\share\edk2-licenses.txt` are the licence texts
-its installer ships, and `qemu\SOURCE.txt` says which installer the folder
-comes from and where its source is. The release that publishes the zip
-attaches that source too: the source tree the programs were built from, and
-QEMU's own 11.1.0 release, which holds the firmware's sources. Releases
-up to v0.17.0 zip only the two binaries; with those, set QEMU up by hand,
-as below.
+each library it loads is under a licence of its own. `qemu\COPYING`,
+`qemu\COPYING.LIB`, `qemu\LICENSE` and `qemu\share\edk2-licenses.txt` are
+QEMU's licence texts. The DLLs are libraries of
+[MSYS2](https://www.msys2.org/) packages, unchanged: `qemu\PACKAGES.txt`
+names each DLL's package, version and licence, `qemu\licenses\` holds the
+licence texts each package ships, and `qemu\SOURCE.txt` says how the
+folder was built and where the source of everything in it is. The release
+that publishes the zip attaches that source too: `qemu-11.1.0.tar.xz`,
+QEMU's release, which holds the firmware's sources as well, and MSYS2's
+source package of each of the nine packages, a `mingw-w64-*.src.tar.zst`,
+at the version built with.
+
+The release workflow builds that QEMU on a Windows runner, in MSYS2, with
+`scripts/qemu-build.sh`, from the tarball `internal/vm/qemupin.go` pins by
+its SHA-256. Two things are not promised of it. The build is not the same
+bytes twice: MSYS2's compiler and libraries move, and `PACKAGES.txt` says
+which ones a folder was built with. And every build on Windows recorded in
+[docs/VERIFICATION.md](docs/VERIFICATION.md) so far ran another binary of
+the same version, the one from Stefan Weil's installer named below; the
+E2E workflow builds images with frostroot's own QEMU, and until a run of it
+is recorded there, those measurements are not of the QEMU the zip carries.
+
+Releases up to v0.17.0 zip only the two binaries; with those, set QEMU up
+by hand, as below.
 
 #### QEMU by hand
 
-Building from source, or keeping QEMU somewhere else, frostroot takes
-**QEMU 11.1.0 for Windows** from its installer,
+Building from source, or keeping QEMU somewhere else, frostroot takes any
+**QEMU 11.1.0 for Windows**. QEMU's project publishes none itself; one is
+Stefan Weil's installer for [qemu.weilnetz.de](https://qemu.weilnetz.de/w64/),
 [`qemu-w64-setup-20260811.exe`](https://qemu.weilnetz.de/w64/2026/qemu-w64-setup-20260811.exe),
-an archive 7-Zip unpacks without an administrator:
+an archive 7-Zip unpacks without an administrator. It is not the zip's
+QEMU, and frostroot neither downloads nor checks it:
 
 ```powershell
 7z x qemu-w64-setup-20260811.exe "-o$env:LOCALAPPDATA\qemu"
@@ -295,8 +315,9 @@ zip puts it, passed over when it holds no `qemu-system-x86_64.exe`; on
 `PATH`; then in `%ProgramFiles%\qemu`, where the installer puts QEMU when
 an administrator runs it. A QEMU found in any of them must be 11.1.0.
 Open a new PowerShell afterwards, so that it sees the variable.
-`scripts/qemu-bundle.sh` makes the zip's `qemu` folder from the same
-installer, checked against the SHA-512 `internal/vm/qemupin.go` pins.
+The zip's own QEMU can be built by hand too: `scripts/qemu-build.sh OUT`,
+in MSYS2's UCRT64 shell, writes `OUT\qemu`, and its header says what it
+builds and why.
 
 How long a build takes depends on whether QEMU can use the **Windows Hypervisor Platform**, a
 Windows feature an administrator turns on once (Windows 10 version 1803
@@ -393,7 +414,7 @@ no administrator, and finds, before it starts anything:
 
 - **QEMU 11.1.0 for Windows**, the one version it was measured with: the
   release zip's, in the `qemu` directory beside `frostroot.exe`. Without
-  the zip, unpack it without admin rights as [QEMU by hand](#qemu-by-hand)
+  the zip, unpack one without admin rights as [QEMU by hand](#qemu-by-hand)
   shows. frostroot looks in the directory `FROSTROOT_QEMU` names, else in a
   `qemu` directory beside `frostroot.exe`, else on `PATH`, else in
   `%ProgramFiles%\qemu`.
@@ -2121,7 +2142,7 @@ internal/vm/        finding QEMU and checking its version, the pin of the QEMU t
 internal/remote/    build on Windows: the guest image's pin and guest fetch, the SSH session to the guest (the only package using golang.org/x/crypto/ssh), and the launcher that runs the Linux build there and brings its outputs back
 guest/              the recipe and the committed lock of the guest image build on Windows boots
 testdata/           recipe fixtures
-scripts/            check.sh (every check before a push), integration.sh, mutate.sh, guest-image.sh (rebuild the guest image and check it against the pin), qemu-bundle.sh and windows-zip.sh (the Windows zip's qemu folder from the pinned installer, and the zip), and wsl.sh/wsl.ps1 to run any of them in WSL from Windows
+scripts/            check.sh (every check before a push), integration.sh, mutate.sh, guest-image.sh (rebuild the guest image and check it against the pin), qemu-build.sh and windows-zip.sh (the Windows zip's qemu folder, built from QEMU's pinned release tarball in MSYS2, and the zip), and wsl.sh/wsl.ps1 to run any of them in WSL from Windows
 scripts/e2e/        real-build scenarios that check themselves: byte identity, what reaches the image, trust, the form in a terminal
 ```
 
