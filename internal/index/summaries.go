@@ -51,7 +51,7 @@ type Summaries struct {
 func NewSummaries(options Options) *Summaries {
 	client := options.Client
 	if client == nil {
-		client = &http.Client{Timeout: summaryTimeout, Transport: pki.Transport(options.RootCAs, options.Insecure)}
+		client = &http.Client{Timeout: summaryTimeout, Transport: pki.Transport(options.RootCAs, options.Insecure), CheckRedirect: pki.CheckRedirect}
 	}
 	return &Summaries{client: client, baseURL: SummaryBaseURL(options.Mirror), byName: map[string]string{}}
 }

@@ -124,7 +124,7 @@ func fetch(ctx context.Context, options Options, what target) ([]Entry, error) {
 	if client == nil {
 		transport := pki.Transport(options.RootCAs, options.Insecure)
 		transport.ResponseHeaderTimeout = responseHeaderTimeout
-		client = &http.Client{Transport: transport}
+		client = &http.Client{Transport: transport, CheckRedirect: pki.CheckRedirect}
 	}
 	maxBodyBytes := options.MaxBodyBytes
 	if maxBodyBytes <= 0 {
