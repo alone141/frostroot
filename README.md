@@ -2,7 +2,7 @@
 
 **Freeze an Ubuntu or Fedora root filesystem into a recipe, a lockfile, and a golden image you can hand to anyone.**
 
-> **Status: v0.17.1.** `init`, `edit`, `capture`, `validate`, `build`,
+> **Status: v0.17.2.** `init`, `edit`, `capture`, `validate`, `build`,
 > `vendor` and `build --offline` work for Ubuntu 20.04, 22.04, 24.04 and
 > 26.04, and all but `capture` for Fedora 44, built with mkosi (see
 > [Fedora](#fedora)). An Ubuntu recipe can add third-party apt
