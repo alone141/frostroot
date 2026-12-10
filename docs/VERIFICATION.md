@@ -652,3 +652,16 @@ import through `frostroot window`, the README's WSL boot check, `wsl-boot`
 and `import-boot` on a PC, and `cross-host-identical` on a PC. The
 laptop's run for the version before it (#196) found that a Fedora image
 does not start under WSL; nothing in this version changes that.
+
+v0.17.2 carries what was merged after v0.17.1 was tagged and changes
+neither the guest image nor QEMU's pin, so its release (run 48492993953,
+2026-12-10) rebuilt no image: QEMU built, the binaries built, the zip's
+programs ran on a Windows runner, and it published, in one run. From the
+published release, on the same Windows 10 Enterprise LTSC 2019 (1809)
+without the Hypervisor Platform: the zip's SHA-256 was the one
+`SHA256SUMS` gives; `frostroot.exe version` said `0.17.2 (commit
+bfb6649, 2026-12-10)`, without the `+dirty` the two releases before it
+carried; and `frostroot.exe build` of the same 24.04 recipe, with the
+guest image already in place, wrote its image in 682 seconds. No E2E
+workflow run was made for this version, and nothing in the list v0.17.1
+leaves undone was done for it either.
