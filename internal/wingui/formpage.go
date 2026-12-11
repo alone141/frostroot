@@ -674,7 +674,10 @@ func (c *Controller) saved(model *formModel, written gui.Written, err error, and
 	}
 	dir := written.Image.Dir
 	c.selected = dir
+	// The form stays on screen while the images are read again; what is
+	// typed or pressed in it meanwhile answers nothing.
 	c.form = nil
+	c.beginPage()
 	c.route = route{name: routeHome}
 	c.generation++
 	c.reloadImages(func() {

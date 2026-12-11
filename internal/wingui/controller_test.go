@@ -322,6 +322,50 @@ func TestNewImageStartsFromTheGUIsDefaultsAndIsSaved(t *testing.T) {
 	}
 }
 
+// A saved form stays on screen while the window reads the images again, so
+// what the person types or presses there in that time must be dropped: the
+// form is no longer the window's, and once answered a keystroke with a nil
+// form, crashing frostroot.
+func TestFormLeftForASaveAnswersNothing(t *testing.T) {
+	c, host, commands := newWindow(t)
+	c.Act("new-image")
+	var held []func()
+	c.spawn = func(run func()) { held = append(held, run) }
+	c.Changed(fieldID(form.KeyImageName), "thesis")
+	c.Act("only-save-it")
+	for len(held) > 0 && len(commands.written) == 0 {
+		run := held[0]
+		held = held[1:]
+		run()
+	}
+	if len(commands.written) != 1 {
+		t.Fatalf("what was written is %v, want one save", commands.written)
+	}
+	// The save has come back, and the images are being read again: that
+	// work is held.
+	if len(held) == 0 {
+		t.Fatal("nothing is being read after the save")
+	}
+	c.Changed(fieldID(form.KeyImageName), "thesis2")
+	c.Changed(fieldID(form.KeyPackages), []string{"git"})
+	c.Act("only-save-it")
+	c.Act("create-and-build")
+	for _, run := range host.timers {
+		run()
+	}
+	for len(held) > 0 {
+		run := held[0]
+		held = held[1:]
+		run()
+	}
+	if len(commands.written) != 1 || len(commands.builds) != 0 {
+		t.Errorf("after the save, the old form wrote %v and built %v", commands.written[1:], commands.builds)
+	}
+	if host.page.Side == nil || !strings.HasSuffix(host.page.Side.Selected, "thesis") {
+		t.Errorf("after the save the window is not on the new image: %+v", host.page.Side)
+	}
+}
+
 func TestCreateAndBuildBuilds(t *testing.T) {
 	c, host, commands := newWindow(t)
 	c.Act("new-image")
