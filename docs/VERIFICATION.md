@@ -665,3 +665,15 @@ carried; and `frostroot.exe build` of the same 24.04 recipe, with the
 guest image already in place, wrote its image in 682 seconds. No E2E
 workflow run was made for this version, and nothing in the list v0.17.1
 leaves undone was done for it either.
+
+v0.17.3 carries the native window's fix for a crash on a keystroke
+while home loads after a save, the crash seen on this PC with v0.17.2,
+and binaries built with go1.27.5. Its release (run 48970761330,
+2026-12-12) rebuilt no image and passed in one run. From the published
+release, on the same Windows 10 Enterprise LTSC 2019 (1809) without the
+Hypervisor Platform: the zip's SHA-256 was the one `SHA256SUMS` gives;
+`frostroot.exe version` said `0.17.3 (commit ed49665, 2026-12-12)`; both
+binaries name go1.27.5; and `frostroot.exe build` of the same 24.04
+recipe, with the guest image already in place, wrote its image in 777
+seconds. The window was not used by hand for this version, and nothing
+in the list v0.17.1 leaves undone was done for it.
