@@ -366,6 +366,43 @@ func TestFormLeftForASaveAnswersNothing(t *testing.T) {
 	}
 }
 
+// Looking at this PC again takes seconds on a real one, and home waited
+// for it: a Cancel on the form seemed to do nothing, and what was typed in
+// the form meanwhile reached a form that was gone.
+func TestCancelShowsHomeAtOnce(t *testing.T) {
+	for _, test := range []struct{ name, open string }{
+		{"a new image", "new-image"},
+		{"a change", "change"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			c, host, commands := newWindow(t)
+			c.Act(test.open)
+			if host.page.Find(formTabsID) == nil {
+				t.Fatalf("%s did not open the form; the page says:\n%s", test.open, wordsOf(host.page))
+			}
+			var held []func()
+			c.spawn = func(run func()) { held = append(held, run) }
+			c.Act("cancel")
+			if host.page.Find(formTabsID) != nil || host.page.Side == nil {
+				t.Errorf("Cancel left the form up until this PC was looked at; the page says:\n%s", wordsOf(host.page))
+			}
+			c.Changed(fieldID(form.KeyImageName), "typed late")
+			c.Act("only-save-it")
+			for len(held) > 0 {
+				run := held[0]
+				held = held[1:]
+				run()
+			}
+			if len(commands.written) != 0 {
+				t.Errorf("the form left by Cancel wrote %v", commands.written)
+			}
+			if host.page.Side == nil {
+				t.Errorf("after looking at this PC the window is not home; the page says:\n%s", wordsOf(host.page))
+			}
+		})
+	}
+}
+
 func TestCreateAndBuildBuilds(t *testing.T) {
 	c, host, commands := newWindow(t)
 	c.Act("new-image")
