@@ -167,9 +167,11 @@ type Controller struct {
 	images    []gui.Image
 	loaded    bool
 	// selected is the folder of the image home shows, and selectedValues
-	// its answers.
+	// the answers of the image in valuesDir, which is selected once they
+	// have been read.
 	selected       string
 	selectedValues form.Values
+	valuesDir      string
 
 	job *runningJob
 	// thenBuild is the image to build once the guest image is in place.
@@ -414,6 +416,9 @@ func (c *Controller) show(page Page) {
 func (c *Controller) navigate(to route) {
 	c.route = to
 	c.form, c.importing = nil, nil
+	// The screen left may stay up while the next is read; what is typed or
+	// pressed in it meanwhile answers nothing.
+	c.beginPage()
 	c.render()
 }
 
@@ -514,9 +519,17 @@ var setupTitles = map[gui.FailureKind]string{
 // refresh it asks frostroot what this PC has again; without, only the
 // images, which is what choosing another one needs.
 func (c *Controller) renderHome(refresh bool) {
-	if !c.loaded {
+	switch {
+	case !c.loaded:
 		c.beginPage()
 		c.host.Show(Page{Blocks: []Block{heading("frostroot"), note("Looking at this PC…")}})
+	case refresh && c.valuesDir == c.selected:
+		// Home is drawn at once from what the window knows, and again when
+		// this PC has been looked at, which can take seconds: until then a
+		// Cancel seemed to do nothing. A notice is kept for that second draw.
+		notice := c.notice
+		c.show(c.homePage())
+		c.notice = notice
 	}
 	selected := c.selected
 	c.async(func() func() {
@@ -531,9 +544,9 @@ func (c *Controller) renderHome(refresh bool) {
 		values := c.valuesOf(selected, images)
 		return func() {
 			c.readiness, c.images, c.loaded = readiness, images, true
-			c.selected, c.selectedValues = selected, values
+			c.selected, c.selectedValues, c.valuesDir = selected, values, selected
 			if _, known := c.imageOf(selected); !known {
-				c.selected, c.selectedValues = "", nil
+				c.selected, c.selectedValues, c.valuesDir = "", nil, ""
 				if len(images) > 0 {
 					// The chosen image is gone: show the first, whose answers
 					// the next draw fetches.
@@ -567,7 +580,7 @@ func (c *Controller) reloadImages(then func()) {
 		images := c.commands.Images()
 		values := c.valuesOf(selected, images)
 		return func() {
-			c.images, c.selectedValues = images, values
+			c.images, c.selectedValues, c.valuesDir = images, values, selected
 			then()
 		}
 	})
