@@ -82,7 +82,9 @@ On a network that inspects TLS, --ca-bundle names a PEM file of certificate
 authorities to trust while fetching. It is not installed in the image and not
 recorded in the lock, so a build with it produces the same bytes as a build
 without it. To have the image trust them too, name the file in [certificates]
-in the recipe instead.
+in the recipe instead. On Windows, the guest also trusts the authorities in
+this PC's certificate store while it fetches, as frostroot.exe does, so a
+network whose authority Windows already trusts needs no file at all.
 
 --insecure skips certificate verification on every fetch instead, for a
 network whose authority you do not have: apt's on the build host and pip's in

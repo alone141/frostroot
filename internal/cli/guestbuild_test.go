@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -214,6 +215,9 @@ func newWindowsBuild(t *testing.T, fixture string) *windowsBuild {
 		linuxBinaryPin: hex.EncodeToString(digest[:]),
 		guestBackend:   build.backend,
 		holdRoot:       t.TempDir(),
+
+		// An empty store: what the guest trusts is the test's to say.
+		windowsRoots: func() ([]*x509.Certificate, error) { return nil, nil },
 	}
 	return build
 }
