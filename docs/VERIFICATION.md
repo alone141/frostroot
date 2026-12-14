@@ -677,3 +677,17 @@ binaries name go1.27.5; and `frostroot.exe build` of the same 24.04
 recipe, with the guest image already in place, wrote its image in 777
 seconds. The window was not used by hand for this version, and nothing
 in the list v0.17.1 leaves undone was done for it.
+
+v0.17.4 carries the native window's Cancel, which shows home at once,
+and seven more repositories in the catalog: Ettus UHD, ROS 2, the Ubuntu
+Toolchain test PPA, Go backports, Ansible, Azure CLI and Wireshark. Its
+release (run 49287774004, 2026-12-14) rebuilt no image and passed in one
+run. From the published release, on the same Windows 10 Enterprise LTSC
+2019 (1809) without the Hypervisor Platform: the zip's SHA-256 was the
+one `SHA256SUMS` gives; `frostroot.exe version` said `0.17.4 (commit
+9b4877d, 2026-12-14)`; a script that opened the window, pressed New image
+and then Cancel found home back within the 1.5 seconds it waited, where
+v0.17.3 took about 7.5; and `frostroot.exe build` of the same 24.04
+recipe, with the guest image already in place, wrote its image in 625
+seconds. No image was built from one of the new repositories, and nothing
+in the list v0.17.1 leaves undone was done for this version.
