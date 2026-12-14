@@ -50,6 +50,16 @@ type Entry struct {
 // release's code name publish an InRelease for resolute, the other three
 // use one suite for every release, and init fetched all eight keys against
 // these pins.
+//
+// On 2026-12-14 seven entries were added at the end, so that the plain
+// interface's numbers for the first eight stay what they were:
+// ubuntu-toolchain, golang-backports, ansible, azure-cli, wireshark, uhd and
+// ros2. Each publishes amd64 packages in main for
+// focal, jammy, noble and resolute. Each pin is the one primary key of the
+// file its KeyURL served, and that key's good signature was found on all
+// four InRelease files. For a PPA the key is also the one Launchpad's API
+// names. ROS 2's matches the fingerprint the ROS documentation publishes,
+// and Azure CLI's is Microsoft's key that vscode pins too.
 var catalog = []Entry{
 	{
 		Name: "deadsnakes", Title: "deadsnakes PPA", Description: "newer and older Python versions (python3.12, python3.13...)", Category: "Languages",
@@ -97,6 +107,43 @@ var catalog = []Entry{
 		Name: "vscode", Title: "Visual Studio Code", Description: "the code package from Microsoft", Category: "Editors",
 		URL: "https://packages.microsoft.com/repos/code", Suite: "stable", KeyURL: "https://packages.microsoft.com/keys/microsoft.asc",
 		Fingerprints: []string{"BC528686B50D79E339D3721CEB3E94ADBE1229CF"},
+	},
+	{
+		Name: "ubuntu-toolchain", Title: "Ubuntu Toolchain test PPA", Description: "newer GCC and G++ (gcc-13, gcc-14...)", Category: "Languages",
+		URL: "https://ppa.launchpadcontent.net/ubuntu-toolchain-r/test/ubuntu", KeyURL: keyserverURL("C8EC952E2A0E1FBDC5090F6A2C277A0A352154E5"),
+		Fingerprints: []string{"C8EC952E2A0E1FBDC5090F6A2C277A0A352154E5"},
+	},
+	{
+		Name: "golang-backports", Title: "Go backports PPA", Description: "the current Go (golang-go)", Category: "Languages",
+		URL: "https://ppa.launchpadcontent.net/longsleep/golang-backports/ubuntu", KeyURL: keyserverURL("876B22BA887CA91614B5323FC631127F87FA12D1"),
+		Fingerprints: []string{"876B22BA887CA91614B5323FC631127F87FA12D1"},
+	},
+	{
+		Name: "ansible", Title: "Ansible PPA", Description: "the current Ansible", Category: "Tools",
+		URL: "https://ppa.launchpadcontent.net/ansible/ansible/ubuntu", KeyURL: keyserverURL("6125E2A8C77F2818FB7BD15B93C4A3FD7BB9C367"),
+		Fingerprints: []string{"6125E2A8C77F2818FB7BD15B93C4A3FD7BB9C367"},
+	},
+	{
+		Name: "azure-cli", Title: "Azure CLI", Description: "the az command from Microsoft", Category: "Tools",
+		URL: "https://packages.microsoft.com/repos/azure-cli", KeyURL: "https://packages.microsoft.com/keys/microsoft.asc",
+		Fingerprints: []string{"BC528686B50D79E339D3721CEB3E94ADBE1229CF"},
+	},
+	{
+		Name: "wireshark", Title: "Wireshark PPA", Description: "the current Wireshark and tshark", Category: "Tools",
+		URL: "https://ppa.launchpadcontent.net/wireshark-dev/stable/ubuntu", KeyURL: keyserverURL("A2E402B85A4B70CD78D8A3D9D875551314ECA0F0"),
+		Fingerprints: []string{"A2E402B85A4B70CD78D8A3D9D875551314ECA0F0"},
+	},
+	{
+		Name: "uhd", Title: "Ettus UHD PPA", Description: "USRP Hardware Driver (libuhd-dev, uhd-host)", Category: "Radio",
+		URL: "https://ppa.launchpadcontent.net/ettusresearch/uhd/ubuntu", KeyURL: keyserverURL("463896EF9B898A846C7EC0E109FE61056169358E"),
+		Fingerprints: []string{"463896EF9B898A846C7EC0E109FE61056169358E"},
+	},
+	{
+		Name: "ros2", Title: "ROS 2", Description: "the Robot Operating System 2 packages of Open Robotics", Category: "Robotics",
+		// packages.ros.org answers only http; apt holds what it serves to
+		// this pinned key.
+		URL: "http://packages.ros.org/ros2/ubuntu", KeyURL: "https://raw.githubusercontent.com/ros/rosdistro/master/ros.key",
+		Fingerprints: []string{"C1CF6E31E6BADE8868B172B4F42ED6FBAB17C654"},
 	},
 }
 

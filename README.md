@@ -495,7 +495,8 @@ machine's, `/etc/timezone`'s on Linux and the Windows timezone on Windows),
 locale and whether
 the image boots with systemd; third-party apt sources, picked from a catalog
 (deadsnakes, git-core, Docker, NodeSource, GitHub CLI, Kitware, LLVM, VS
-Code), plus a line for other PPAs as `owner/name`; then the packages, picked
+Code, the Ubuntu Toolchain test PPA, Go backports, Ansible, Azure CLI,
+Wireshark, Ettus UHD, ROS 2), plus a line for other PPAs as `owner/name`; then the packages, picked
 with Space from a catalog grouped by category (C/C++, Python, editors,
 tools...), and any other package of **the archive and the sources just
 chosen**, found by typing into a search over both, and Python packages found
@@ -1166,7 +1167,9 @@ repositories and unsigned sources are not supported, and there is no
 `key_url` that `build` fetches blindly.
 
 The form offers a catalog (deadsnakes, git-core, Docker, NodeSource, GitHub
-CLI, Kitware, LLVM, VS Code) whose key fingerprints are pinned in frostroot,
+CLI, Kitware, LLVM, VS Code, the Ubuntu Toolchain test PPA, Go backports,
+Ansible, Azure CLI, Wireshark, Ettus UHD, ROS 2) whose key fingerprints are
+pinned in frostroot,
 and takes PPAs as `owner/name`, whose fingerprints come from Launchpad's
 API. When the recipe is written the keys are fetched, checked against those
 fingerprints, and saved as `keys/<name>.asc`; a key that does not match is

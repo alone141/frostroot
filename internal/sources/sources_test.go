@@ -396,3 +396,43 @@ func TestShortName(t *testing.T) {
 		}
 	}
 }
+
+// The plain interface takes a source by its number in the catalog, and
+// people pipe answers into it: an entry is added at the end, never between
+// the ones that were there.
+func TestCatalogKeepsTheNumbersItHad(t *testing.T) {
+	first := []string{"deadsnakes", "nodesource", "llvm", "git-core", "github-cli", "kitware", "docker", "vscode"}
+	var names []string
+	for _, entry := range Catalog() {
+		names = append(names, entry.Name)
+	}
+	if len(names) < len(first) || !reflect.DeepEqual(names[:len(first)], first) {
+		t.Errorf("the catalog begins %v, want %v", names, first)
+	}
+}
+
+// A catalog entry that is a PPA is the PPA frostroot would make of
+// owner/name, with the key Launchpad's key server gives for its one pinned
+// fingerprint.
+func TestCatalogPPAsAreTheirPPAs(t *testing.T) {
+	ppas := 0
+	for _, entry := range Catalog() {
+		owner, name, isPPA := PPAOf(entry.URL)
+		if !isPPA {
+			continue
+		}
+		ppas++
+		if want := PPA(owner, name).URL; entry.URL != want {
+			t.Errorf("%s: URL %q, want %q", entry.Name, entry.URL, want)
+		}
+		if len(entry.Fingerprints) != 1 || entry.KeyURL != keyserverURL(entry.Fingerprints[0]) {
+			t.Errorf("%s: key %q pinned to %v, want the key server's key of one fingerprint", entry.Name, entry.KeyURL, entry.Fingerprints)
+		}
+		if entry.Suite != "" || len(entry.Components) != 0 {
+			t.Errorf("%s: suite %q and components %v, want a PPA's: the release's code name and main", entry.Name, entry.Suite, entry.Components)
+		}
+	}
+	if ppas < 7 {
+		t.Errorf("the catalog has %d PPAs, want deadsnakes, git-core, ubuntu-toolchain, golang-backports, ansible, wireshark and uhd", ppas)
+	}
+}
