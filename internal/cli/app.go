@@ -189,6 +189,10 @@ type App struct {
 	// guestBackend is where build on Windows runs its guest; nil means
 	// QEMU on this machine. Tests fake it.
 	guestBackend remote.Backend
+	// windowsRoots reads the authorities this Windows machine trusts, which
+	// build on Windows hands its guest; nil means Windows' ROOT stores.
+	// Tests name their own.
+	windowsRoots func() ([]*x509.Certificate, error)
 	// linuxBinaryPin is the Linux frostroot's SHA-256 build on Windows
 	// checks; "" means the one the release compiled in. Tests pin their
 	// own.

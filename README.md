@@ -450,6 +450,19 @@ previous pair as it was. The guest and its overlay are removed afterwards
 on every path; `--keep-work` keeps the overlay and says where. A failed
 build's logs, and the guest's serial console, come back into
 `%LOCALAPPDATA%\frostroot\logs\`, in a directory the message names.
+
+The guest trusts what this PC trusts. `frostroot.exe` verifies HTTPS against
+Windows' own certificate store, as every Windows program does, and an online
+build sends the guest the authorities in the current user's and the
+machine's `ROOT` stores too, those that have not expired, with
+`--ca-bundle`'s: so on a network that re-signs HTTPS with an authority
+Windows already trusts, as a company's or a school's usually does, a build
+needs no certificate file and no flag. They are trusted while the build
+fetches, exactly as `--ca-bundle`'s are, and reach neither the image nor the
+lock; `build` says how many crossed. A store that cannot be read is said,
+and the build goes on with the guest's own roots. To have the image trust
+your network's authority too, name it in `[certificates]`.
+
 `build --offline` checks every pool file against the lock, by size and
 SHA-256, before the guest starts, as the build in the guest checks them
 again: a file `vendor` has not fetched, or one changed since, is named and

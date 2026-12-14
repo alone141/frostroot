@@ -94,6 +94,10 @@ func (a *App) buildInGuest(ctx context.Context, options buildOptions, out sink) 
 	if err != nil {
 		return outcome, err
 	}
+	if !options.offline && !options.insecure {
+		// An offline build fetches nothing, and --insecure verifies nothing.
+		caBundle = a.withWindowsRoots(out, caBundle)
+	}
 	environment, rewrites, err := remote.GuestEnvironment(a.Getenv)
 	if err != nil {
 		return outcome, err
