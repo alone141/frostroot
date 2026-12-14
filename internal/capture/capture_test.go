@@ -467,7 +467,8 @@ func TestSourceNameFor(t *testing.T) {
 	for uri, want := range map[string]string{
 		"https://download.docker.com/linux/ubuntu/":                          "docker",
 		"https://ppa.launchpadcontent.net/deadsnakes/ppa/ubuntu":             "deadsnakes", // the catalog knows this PPA
-		"https://ppa.launchpadcontent.net/longsleep/golang-backports/ubuntu": "ppa-longsleep-golang-backports",
+		"https://ppa.launchpadcontent.net/longsleep/golang-backports/ubuntu": "golang-backports",
+		"https://ppa.launchpadcontent.net/ondrej/php/ubuntu":                 "ppa-ondrej-php",
 		"https://apt.corp.example/ubuntu":                                    "apt-corp-example",
 		"http://127.0.0.1:8099":                                              "127-0-0-1",
 	} {
