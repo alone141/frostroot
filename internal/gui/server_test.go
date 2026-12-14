@@ -165,6 +165,11 @@ func (f *fakeCommands) StoreCertificate(_ context.Context, host string) (StoreCe
 	return StoreCertificate{Host: host, Found: true, Subject: "CN=Proxy Root", SHA256: "ab12"}, nil
 }
 
+func (f *fakeCommands) RemoveImage(dir string) (Removed, error) {
+	f.record("RemoveImage " + dir)
+	return Removed{}, nil
+}
+
 func (f *fakeCommands) SaveStoreCertificate(sha256 string) (string, error) {
 	f.record("SaveStoreCertificate")
 	if sha256 != "ab12" {

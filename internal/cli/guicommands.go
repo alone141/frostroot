@@ -57,6 +57,9 @@ type guiCommands struct {
 	// clock is the time a certificate's validity is judged at; nil means
 	// the system's.
 	clock func() time.Time
+	// recycle moves a folder to the Recycle Bin; nil means Windows' own
+	// way. Tests record it.
+	recycle func(dir string) error
 }
 
 // newGuiCommands returns the commands for the App the gui command runs in.
@@ -393,7 +396,7 @@ func (c *guiCommands) openedFolders() []string {
 // describeImage returns what an image folder holds: its recipe, and what
 // was made from it.
 func (c *guiCommands) describeImage(dir string) gui.Image {
-	image := gui.Image{Dir: dir}
+	image := gui.Image{Dir: dir, Opened: !c.madeHere(dir)}
 	imageRecipe, err := c.appFor(dir, &lineWriter{}).readRecipe(false)
 	if err != nil {
 		image.Problem = err.Error()
@@ -491,6 +494,48 @@ func (c *guiCommands) OpenFolder(dir string) (gui.Image, error) {
 		}
 	}
 	return c.describeImage(dir), nil
+}
+
+// madeHere reports whether dir is an image folder the GUI made under its
+// data directory, rather than one the person's: a folder its own, whose
+// whole content may go to the Recycle Bin.
+func (c *guiCommands) madeHere(dir string) bool {
+	return c.dataDir != "" && filepath.IsAbs(dir) && filepath.Clean(dir) == dir &&
+		filepath.Dir(dir) == filepath.Join(c.dataDir, imagesDirName)
+}
+
+// RemoveImage implements gui.Commands. A folder the GUI made goes to the
+// Recycle Bin, never deleted outright, and only when it is an image's,
+// with its recipe in it; an opened folder is only taken off the list.
+func (c *guiCommands) RemoveImage(dir string) (gui.Removed, error) {
+	if c.madeHere(dir) {
+		if _, err := os.Stat(filepath.Join(dir, recipeFileName)); err != nil {
+			return gui.Removed{}, fmt.Errorf("no %s in %s, so it is not an image's folder; nothing was moved", recipeFileName, dir)
+		}
+		recycle := c.recycle
+		if recycle == nil {
+			recycle = recycleFolder
+		}
+		if err := recycle(dir); err != nil {
+			return gui.Removed{}, fmt.Errorf("moving %s to the Recycle Bin: %w", dir, err)
+		}
+		return gui.Removed{Recycled: true}, nil
+	}
+	opened := c.openedFolders()
+	if !slices.Contains(opened, dir) {
+		return gui.Removed{}, fmt.Errorf("%s is not in the list", dir)
+	}
+	rest := slices.DeleteFunc(slices.Clone(opened), func(known string) bool { return known == dir })
+	content, err := json.MarshalIndent(append([]string{}, rest...), "", "  ")
+	if err != nil {
+		return gui.Removed{}, err
+	}
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	if err := writeFileAtomically(filepath.Join(c.dataDir, openedFileName), string(content)+"\n"); err != nil {
+		return gui.Removed{}, err
+	}
+	return gui.Removed{}, nil
 }
 
 // guiDefaultPackages returns the packages a new image made in the GUI

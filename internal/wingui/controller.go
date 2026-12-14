@@ -172,6 +172,8 @@ type Controller struct {
 	selected       string
 	selectedValues form.Values
 	valuesDir      string
+	// removing is the image whose Delete was pressed and not yet answered.
+	removing string
 
 	job *runningJob
 	// thenBuild is the image to build once the guest image is in place.
@@ -416,6 +418,7 @@ func (c *Controller) show(page Page) {
 func (c *Controller) navigate(to route) {
 	c.route = to
 	c.form, c.importing = nil, nil
+	c.removing = ""
 	// The screen left may stay up while the next is read; what is typed or
 	// pressed in it meanwhile answers nothing.
 	c.beginPage()
@@ -623,7 +626,7 @@ func (c *Controller) homePage() Page {
 	}
 	c.chosen[side.ID] = func(dir string) {
 		if dir != c.selected && dir != "" {
-			c.selected = dir
+			c.selected, c.removing = dir, ""
 			c.generation++
 			c.renderHome(false)
 		}
@@ -755,9 +758,10 @@ func (c *Controller) imageBlocks(image gui.Image) []Block {
 	busy := c.jobRunning()
 	blocks := []Block{heading(name)}
 	if image.Problem != "" {
-		return append(blocks,
+		blocks = append(blocks,
 			banner(ToneBad, "frostroot cannot read this image's recipe.", image.Problem),
-			buttons(c.action("Show in &folder", func() { c.showInFolder(dir) })))
+			buttons(c.action("Show in &folder", func() { c.showInFolder(dir) }), c.removeAction(image, busy)))
+		return append(blocks, c.removeBlocks(image)...)
 	}
 	lead := "Not built yet."
 	if image.Built {
@@ -816,7 +820,7 @@ func (c *Controller) imageBlocks(image gui.Image) []Block {
 	var after string
 	switch {
 	case !image.Built || image.Changed || !image.Locked:
-		blocks = append(blocks, buttons(disabledIf(busy, primary(c.action("&Build", build))), change, show))
+		blocks = append(blocks, buttons(disabledIf(busy, primary(c.action("&Build", build))), change, show, c.removeAction(image, busy)))
 		if !image.Built {
 			after = "A build takes 5 to 15 minutes; frostroot says when it is done."
 		}
@@ -825,16 +829,17 @@ func (c *Controller) imageBlocks(image gui.Image) []Block {
 			disabledIf(busy, primary(c.action("&Rebuild exactly", func() { c.startBuild(dir, true) }))),
 			importAction,
 			disabledIf(busy, c.action("&Update packages and rebuild", build)),
-			change, show))
+			change, show, c.removeAction(image, busy)))
 		after = "\"Rebuild exactly\" needs no network and makes the same file, byte for byte. \"Update packages and rebuild\" gets the newest versions instead, online."
 	default:
 		blocks = append(blocks, buttons(
 			disabledIf(busy, primary(c.action("&Make it rebuildable offline", func() { c.startVendor(dir) }))),
 			importAction,
 			disabledIf(busy, c.action("&Build again", build)),
-			change, show))
+			change, show, c.removeAction(image, busy)))
 		after = "\"Make it rebuildable offline\" downloads every package this build used into the image's folder, so it can be built again, byte for byte, years from now or on a machine with no network."
 	}
+	blocks = append(blocks, c.removeBlocks(image)...)
 	if after != "" {
 		blocks = append(blocks, note(after))
 	}

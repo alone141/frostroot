@@ -98,6 +98,15 @@ type scriptedCommands struct {
 	fetches []gui.GuestFetchRequest
 	written []form.Values
 	form    func(dir string) (gui.Form, error)
+	// removeErr is what RemoveImage fails with, when it is set.
+	removeErr error
+}
+
+func (s *scriptedCommands) RemoveImage(dir string) (gui.Removed, error) {
+	if s.removeErr != nil {
+		return gui.Removed{}, s.removeErr
+	}
+	return s.Demo.RemoveImage(dir)
 }
 
 func (s *scriptedCommands) Build(ctx context.Context, request gui.BuildRequest, report func(gui.Event)) gui.Outcome {

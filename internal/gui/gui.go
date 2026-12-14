@@ -72,6 +72,18 @@ type Commands interface {
 	// with that SHA-256 to a file of its own, as PEM, and returns its path,
 	// which is then used as a file the picker chose.
 	SaveStoreCertificate(sha256 string) (string, error)
+	// RemoveImage takes the image in dir off Images. A folder the GUI made
+	// under its data directory goes to the Recycle Bin whole, where it can
+	// be restored from; an Opened folder is only forgotten, and its files
+	// stay where they are. Nothing is deleted outright.
+	RemoveImage(dir string) (Removed, error)
+}
+
+// Removed is what RemoveImage did.
+type Removed struct {
+	// Recycled is true when the folder went to the Recycle Bin, and false
+	// when it was only taken off the list.
+	Recycled bool `json:"recycled"`
 }
 
 // StoreCertificate is the certificate authority this machine's store
@@ -142,6 +154,10 @@ type Readiness struct {
 // Image is an image folder: its recipe, and what has been made from it.
 type Image struct {
 	Dir string `json:"dir"`
+	// Opened is true for a folder the GUI was asked to open, or a new
+	// image written into a folder of the person's choosing: one it did not
+	// make under its data directory, whose files are the person's.
+	Opened bool `json:"opened,omitempty"`
 	// Problem is why the recipe cannot be read, and the rest is empty.
 	Problem string `json:"problem,omitempty"`
 	Name    string `json:"name,omitempty"`
