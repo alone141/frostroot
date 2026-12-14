@@ -838,8 +838,8 @@ later.
 
 `frostroot gui` is still there, deprecated: it is the only window on
 Linux and over `ssh -L` until a later release removes it. The two do the
-same things; they look different because one is a page and the other a
-Windows program.
+same things, but for Delete, which only this window has; they look
+different because one is a page and the other a Windows program.
 
 - **A double-click.** `frostroot.exe` double-clicked in Explorer opens
   this window: with no arguments, on a console no other process shares,
@@ -856,6 +856,14 @@ Windows program.
   Show in folder. When this PC lacks something a build needs, home says
   the one thing, in frostroot's words, with Get the guest image or Check
   again.
+- **Delete.** An image the window made, under
+  `%LOCALAPPDATA%\frostroot\images`, has Delete: after you answer the
+  question it asks on the page, its whole folder (the recipe, the built
+  file and the offline copy) goes to the Recycle Bin, where it can be
+  restored from. A folder you opened, or chose for a new image, has
+  Remove from list instead: the list forgets it and its files stay where
+  they are. Nothing is deleted outright, and neither touches a
+  distribution already imported into WSL. Both wait while a job runs.
 - **The questions.** New image and Change show the form's questions on
   tabs, one for each page of the form (Image, User, System, Sources,
   Packages, Trust), one for each field that searches an index, and a

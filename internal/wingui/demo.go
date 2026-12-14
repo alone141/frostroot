@@ -61,6 +61,7 @@ func DemoScreens() []string {
 		"fail-package", "fail-guest", "fail-qemu", "fail-disk", "fail-archive", "fail-mirror",
 		"fail-certificate", "fail-certificate-store", "fail-build", "fail-in-guest",
 		"fail-lock", "fail-pool", "fail-recipe", "fail-fixable",
+		"delete", "remove",
 	}
 }
 
@@ -120,8 +121,8 @@ func NewDemo() *Demo {
 	demo.images = []gui.Image{
 		{Dir: demoLab, Name: "lab", Distro: familyUbuntu, Release: "24.04", Target: targetWSL, Locked: true, LockedAt: "2026-12-07T09:14:00Z", Output: demoOutput, Built: true, OutputSize: 412 << 20},
 		{Dir: demoCourse, Name: "course", Distro: familyUbuntu, Release: "24.04", Target: targetWSL, Locked: true, LockedAt: "2026-11-30T15:02:00Z", Output: `dist\course-ubuntu-24.04-amd64.tar.gz`, Built: true, OutputSize: 398 << 20, Vendored: true, VendoredBytes: 356 << 20},
-		{Dir: demoRouter, Name: "router", Distro: familyUbuntu, Release: "26.04", Target: targetDisk, Output: `dist\router-ubuntu-26.04-amd64.img`},
-		{Dir: demoBroken, Problem: `frostroot.toml: toml: line 4: expected "=" after the key`},
+		{Dir: demoRouter, Opened: true, Name: "router", Distro: familyUbuntu, Release: "26.04", Target: targetDisk, Output: `dist\router-ubuntu-26.04-amd64.img`},
+		{Dir: demoBroken, Opened: true, Problem: `frostroot.toml: toml: line 4: expected "=" after the key`},
 	}
 	return demo
 }
@@ -152,7 +153,25 @@ func (d *Demo) OpenFolder(dir string) (gui.Image, error) {
 	}
 	values := form.Defaults(form.Host{})
 	values[form.KeyImageName] = baseName(dir)
-	return d.putLocked(dir, values), nil
+	image := d.putLocked(dir, values)
+	image.Opened = true
+	d.images[len(d.images)-1].Opened = true
+	return image, nil
+}
+
+// RemoveImage implements gui.Commands: the image leaves the list, and an
+// image of the demo's own folder is said to be in the Recycle Bin.
+func (d *Demo) RemoveImage(dir string) (gui.Removed, error) {
+	d.mutex.Lock()
+	defer d.mutex.Unlock()
+	for index, image := range d.images {
+		if image.Dir == dir {
+			d.images = slices.Delete(d.images, index, index+1)
+			delete(d.values, dir)
+			return gui.Removed{Recycled: !image.Opened}, nil
+		}
+	}
+	return gui.Removed{}, fmt.Errorf("%s is not in the list", dir)
 }
 
 // putLocked keeps values as the answers of the image in dir, and returns
@@ -167,6 +186,7 @@ func (d *Demo) putLocked(dir string, values form.Values) gui.Image {
 		if known.Dir == dir {
 			image.Locked, image.LockedAt, image.Built, image.Output, image.OutputSize = known.Locked, known.LockedAt, known.Built, known.Output, known.OutputSize
 			image.Changed, image.ChangedBecause = known.Locked, "frostroot.toml changed since frostroot.lock was written; run frostroot build"
+			image.Opened = known.Opened
 			d.images[index] = image
 			return image
 		}
@@ -588,6 +608,13 @@ func (c *Controller) openDemoScreen(demo *Demo, screen string) {
 		rename()
 	case "import-done":
 		c.startImport(gui.ImportRequest{Dir: demoLab, Name: "lab"})
+	case "delete", "remove":
+		c.selected = demoLab
+		if screen == "remove" {
+			c.selected = demoRouter
+		}
+		c.removing = c.selected
+		c.render()
 	case "fail-certificate-store":
 		failure := demoFailures["fail-certificate"]
 		demo.mutex.Lock()
