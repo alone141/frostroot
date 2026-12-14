@@ -21,7 +21,7 @@ import (
 )
 
 // Version is the frostroot version recorded in every lockfile.
-const Version = "0.17.3"
+const Version = "0.17.4"
 
 // UbuntuArchiveKeyring is the keyring that verifies the Ubuntu archive's
 // Release files.
