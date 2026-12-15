@@ -424,9 +424,17 @@ func (w *window) wndProc(handle uintptr, msg uint32, wParam, lParam uintptr) uin
 		w.readHighContrast()
 		w.api.user("InvalidateRect", w.handle, 0, 1)
 	case wmClose:
-		if w.controller == nil || w.controller.CloseRequested() {
+		if w.controller == nil {
 			w.Close()
+			return 0
 		}
+		// Posted, as every call to the Controller from a message is: it may
+		// ask a question, whose loop runs what else was posted.
+		w.Post(func() {
+			if w.controller.CloseRequested() {
+				w.Close()
+			}
+		})
 		return 0
 	case wmDestroy:
 		w.api.user("PostQuitMessage", 0)
