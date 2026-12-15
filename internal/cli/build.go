@@ -107,6 +107,12 @@ the same terms; without [archive], --mirror names a faithful copy of
 Ubuntu's archive, checked with Ubuntu's keyring, with its three pockets.
 A package no repository has is named after apt's output (exit 1).
 
+An online build that replaces a lock compares the two: a package file or a
+wheel the old lock names, at the same name, version and source, that came
+with another SHA-256 is refused (exit 1) with both checksums, since neither
+the archive nor PyPI publishes two files under one name. The old lock and
+image stay as they were; delete frostroot.lock to take the new files.
+
 With --offline, rebuild the image from frostroot.lock and vendor/debs, or
 vendor/rpms for Fedora (see frostroot vendor), without the network: the same
 packages at the same versions, verified against the lock, frozen at the lock's

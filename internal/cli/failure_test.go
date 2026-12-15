@@ -64,6 +64,7 @@ func TestClassifyFailureKeepsEveryExitCode(t *testing.T) {
 		{"ErrSourceKey", fmt.Errorf("%w: detail", builder.ErrSourceKey), failureSourceKey, exitUserError},
 		{"ErrCertificate", fmt.Errorf("%w: detail", builder.ErrCertificate), failureCertificate, exitUserError},
 		{"ErrBadSourceDateEpoch", fmt.Errorf("%w: detail", builder.ErrBadSourceDateEpoch), failureBadSourceDateEpoch, exitUserError},
+		{"ErrLockedFileChanged", fmt.Errorf("%w: detail", builder.ErrLockedFileChanged), failureFixable, exitUserError},
 		{"ErrNoChecksums", fmt.Errorf("%w: detail", pool.ErrNoChecksums), failureNoChecksums, exitUserError},
 		{"ErrBadLock", fmt.Errorf("%w: detail", pool.ErrBadLock), failureBadLock, exitUserError},
 		{"ErrPoolRead", fmt.Errorf("%w: detail", pool.ErrPoolRead), failurePoolRead, exitUserError},
@@ -104,7 +105,7 @@ func TestEverySentinelIsClassified(t *testing.T) {
 			t.Errorf("classifyFailure(%v) = %d, want %d", sentinel.err, got, sentinel.kind)
 		}
 	}
-	const rowsAbove = 36
+	const rowsAbove = 37
 	if len(failureSentinels) != rowsAbove {
 		t.Errorf("failureSentinels has %d errors, and TestClassifyFailureKeepsEveryExitCode a row for %d: add the row", len(failureSentinels), rowsAbove)
 	}

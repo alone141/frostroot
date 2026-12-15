@@ -382,6 +382,11 @@ func (b *Builder) Build(ctx context.Context, imageRecipe recipe.Recipe, options 
 			lock.Disk = &locked
 		}
 		result.PythonPackageCount = counts.python
+		// Read under the hold, so no other run of this user replaced it
+		// since the bootstrap.
+		if err := checkLockedFilesUnchanged(lockPath, lock); err != nil {
+			return failBuild(err)
+		}
 		temporaryLockPath, err = writeTemporaryLock(options.RecipeDir, lock)
 		if err != nil {
 			return failBuild(err)

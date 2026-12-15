@@ -100,6 +100,7 @@ var failureSentinels = []struct {
 	{builder.ErrSourceKey, failureSourceKey},
 	{builder.ErrCertificate, failureCertificate},
 	{builder.ErrBadSourceDateEpoch, failureBadSourceDateEpoch},
+	{builder.ErrLockedFileChanged, failureFixable},
 	{pool.ErrNoChecksums, failureNoChecksums},
 	{pool.ErrBadLock, failureBadLock},
 	{pool.ErrPoolRead, failurePoolRead},
