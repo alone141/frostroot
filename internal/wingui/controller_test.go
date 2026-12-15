@@ -31,7 +31,7 @@ type fakeHost struct {
 	// whileAsking runs, by the question's number from 0, inside Ask, as
 	// the window's message loop runs what was posted while a question is
 	// open.
-	whileAsking map[int]func()
+	whileAsking            map[int]func()
 	hidden, closed         bool
 	attention              int
 }
