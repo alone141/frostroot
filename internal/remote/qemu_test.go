@@ -1,13 +1,19 @@
 package remote
 
 import (
+	"bufio"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"io"
 	"os"
+	"os/exec"
+	"os/signal"
 	"path/filepath"
+	"regexp"
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -107,9 +113,29 @@ func TestQEMUBackendCheckHost(t *testing.T) {
 	}
 }
 
-// wrapped is how every command of a qemuGuest starts: a shell that writes
-// its process ID where interruptScript reads it, and becomes the command.
-const wrapped = `'sh' '-c' 'echo $$ > /run/frostroot-command.pid && exec "$@"' 'frostroot-command'`
+// wrapperPrefix is how every command of a qemuGuest starts: a shell that
+// writes its process ID to the file named next, and becomes the command.
+const wrapperPrefix = `'sh' '-c' 'echo $$ > "$1" && shift && exec "$@"' 'frostroot-command' `
+
+// pidFilePattern is the process ID file of one command in the guest.
+var pidFilePattern = regexp.MustCompile(`^/run/frostroot-command-[A-Z2-7]+\.pid$`)
+
+// unwrap returns the command a qemuGuest ran, without its wrapper, and the
+// process ID file the wrapper writes, failing unless command was wrapped
+// as interruptible wraps it.
+func unwrap(t *testing.T, command string) (unwrapped, pidFile string) {
+	t.Helper()
+	after, found := strings.CutPrefix(command, wrapperPrefix)
+	if !found {
+		t.Fatalf("the guest ran %q, which is not wrapped to be interruptible", command)
+	}
+	quotedPIDFile, unwrapped, _ := strings.Cut(after, " ")
+	pidFile = strings.TrimSuffix(strings.TrimPrefix(quotedPIDFile, "'"), "'")
+	if !pidFilePattern.MatchString(pidFile) {
+		t.Fatalf("the guest ran %q, whose process ID file %q is not one of a run's own", command, pidFile)
+	}
+	return unwrapped, pidFile
+}
 
 // TestQEMUGuestInterruptsTheBuildInBand: sshd sends no signal to a root
 // session, so the real guest's build ignored a Ctrl-C for the whole grace.
@@ -142,9 +168,101 @@ func TestQEMUGuestInterruptsTheBuildInBand(t *testing.T) {
 	if elapsed := time.Since(began); elapsed > 30*time.Second {
 		t.Errorf("the interrupt took %s, as long as a grace", elapsed)
 	}
-	<-server.commands // the build
-	if command := <-server.commands; command != `'sh' '-c' '`+interruptScript+`'` {
-		t.Errorf("the interrupt ran %q", command)
+	_, pidFile := unwrap(t, <-server.commands) // the build
+	if command, want := <-server.commands, `'sh' '-c' '`+interruptScript+`' 'frostroot-interrupt' '`+pidFile+`'`; command != want {
+		t.Errorf("the interrupt ran\n%s\nwant\n%s", command, want)
+	}
+}
+
+// TestQEMUGuestGivesEachCommandItsOwnPIDFile: a Ctrl-C just after the build
+// starts, before its wrapper has written its process ID, must not read the
+// ID of the guest receive that ran before it.
+func TestQEMUGuestGivesEachCommandItsOwnPIDFile(t *testing.T) {
+	guest, server := startQEMUGuestSession(t, func(session *testSession) {
+		_, _ = io.Copy(io.Discard, session.channel) // the stream is not the test's point
+		session.exit(0)
+	})
+	if err := guest.SendFiles(t.Context(), GuestRecipeDir, strings.NewReader("")); err != nil {
+		t.Fatalf("SendFiles: %v", err)
+	}
+	if _, err := guest.Build(t.Context(), []string{"build", "--plain"}, nil, io.Discard); err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	_, receivePIDFile := unwrap(t, <-server.commands)
+	_, buildPIDFile := unwrap(t, <-server.commands)
+	if receivePIDFile == buildPIDFile {
+		t.Errorf("guest receive and the build both write their process ID to %s", buildPIDFile)
+	}
+}
+
+// TestInterruptScriptsInAShell runs the wrapper and the interrupt through
+// a real sh, as the guest does: an interrupt before the wrapper has
+// written its file fails, so that Run sends it again, and one after it
+// reaches the command itself.
+func TestInterruptScriptsInAShell(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a POSIX sh and SIGINT, as the guest has; Windows has neither")
+	}
+	shell, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("no sh on PATH")
+	}
+	pidFile := filepath.Join(t.TempDir(), "command.pid")
+	if err := exec.Command(shell, "-c", interruptScript, "frostroot-interrupt", pidFile).Run(); err == nil {
+		t.Error("an interrupt without a process ID file exited 0, so it would not be sent again")
+	}
+
+	// The command is this test binary, which catches SIGINT whatever the
+	// shell that started the tests ignores.
+	command := exec.Command(shell, "-c", commandWrapper, "frostroot-command", pidFile, os.Args[0], "-test.run=^TestHelperInterruptedCommand$")
+	command.Env = append(os.Environ(), "FROSTROOT_HELPER=interrupted")
+	stdout, err := command.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := command.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = command.Process.Kill() }() // gone already when the test passes
+	if line, err := bufio.NewReader(stdout).ReadString('\n'); err != nil || line != "ready\n" {
+		t.Fatalf("the command said %q, %v; want ready", line, err)
+	}
+	content, err := os.ReadFile(pidFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.TrimSpace(string(content)), strconv.Itoa(command.Process.Pid); got != want {
+		t.Errorf("the wrapper wrote %q, want the command's own process ID %s", got, want)
+	}
+	if output, err := exec.Command(shell, "-c", interruptScript, "frostroot-interrupt", pidFile).CombinedOutput(); err != nil {
+		t.Fatalf("the interrupt failed: %v: %s", err, output)
+	}
+	var exitErr *exec.ExitError
+	if err := command.Wait(); !errors.As(err, &exitErr) || exitErr.ExitCode() != helperInterruptedStatus {
+		t.Errorf("the command ended with %v, want status %d, from its SIGINT", err, helperInterruptedStatus)
+	}
+}
+
+// helperInterruptedStatus is what TestHelperInterruptedCommand exits with
+// when it got SIGINT.
+const helperInterruptedStatus = 42
+
+// TestHelperInterruptedCommand is not a real test. TestInterruptScriptsInAShell
+// runs the test binary as the command the interrupt is for, selected by
+// FROSTROOT_HELPER: it says it is ready once it catches SIGINT, and exits
+// helperInterruptedStatus when one comes.
+func TestHelperInterruptedCommand(*testing.T) {
+	if os.Getenv("FROSTROOT_HELPER") != "interrupted" {
+		return
+	}
+	interrupts := make(chan os.Signal, 1)
+	signal.Notify(interrupts, os.Interrupt)
+	_, _ = os.Stdout.WriteString("ready\n") // the test sees a missing line
+	select {
+	case <-interrupts:
+		os.Exit(helperInterruptedStatus)
+	case <-time.After(time.Minute):
+		os.Exit(1)
 	}
 }
 
@@ -173,7 +291,7 @@ func TestQEMUGuestInstallBinary(t *testing.T) {
 	if checksum != hex.EncodeToString(digest[:]) {
 		t.Errorf("checksum %q, want the binary's", checksum)
 	}
-	if command := <-server.commands; command != wrapped+" 'sh' '-c' '"+installScript+"'" {
+	if command, _ := unwrap(t, <-server.commands); command != "'sh' '-c' '"+installScript+"'" {
 		t.Errorf("the guest ran %q", command)
 	}
 }
@@ -191,8 +309,8 @@ func TestQEMUGuestBuildPassesTheEnvironmentAsArguments(t *testing.T) {
 	if err != nil || status != 2 {
 		t.Fatalf("Build = %d, %v; want 2", status, err)
 	}
-	want := wrapped + ` 'env' '-C' '/root/in/recipe' 'http_proxy=http://u:p'\''w@10.0.2.2:3128' '/root/frostroot' 'build' '--plain'`
-	if command := <-server.commands; command != want {
+	want := `'env' '-C' '/root/in/recipe' 'http_proxy=http://u:p'\''w@10.0.2.2:3128' '/root/frostroot' 'build' '--plain'`
+	if command, _ := unwrap(t, <-server.commands); command != want {
 		t.Errorf("the guest ran\n%s\nwant\n%s", command, want)
 	}
 	if stderr.String() != "frostroot: building\n" {
@@ -212,7 +330,7 @@ func TestQEMUGuestSendFilesSaysWhyTheGuestRefused(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "file not expected") {
 		t.Fatalf("SendFiles error = %v, want the guest's own words", err)
 	}
-	if command := <-server.commands; command != wrapped+" '/root/frostroot' 'guest' 'receive' '/root/in/trust'" {
+	if command, _ := unwrap(t, <-server.commands); command != "'/root/frostroot' 'guest' 'receive' '/root/in/trust'" {
 		t.Errorf("the guest ran %q", command)
 	}
 }

@@ -3,6 +3,7 @@ package remote
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -43,23 +44,33 @@ var guestDirPaths = map[GuestDir]string{
 // its SHA-256 is printed. Every value in it is a constant of this package.
 var installScript = fmt.Sprintf("set -e; umask 077; cat > %[1]s.part; chmod 0700 %[1]s.part; mv %[1]s.part %[1]s; sha256sum %[1]s", guestBinary)
 
-// commandPIDFile holds the process ID of the command the launcher runs in
-// the guest, one at a time. commandWrapper writes it and then becomes the
-// command, so that the ID is the command's own; interruptScript sends that
-// process SIGINT, as a Ctrl-C would on Linux. sshd sends no signal to a
-// root session (see Command.Interrupt), so this is how a Ctrl-C on Windows
-// reaches the build in the guest.
+// Each command the launcher runs in the guest has a file of its own, named
+// for that run, holding its process ID. commandWrapper writes the file
+// named by its first argument and then becomes the command, so that the ID
+// is the command's own; interruptScript sends that process SIGINT, as a
+// Ctrl-C would on Linux. sshd sends no signal to a root session (see
+// Command.Interrupt), so this is how a Ctrl-C on Windows reaches the build
+// in the guest.
+//
+// A file per run means an interrupt never reads the ID of a command that
+// ended before. One sent before the wrapper has written the file fails,
+// and Run sends it again until it succeeds. The file's path reaches both
+// scripts as an argument, which commandLine quotes, never as their text.
 const (
-	commandPIDFile  = "/run/frostroot-command.pid"
-	commandWrapper  = `echo $$ > ` + commandPIDFile + ` && exec "$@"`
-	interruptScript = `kill -INT "$(cat ` + commandPIDFile + `)"`
+	commandPIDPrefix = "/run/frostroot-command-"
+	commandWrapper   = `echo $$ > "$1" && shift && exec "$@"`
+	interruptScript  = `test -s "$1" && kill -INT "$(cat "$1")"`
 )
 
-// interruptible returns args run so that interruptScript interrupts them.
+// interruptible returns args run so that interruptScript interrupts them,
+// with a process ID file no other command has.
 func interruptible(args []string) Command {
+	// rand.Text is letters and digits only, so the name holds nothing a
+	// shell would read as more than a name, quoted or not.
+	pidFile := commandPIDPrefix + rand.Text() + ".pid"
 	return Command{
-		Args:      append([]string{"sh", "-c", commandWrapper, "frostroot-command"}, args...),
-		Interrupt: []string{"sh", "-c", interruptScript},
+		Args:      append([]string{"sh", "-c", commandWrapper, "frostroot-command", pidFile}, args...),
+		Interrupt: []string{"sh", "-c", interruptScript, "frostroot-interrupt", pidFile},
 	}
 }
 
