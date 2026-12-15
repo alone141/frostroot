@@ -225,6 +225,8 @@ func TestReceiveRefuses(t *testing.T) {
 		// Only the size: the file is refused before its bytes are read.
 		{name: "a file over the cap", stream: rawFileRecordStream("a", 9), want: ErrTooLarge},
 		{name: "a file of 2^64-1 bytes", stream: rawFileRecordStream("a", 1<<64-1), want: ErrTooLarge},
+		{name: "a file over its own cap", stream: rawFileRecordStream("a", 3), want: ErrTooLarge, options: &ReceiveOptions{Names: []string{"a", "b"}, MaxFileSize: 8, MaxSizes: map[string]int64{"a": 2}, MaxTotalSize: 12}},
+		{name: "a negative cap of its own", stream: streamOf(fileRecord("a", content)), want: ErrTooLarge, options: &ReceiveOptions{Names: []string{"a"}, MaxFileSize: 8, MaxSizes: map[string]int64{"a": -1}, MaxTotalSize: 8}},
 		{name: "files over the total", stream: streamOf(fileRecord("a", []byte("12345678")), fileRecord("b", []byte("12345"))), want: ErrTooLarge, landed: 1},
 		{name: "negative caps", stream: streamOf(fileRecord("a", content)), want: ErrTooLarge, options: &ReceiveOptions{Names: []string{"a"}, MaxFileSize: -1, MaxTotalSize: -1}},
 		{name: "a checksum mismatch", stream: streamOf(rawFileRecord("a", 3, []byte("abd"), digest[:])), want: ErrChecksumMismatch},
@@ -258,6 +260,24 @@ func rawFileRecordStream(name string, size uint64) []byte {
 	stream = binary.BigEndian.AppendUint16(stream, uint16(len(name)))
 	stream = append(stream, name...)
 	return binary.BigEndian.AppendUint64(stream, size)
+}
+
+// TestReceiveHoldsANameToItsOwnCap: a name with a cap of its own lands up
+// to that cap, and the other names keep the cap on one file.
+func TestReceiveHoldsANameToItsOwnCap(t *testing.T) {
+	stream := streamOf(fileRecord("a", []byte("12")), fileRecord("b", []byte("12345678")))
+	_, landed, err := receiveInto(t, bytes.NewReader(stream), ReceiveOptions{
+		Names:        []string{"a", "b"},
+		MaxFileSize:  8,
+		MaxSizes:     map[string]int64{"a": 2, "c": 1},
+		MaxTotalSize: 16,
+	})
+	if err != nil {
+		t.Fatalf("Receive = %v", err)
+	}
+	if len(landed) != 2 {
+		t.Errorf("%d files landed, want a and b", len(landed))
+	}
 }
 
 func TestReceiveRefusesAnUnsafeNameToAccept(t *testing.T) {

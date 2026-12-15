@@ -632,7 +632,8 @@ func writeFileSet(ctx context.Context, output io.Writer, directory string, names
 
 // fetchOutputs brings the lock and the output back into receiveDir,
 // each checked against the SHA-256 the guest named, the output bounded by
-// the free space where it lands.
+// the free space where it lands and the lock by maxLockBytes, both from
+// the size the guest declares, before any of the file is read.
 func (r *guestRun) fetchOutputs(ctx context.Context, receiveDir string, freeSpace func(string) (int64, error)) error {
 	outputCap := maxOutputBytes
 	if free, err := freeSpace(receiveDir); err == nil && free < outputCap {
@@ -642,6 +643,7 @@ func (r *guestRun) fetchOutputs(ctx context.Context, receiveDir string, freeSpac
 		Directory:    receiveDir,
 		Names:        []string{r.request.LockName, r.request.OutputName},
 		MaxFileSize:  outputCap,
+		MaxSizes:     map[string]int64{r.request.LockName: maxLockBytes},
 		MaxTotalSize: outputCap + maxLockBytes,
 	}
 	landed, err := r.receive(ctx, r.guest.FetchOutputs, options)
@@ -652,9 +654,6 @@ func (r *guestRun) fetchOutputs(ctx context.Context, receiveDir string, freeSpac
 		if !landedHas(landed, name) {
 			return fmt.Errorf("%w: the guest sent no %s", ErrGuestFiles, name)
 		}
-	}
-	if lockFile := landedFile(landed, r.request.LockName); lockFile.Size > maxLockBytes {
-		return fmt.Errorf("%w: the lock is %d bytes, over the %d a lock may have", ErrGuestLock, lockFile.Size, maxLockBytes)
 	}
 	return nil
 }
@@ -728,17 +727,12 @@ func isEmptyDir(dir string) bool {
 
 // landedHas reports whether name is among landed.
 func landedHas(landed []transfer.File, name string) bool {
-	return landedFile(landed, name).Name == name
-}
-
-// landedFile returns the file of landed named name, or a zero File.
-func landedFile(landed []transfer.File, name string) transfer.File {
 	for _, file := range landed {
 		if file.Name == name {
-			return file
+			return true
 		}
 	}
-	return transfer.File{}
+	return false
 }
 
 // guestBuildArgs returns the arguments of frostroot in the guest: guest

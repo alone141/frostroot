@@ -201,6 +201,10 @@ type ReceiveOptions struct {
 	Names []string
 	// MaxFileSize bounds each file's declared size, in bytes.
 	MaxFileSize int64
+	// MaxSizes bounds the declared size of each file it names, in bytes,
+	// within MaxFileSize: a name whose file is smaller than the others,
+	// a lock beside an image, is held to its own cap.
+	MaxSizes map[string]int64
 	// MaxTotalSize bounds the sum of every file's declared size, in bytes.
 	MaxTotalSize int64
 }
@@ -229,6 +233,10 @@ func Receive(ctx context.Context, source io.Reader, options ReceiveOptions) ([]F
 		}
 		accepted[name] = true
 	}
+	maxSizes := make(map[string]uint64, len(options.MaxSizes))
+	for name, size := range options.MaxSizes {
+		maxSizes[name] = uint64(max(size, 0))
+	}
 	info, err := os.Stat(options.Directory)
 	if err != nil {
 		return nil, err
@@ -242,6 +250,7 @@ func Receive(ctx context.Context, source io.Reader, options ReceiveOptions) ([]F
 		accepted:     accepted,
 		received:     make(map[string]bool, len(options.Names)),
 		maxFileSize:  uint64(max(options.MaxFileSize, 0)),
+		maxSizes:     maxSizes,
 		maxTotalSize: uint64(max(options.MaxTotalSize, 0)),
 		buffer:       make([]byte, copyBufferSize),
 	}
@@ -256,6 +265,7 @@ type reception struct {
 	accepted     map[string]bool
 	received     map[string]bool
 	maxFileSize  uint64
+	maxSizes     map[string]uint64
 	maxTotalSize uint64
 	// totalSize is the sum of the sizes declared so far.
 	totalSize uint64
@@ -338,6 +348,9 @@ func (r *reception) receiveFile(ctx context.Context) error {
 	size := binary.BigEndian.Uint64(sizeField[:])
 	if size > r.maxFileSize {
 		return fmt.Errorf("%w: %q is %d bytes, over the %d one file may have", ErrTooLarge, name, size, r.maxFileSize)
+	}
+	if nameCap, capped := r.maxSizes[name]; capped && size > nameCap {
+		return fmt.Errorf("%w: %q is %d bytes, over the %d it may have", ErrTooLarge, name, size, nameCap)
 	}
 	// totalSize never passes maxTotalSize, so the subtraction cannot wrap.
 	if size > r.maxTotalSize-r.totalSize {
