@@ -255,12 +255,19 @@ func Save(path string, imageRecipe Recipe) error {
 	return os.WriteFile(path, encoded, 0o644)
 }
 
+// maxTOMLFileBytes bounds the recipe and the lock. A recipe is a few
+// kibibytes and a lock of thousands of packages a few mebibytes; 64 MiB,
+// the most a lock brought back from the guest may be, leaves room for that
+// and still stops a lock that links to /dev/zero.
+const maxTOMLFileBytes = 64 << 20
+
 // decodeStrict decodes the TOML file at path into target, rejecting unknown
-// fields.
+// fields. The file must be a regular one of at most maxTOMLFileBytes, since
+// a cloned recipe directory can hold a link to a device or a named pipe.
 func decodeStrict(path string, target any) error {
-	content, err := os.ReadFile(path)
+	content, err := readRegularFile(path, maxTOMLFileBytes)
 	if err != nil {
-		return err
+		return fmt.Errorf("%s: %w", path, err)
 	}
 	// TOML says nothing about byte order marks, and without this the error is
 	// "invalid character at start of key: U+00EF", which explains nothing.

@@ -58,14 +58,22 @@ func readInsideRecipeDirectory(recipeDir, relativePath string, maxBytes int64) (
 	if err := checkInside(resolvedDir, resolvedFile); err != nil {
 		return nil, err
 	}
-	info, err := os.Stat(resolvedFile)
+	return readRegularFile(resolvedFile, maxBytes)
+}
+
+// readRegularFile reads filePath, which must be a regular file before it is
+// opened and be at most maxBytes long: a link to /dev/zero would otherwise
+// be read until memory runs out, and a named pipe would never finish. The
+// error does not name the file, and errors.Is still sees os.ErrNotExist.
+func readRegularFile(filePath string, maxBytes int64) ([]byte, error) {
+	info, err := os.Stat(filePath)
 	if err != nil {
 		return nil, withoutPath(err)
 	}
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("it is %s, not a regular file", describeFileKind(info.Mode()))
 	}
-	file, err := openCheckedFile(resolvedFile, info)
+	file, err := openCheckedFile(filePath, info)
 	if err != nil {
 		return nil, err
 	}

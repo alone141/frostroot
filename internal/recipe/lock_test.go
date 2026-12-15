@@ -1,6 +1,7 @@
 package recipe
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -220,5 +221,34 @@ func TestLoadLockRejectsUnknownField(t *testing.T) {
 	}
 	if _, err := LoadLock(path); err == nil {
 		t.Fatal("LoadLock succeeded, want an error for the unknown field")
+	}
+}
+
+func TestLoadLockRefusesALockOverTheCap(t *testing.T) {
+	// A lock that links to /dev/zero would be read until memory runs out;
+	// a file one byte over the cap stands in for it.
+	path := filepath.Join(t.TempDir(), "frostroot.lock")
+	file, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Truncate(maxTOMLFileBytes + 1); err != nil {
+		_ = file.Close()
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	_, err = LoadLock(path)
+	if err == nil || !strings.Contains(err.Error(), "larger than") {
+		t.Fatalf("LoadLock of a lock over the cap: %v, want a refusal that says it is too large", err)
+	}
+}
+
+func TestLoadLockOfAMissingLockIsErrNotExist(t *testing.T) {
+	// vendor and build --offline tell "no lock" from a broken one this way.
+	_, err := LoadLock(filepath.Join(t.TempDir(), "frostroot.lock"))
+	if !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("LoadLock of a missing lock: %v, want os.ErrNotExist", err)
 	}
 }
