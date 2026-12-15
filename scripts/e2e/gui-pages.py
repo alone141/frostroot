@@ -461,7 +461,7 @@ def step_build(run, labels):
         run.check("second page: its Build button is not offered while one runs", build.count() == 1 and build.is_disabled(), f"{build.count()} Build buttons")
         second.goto(run.origin + "/#/new")
         run.visible("second page: New image offers to save now and build after", run.button("Create it", second))
-        run.visible("second page: and says the build is running", second.get_by_text(re.compile(r"is running, so this image is saved now and built after it\.$")))
+        run.visible("second page: and says the build is running", second.get_by_text(re.compile(r"is running, so this image is only saved now: build it from its page once that is done\.$")))
         run.allow("/api/jobs/build", 409)
         answer = second.evaluate(
             "dir => fetch('/api/jobs/build', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({dir: dir, offline: false})}).then(r => r.text().then(t => ({status: r.status, text: t})))",

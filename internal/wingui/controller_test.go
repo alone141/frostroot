@@ -945,3 +945,42 @@ func TestWords(t *testing.T) {
 		t.Errorf("joinPath = %q", got)
 	}
 }
+
+// TestNewImageWhileAJobRunsIsOnlySaved: while a job runs the form offers
+// "Create it", which saves the image and builds nothing, then or when the
+// job ends; what the form says must not promise a build after it.
+func TestNewImageWhileAJobRunsIsOnlySaved(t *testing.T) {
+	c, host, commands := newWindow(t)
+	var held []func()
+	c.spawn = func(run func()) { held = append(held, run) }
+	c.Act("build-again")
+	if len(held) != 1 || !c.jobRunning() {
+		t.Fatalf("the build did not start: %d spawned", len(held))
+	}
+	building := held[0]
+	held = nil
+	c.Act("new-image")
+	words := wordsOf(host.page)
+	if strings.Contains(words, "built after") || !strings.Contains(words, "only saved now") {
+		t.Errorf("the form does not say the image is only saved:\n%s", words)
+	}
+	c.Changed(fieldID(form.KeyImageName), "thesis")
+	c.Act("create-it")
+	for len(held) > 0 {
+		run := held[0]
+		held = held[1:]
+		run()
+	}
+	if len(commands.written) != 1 {
+		t.Fatalf("what was written is %v, want one image", commands.written)
+	}
+	building()
+	for len(held) > 0 {
+		run := held[0]
+		held = held[1:]
+		run()
+	}
+	if len(commands.builds) != 1 {
+		t.Errorf("builds are %v, want only the one that was running", commands.builds)
+	}
+}

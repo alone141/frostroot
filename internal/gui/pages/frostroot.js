@@ -1433,7 +1433,7 @@
                     button("Cancel", {href: "#/"})
                 ]));
                 if (busy) {
-                    screen.appendChild(paragraph(jobSentence(state.job) + " is running, so this image is saved now and built after it.", "small muted"));
+                    screen.appendChild(paragraph(jobSentence(state.job) + " is running, so this image is only saved now: build it from its page once that is done.", "small muted"));
                 }
             }
             checkAnswers(model);
