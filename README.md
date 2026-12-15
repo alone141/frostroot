@@ -1667,6 +1667,16 @@ for one 26.04 lock: a 24.04 build host (mmdebstrap 1.4.3) and a 26.04 one
 the same `sha256sum` again, rebuild with the mmdebstrap that made the first
 rebuild.
 
+**A changed file is refused.** An online build that replaces a lock
+compares the new one with the old: a `.deb`, `.rpm` or wheel the old lock
+names, at the same name, version and source, that came with another
+SHA-256 is a refusal (exit 1) naming the file and both checksums. Neither
+an archive nor PyPI publishes two files under one name, so the archive, a
+proxy, or someone between it and you served other bytes; and since pip has
+no signatures, the hash is all that stands behind a wheel. The old lock and
+image stay as they were. If you trust the new files, delete `frostroot.lock`
+and build again. A new version is another file and passes without a word.
+
 The online build also records which packages apt installed on its own as
 `auto = true` in the lock, and the offline build restores those marks, so
 `apt autoremove` and `frostroot capture` see the same image either way.
