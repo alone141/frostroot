@@ -297,19 +297,33 @@ func (c *Controller) CloseRequested() bool {
 		YesNoCancel: true,
 		Warning:     true,
 	})
-	switch answer {
-	case AnswerYes:
+	// The question's own message loop runs what was posted meanwhile, so
+	// the job may have ended while it was asked: then the window closes as
+	// either answer meant, since nothing is left to show it again or to
+	// close it.
+	if answer != AnswerYes && answer != AnswerNo {
+		return false
+	}
+	if !c.jobRunning() {
+		c.stop()
+		return true
+	}
+	if answer == AnswerYes {
 		c.hidden = true
 		c.host.Hide()
-	case AnswerNo:
-		if !c.job.job.Cancellable {
-			c.host.Ask(Question{Title: "frostroot", Text: cannotCancelSentence(c.job.job) + " frostroot closes when it is done.", Warning: true})
-			c.closing = true
-			return false
+		return false
+	}
+	if !c.job.job.Cancellable {
+		c.host.Ask(Question{Title: "frostroot", Text: cannotCancelSentence(c.job.job) + " frostroot closes when it is done.", Warning: true})
+		if !c.jobRunning() {
+			c.stop()
+			return true
 		}
 		c.closing = true
-		c.cancelJob()
+		return false
 	}
+	c.closing = true
+	c.cancelJob()
 	return false
 }
 

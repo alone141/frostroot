@@ -30,6 +30,10 @@ type fakeHost struct {
 	asked                  []Question
 	hidden, closed         bool
 	attention              int
+	// whileAsking runs, by the question's number from 0, inside Ask, as
+	// the window's message loop runs what was posted while a question is
+	// open.
+	whileAsking map[int]func()
 }
 
 func newFakeHost() *fakeHost {
@@ -54,6 +58,9 @@ func (h *fakeHost) PickFile(string, []FileType) (string, bool) { return h.file, 
 func (h *fakeHost) SaveFile(string, string) (string, bool)     { return h.savePath, h.savePath != "" }
 func (h *fakeHost) Ask(question Question) Answer {
 	h.asked = append(h.asked, question)
+	if run := h.whileAsking[len(h.asked)-1]; run != nil {
+		run()
+	}
 	if len(h.answers) == 0 {
 		return AnswerOK
 	}
@@ -811,6 +818,57 @@ func TestClosingWhileAJobRuns(t *testing.T) {
 		c.Act("build-again")
 		if !host.closed {
 			t.Error("the window did not close after the build returned")
+		}
+	})
+	// The question's loop runs what was posted meanwhile, the job's end
+	// among it: an answer that came after the end left the window hidden
+	// for good, or waiting to close for a job that was over.
+	t.Run("the job ends while it is asked", func(t *testing.T) {
+		cases := []struct {
+			name         string
+			answers      []Answer
+			cancellable  bool
+			endsInAnswer int
+		}{
+			{"kept running", []Answer{AnswerYes}, true, 0},
+			{"stopped", []Answer{AnswerNo}, true, 0},
+			{"stopped once it cannot be", []Answer{AnswerNo, AnswerOK}, false, 1},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				c, host, commands := newWindow(t)
+				var pending []func()
+				c.spawn = func(run func()) { pending = append(pending, run) }
+				commands.build = func(context.Context, gui.BuildRequest, func(gui.Event)) gui.Outcome {
+					return gui.Outcome{Result: &gui.Result{Output: "x"}}
+				}
+				c.Act("build-again")
+				if len(pending) != 1 || !c.jobRunning() {
+					t.Fatalf("the build did not start: %d spawned", len(pending))
+				}
+				c.job.job.Cancellable = tc.cancellable
+				host.asked, host.answers = nil, tc.answers
+				host.whileAsking = map[int]func(){tc.endsInAnswer: pending[0]}
+				if !c.CloseRequested() {
+					t.Error("the window stayed open after the job it asked about ended")
+				}
+				if host.hidden {
+					t.Error("the window was hidden with no job left to show it again")
+				}
+			})
+		}
+	})
+	t.Run("canceled, the window stays", func(t *testing.T) {
+		c, host, commands := newWindow(t)
+		var pending []func()
+		c.spawn = func(run func()) { pending = append(pending, run) }
+		commands.build = func(context.Context, gui.BuildRequest, func(gui.Event)) gui.Outcome {
+			return gui.Outcome{Result: &gui.Result{Output: "x"}}
+		}
+		c.Act("build-again")
+		host.asked, host.answers = nil, []Answer{AnswerCancel}
+		if c.CloseRequested() || host.hidden || c.closing {
+			t.Error("Cancel did not leave the window as it was")
 		}
 	})
 	t.Run("with no job it closes", func(t *testing.T) {
