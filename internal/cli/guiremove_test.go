@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"frostroot/internal/form"
@@ -74,6 +75,49 @@ func TestGuiRemovesAnOpenedFolderFromTheListOnly(t *testing.T) {
 	}
 	if images := commands.Images(); len(images) != 1 {
 		t.Errorf("Images after opening it again = %+v", images)
+	}
+}
+
+// TestGuiOpensAndRemovesFoldersAtOnce: folders opened at once all reach
+// the list, and a folder removed while others are opened stays off it, as
+// the server's handlers and the window's goroutines may do.
+func TestGuiOpensAndRemovesFoldersAtOnce(t *testing.T) {
+	_, commands := newGuiApp(t, &bytes.Buffer{}, &bytes.Buffer{})
+	removed := newRecipeDir(t, "valid.toml")
+	if _, err := commands.OpenFolder(removed); err != nil {
+		t.Fatal(err)
+	}
+	var want []string
+	for range 16 {
+		want = append(want, newRecipeDir(t, "valid.toml"))
+	}
+	var wait sync.WaitGroup
+	errs := make(chan error, len(want)+1)
+	wait.Go(func() {
+		if _, err := commands.RemoveImage(removed); err != nil {
+			errs <- err
+		}
+	})
+	for _, dir := range want {
+		wait.Go(func() {
+			if _, err := commands.OpenFolder(dir); err != nil {
+				errs <- err
+			}
+		})
+	}
+	wait.Wait()
+	close(errs)
+	for err := range errs {
+		t.Error(err)
+	}
+	var got []string
+	for _, image := range commands.Images() {
+		got = append(got, image.Dir)
+	}
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("Images lists %q, want the %d folders opened at once and not %s", got, len(want), removed)
 	}
 }
 
