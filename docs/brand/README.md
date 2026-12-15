@@ -4,8 +4,18 @@ A hexagon of ice with the root path, `/`, in it: frost, and the root
 filesystem it freezes. Six sides are a snow crystal's; the slash is the one
 character that names what frostroot builds.
 
-Nothing in the program uses these files yet. The native window still draws
-its icon in code (`internal/wingui/icon.go`), and the pages have no favicon.
+Where the mark is used:
+
+- The README shows the logo at its top, the dark one on a dark page.
+- The native window draws the mark as its icon, in code, at the size the
+  screen asks for (`iconPixels` in `internal/wingui/icon.go`):
+  `frostroot.exe` carries no resources, so no file is loaded. Its two
+  polygons and two colours are the SVG's, written out again there.
+- `gui`'s pages serve a copy of `frostroot-mark.svg` as their icon
+  (`internal/gui/pages/favicon.svg`).
+
+A change to the mark is made in all three: the SVG here, the copy in the
+pages and the numbers in `iconPixels`.
 
 ## Files
 

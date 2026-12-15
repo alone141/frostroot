@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/frostroot-logo-dark.svg">
+  <img src="docs/brand/frostroot-logo.svg" alt="frostroot" height="64">
+</picture>
+
 # frostroot
 
 **Freeze an Ubuntu or Fedora root filesystem into a recipe, a lockfile, and a golden image you can hand to anyone.**

@@ -650,8 +650,8 @@ func (w *window) act(id string) {
 	w.Post(func() { w.controller.Act(id) })
 }
 
-// setIcon gives the window an icon made here: a white snowflake on a blue
-// disc. frostroot.exe carries no resources, so there is none to load.
+// setIcon gives the window an icon made here: frostroot's mark, drawn by
+// iconPixels. frostroot.exe carries no resources, so there is none to load.
 func (w *window) setIcon() {
 	for which, size := range map[uintptr]int{0: w.scale(16), 1: w.scale(32)} {
 		pixels := iconPixels(size)
