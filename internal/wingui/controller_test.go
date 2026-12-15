@@ -28,12 +28,12 @@ type fakeHost struct {
 	folder, file, savePath string
 	answers                []Answer
 	asked                  []Question
+	hidden, closed         bool
+	attention              int
 	// whileAsking runs, by the question's number from 0, inside Ask, as
 	// the window's message loop runs what was posted while a question is
 	// open.
-	whileAsking            map[int]func()
-	hidden, closed         bool
-	attention              int
+	whileAsking map[int]func()
 }
 
 func newFakeHost() *fakeHost {
