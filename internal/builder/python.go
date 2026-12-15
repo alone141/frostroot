@@ -605,7 +605,9 @@ func ParsePipList(listReader io.Reader) ([]PythonInstalled, error) {
 // from the lock: a package missing, one at another version, or one the lock
 // does not name. It is the Python half of the check an offline build makes
 // before anything is placed, and it is what makes --require-hashes a result
-// rather than a promise.
+// rather than a promise. Versions are compared in PEP 440's normal form:
+// the lock keeps the wheel's own spelling and pip list prints the normal
+// one.
 func ComparePythonWithLock(lock recipe.Lockfile, installed []PythonInstalled) error {
 	lockedVersions := make(map[string]string, len(lock.PyPI))
 	for _, wheel := range lock.PyPI {
@@ -623,7 +625,7 @@ func ComparePythonWithLock(lock recipe.Lockfile, installed []PythonInstalled) er
 		switch {
 		case !inLock:
 			differences = append(differences, fmt.Sprintf("%s %s is in the environment but not in the lock", name, installedPackage.Version))
-		case lockedVersion != installedPackage.Version:
+		case normalizePythonVersion(lockedVersion) != normalizePythonVersion(installedPackage.Version):
 			differences = append(differences, fmt.Sprintf("%s is %s in the environment and %s in the lock", name, installedPackage.Version, lockedVersion))
 		}
 	}
