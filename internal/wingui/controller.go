@@ -470,6 +470,35 @@ func (c *Controller) async(work func() func()) {
 	})
 }
 
+// asyncChained is async for a step of an action that changes files, such
+// as writing a recipe and then building it: what work returns runs even
+// when the screen was drawn again meanwhile, so that the action is not
+// dropped half done. Its rest says what it has to through sayChained, and
+// draws only by starting the next job.
+func (c *Controller) asyncChained(work func() func()) {
+	c.spawn(func() {
+		done := work()
+		c.host.Post(func() {
+			if done != nil {
+				done()
+			}
+		})
+	})
+}
+
+// sayChained says why an action asyncChained began for the failed job run
+// stopped: on the line under the failure's buttons while that failure is
+// shown, and otherwise in a window of its own, since the page it began on
+// is gone.
+func (c *Controller) sayChained(run *runningJob, words string) {
+	if c.route.name == routeJob && c.job == run {
+		c.status = words
+		c.host.SetText("status", c.status)
+		return
+	}
+	c.host.Ask(Question{Title: "frostroot", Text: words, Warning: true})
+}
+
 // imageOf returns the image in dir, if the window knows one.
 func (c *Controller) imageOf(dir string) (gui.Image, bool) {
 	for _, image := range c.images {
