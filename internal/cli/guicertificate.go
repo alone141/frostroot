@@ -55,13 +55,26 @@ func addCertificate(recipeDir, file string) (string, error) {
 			name += "-" + strconv.Itoa(index)
 		}
 		relative := path.Join(recipe.CertificatesDirName, name+".pem")
-		existing, err := os.ReadFile(recipe.CertificatePath(recipeDir, relative))
+		target, err := certificateCopyPath(recipeDir, relative)
+		if err != nil {
+			return "", err
+		}
+		info, err := os.Lstat(target)
 		switch {
 		case errors.Is(err, os.ErrNotExist):
 			return relative, writeCertificateCopy(recipeDir, relative, content)
 		case err != nil:
 			return "", fixable(err)
-		case bytes.Equal(existing, content):
+		case !info.Mode().IsRegular():
+			// A link or anything else under the name is not read: it is
+			// taken as another certificate, and the next name is tried.
+			continue
+		}
+		existing, err := os.ReadFile(target)
+		if err != nil {
+			return "", fixable(err)
+		}
+		if bytes.Equal(existing, content) {
 			return relative, nil
 		}
 	}
@@ -142,15 +155,28 @@ func certificateBaseName(file string) string {
 // directory, as recipe.Validate holds them. It is written to a temporary
 // file and renamed, as every output is.
 func writeCertificateCopy(recipeDir, relative string, content []byte) error {
-	if err := recipe.CheckCertificatePath(relative); err != nil {
-		return fixable(err)
-	}
-	target := recipe.CertificatePath(recipeDir, relative)
-	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		return fixable(err)
+	target, err := certificateCopyPath(recipeDir, relative)
+	if err != nil {
+		return err
 	}
 	if err := writeFileAtomically(target, string(content)); err != nil {
 		return fixable(err)
 	}
 	return nil
+}
+
+// certificateCopyPath checks relative as a recipe's certificate path and
+// returns where under recipeDir a copy of it is read and written, its
+// directories created. A certs/ that is a link out of the recipe directory
+// refuses the copy, as capture refuses it, rather than reading or writing
+// wherever the link leads.
+func certificateCopyPath(recipeDir, relative string) (string, error) {
+	if err := recipe.CheckCertificatePath(relative); err != nil {
+		return "", fixable(err)
+	}
+	target, err := recipe.PrepareFilePath(recipeDir, relative)
+	if err != nil {
+		return "", fixable(fmt.Errorf("writing %s: %w", relative, err))
+	}
+	return target, nil
 }

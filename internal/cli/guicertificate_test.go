@@ -176,3 +176,67 @@ func TestCertificateCopyStaysInTheRecipeDirectory(t *testing.T) {
 		}
 	}
 }
+
+// TestAddCertificateRefusesACertsLinkOutOfTheRecipeDirectory: a certs/
+// that is a link to anywhere had the Trust page write the certificate
+// there. It is refused as capture refuses it, with nothing written
+// outside; a link that stays inside keeps working.
+func TestAddCertificateRefusesACertsLinkOutOfTheRecipeDirectory(t *testing.T) {
+	authority := corpCertificatePEM(t)
+	source := writeSourceFile(t, "corp-root.pem", authority)
+
+	outside := t.TempDir()
+	recipeDir := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(recipeDir, "certs")); err != nil {
+		t.Skipf("cannot make a symbolic link here: %v", err)
+	}
+	_, err := addCertificate(recipeDir, source)
+	if err == nil || !strings.Contains(err.Error(), "writing certs/corp-root.pem") || !strings.Contains(err.Error(), "outside the recipe directory") {
+		t.Errorf("a certs link out of the recipe directory: err = %v", err)
+	}
+	if files := filesUnder(t, outside); len(files) > 0 {
+		t.Errorf("wrote %q outside the recipe directory", files)
+	}
+
+	insideDir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(insideDir, "shared"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("shared", filepath.Join(insideDir, "certs")); err != nil {
+		t.Skipf("cannot make a symbolic link here: %v", err)
+	}
+	relative, err := addCertificate(insideDir, source)
+	if err != nil {
+		t.Fatalf("a link inside: %v", err)
+	}
+	written, err := os.ReadFile(filepath.Join(insideDir, "shared", "corp-root.pem"))
+	if err != nil || !bytes.Equal(written, authority) || relative != "certs/corp-root.pem" {
+		t.Errorf("a link inside: %s, %v", relative, err)
+	}
+}
+
+// TestAddCertificateDoesNotReadAFileLinkInCerts: a certs/<name>.pem that is
+// itself a link is neither read nor replaced; the copy takes the next name.
+func TestAddCertificateDoesNotReadAFileLinkInCerts(t *testing.T) {
+	authority := corpCertificatePEM(t)
+	source := writeSourceFile(t, "corp-root.pem", authority)
+	outsideFile := writeSourceFile(t, "elsewhere.pem", authority)
+	recipeDir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(recipeDir, "certs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(recipeDir, "certs", "corp-root.pem")
+	if err := os.Symlink(outsideFile, link); err != nil {
+		t.Skipf("cannot make a symbolic link here: %v", err)
+	}
+	relative, err := addCertificate(recipeDir, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if relative != "certs/corp-root-2.pem" {
+		t.Errorf("relative = %s, want certs/corp-root-2.pem: a link was taken as the copy", relative)
+	}
+	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("the link was replaced: %v", err)
+	}
+}
