@@ -368,7 +368,7 @@ func (l Launcher) Build(ctx context.Context, request Request) (result Result, er
 	report(StepStartGuest)
 	guest, err := l.Backend.StartGuest(ctx)
 	if err != nil {
-		return Result{}, fmt.Errorf("starting the guest: %w", err)
+		return keepBootConsole(request, err), fmt.Errorf("starting the guest: %w", err)
 	}
 	run := &guestRun{guest: guest, request: request}
 	stopWatching := run.watchAbandoned()
@@ -529,6 +529,34 @@ func (r *guestRun) cleanupContext(ctx context.Context, timeout time.Duration) (c
 		}()
 	}
 	return cleanupCtx, cancel
+}
+
+// bootConsoleName is the file a guest that did not start leaves its
+// console in, in the failed build's logs directory.
+const bootConsoleName = "guest-console.log"
+
+// keepBootConsole writes the console a BootError carries into a logs
+// directory of its own, and returns the Result that names it; a Result
+// naming nothing when err carries no console or it cannot be written.
+func keepBootConsole(request Request, err error) Result {
+	var boot *BootError
+	if !errors.As(err, &boot) || len(boot.Console) == 0 {
+		return Result{}
+	}
+	run := &guestRun{request: request}
+	logsDir, dirErr := run.ensureLogsDir()
+	if dirErr != nil {
+		return Result{}
+	}
+	consolePath := filepath.Join(logsDir, bootConsoleName)
+	if writeErr := os.WriteFile(consolePath, boot.Console, 0o644); writeErr != nil {
+		// Best effort: only what was just made, and the failure to start is
+		// what is reported.
+		_ = os.Remove(consolePath)
+		_ = os.Remove(logsDir)
+		return Result{}
+	}
+	return Result{LogsDir: logsDir}
 }
 
 // ensureLogsDir makes the directory a failed build's logs come back into.

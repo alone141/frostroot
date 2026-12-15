@@ -2,6 +2,7 @@ package remote
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -346,5 +347,31 @@ func TestGuestWorkAndLogRoots(t *testing.T) {
 	}
 	if got := GuestWorkRoot(mapGetenv(nil), "windows"); got != "" {
 		t.Errorf("without LOCALAPPDATA, GuestWorkRoot = %q, want \"\"", got)
+	}
+}
+
+func TestReadConsoleTailKeepsTheEnd(t *testing.T) {
+	dir := t.TempDir()
+	short := filepath.Join(dir, "short.log")
+	if err := os.WriteFile(short, []byte("booting\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := readConsoleTail(short); string(got) != "booting\n" {
+		t.Errorf("a short console came back as %q", got)
+	}
+	long := filepath.Join(dir, "long.log")
+	content := append(bytes.Repeat([]byte("a"), maxBootConsoleBytes), []byte("the end\n")...)
+	if err := os.WriteFile(long, content, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := readConsoleTail(long)
+	if len(got) != maxBootConsoleBytes || !bytes.HasSuffix(got, []byte("the end\n")) {
+		t.Errorf("a long console came back as %d bytes ending %q, want its last %d", len(got), got[max(0, len(got)-8):], maxBootConsoleBytes)
+	}
+	if got := readConsoleTail(filepath.Join(dir, "missing.log")); got != nil {
+		t.Errorf("a missing console came back as %q", got)
+	}
+	if got := readConsoleTail(dir); got != nil {
+		t.Errorf("a directory came back as %q", got)
 	}
 }
