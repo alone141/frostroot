@@ -204,7 +204,7 @@ func (c *Controller) formPage() Page {
 		return page
 	}
 	if c.jobRunning() {
-		page.Blocks = append(page.Blocks, note(jobSentence(c.job.job, c.imageName(c.job.job.Dir))+" is running, so this image is saved now and built after it."))
+		page.Blocks = append(page.Blocks, note(jobSentence(c.job.job, c.imageName(c.job.job.Dir))+" is running, so this image is only saved now: build it from its page once that is done."))
 		page.Actions = []Action{primary(c.action("&Create it", func() { c.saveNew(false) })), escape(c.action("Cancel", back))}
 		return page
 	}
