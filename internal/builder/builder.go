@@ -167,6 +167,11 @@ type Result struct {
 	// another order than the offline rebuild), and neither is an offline
 	// build of a lock from before frostroot 0.6, which records no instant.
 	Reproducible bool
+	// StaleMirrorPockets are the pockets of the mirror an online Ubuntu
+	// build installed from whose index is older than Ubuntu's archive ever
+	// serves one: the image holds their packages as of then. Ubuntu's own
+	// archive that old is refused instead, with ErrStaleArchive.
+	StaleMirrorPockets []StalePocket
 }
 
 // Builder runs builds: an Ubuntu recipe's with its Bootstrapper, a Fedora
@@ -370,6 +375,9 @@ func (b *Builder) Build(ctx context.Context, imageRecipe recipe.Recipe, options 
 		var lock recipe.Lockfile
 		if lock, counts, err = image.composeLock(); err != nil {
 			return failBuild(err)
+		}
+		if mirrored, ok := image.(interface{ staleMirrorPockets() []StalePocket }); ok {
+			result.StaleMirrorPockets = mirrored.staleMirrorPockets()
 		}
 		if tools != nil {
 			// A lock for WSL names no target, as every lock written before

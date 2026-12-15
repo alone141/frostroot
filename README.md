@@ -1945,6 +1945,11 @@ like:
 authorities from `ca-certificates` plus whatever `[certificates]` names; see
 [Networks that inspect TLS](#networks-that-inspect-tls). The Ubuntu archive
 is fetched over plain HTTP with signed metadata, so it is never affected.
+A signature says who wrote an index, not when: Ubuntu's carry no expiry, so
+someone on the path could replay an old one and freeze the lock at that
+day's packages. `build` refuses an `-updates` or `-security` index from
+Ubuntu's archive dated more than a week ago (exit 1), since Ubuntu
+republishes both every day, and says on stderr when a mirror's is that old.
 frostroot's own downloads trust the host's store, the recipe's
 `[certificates]` and `--ca-bundle FILE`; `init` has no recipe until it
 writes one, so give its package search `--ca-bundle`.

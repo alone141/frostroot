@@ -45,7 +45,8 @@ func sampleAptLists() map[string]string {
 			"Package: git\nArchitecture: amd64\nVersion: 1:2.34.1-1ubuntu1\nFilename: pool/main/g/git/git_1%3a2.34.1-1ubuntu1_amd64.deb\nSize: 3100000\nSHA256: 0000000000000000000000000000000000000000000000000000000000000000\n",
 		"archive.ubuntu.com_ubuntu_dists_jammy-updates_main_binary-amd64_Packages": "Package: git\nArchitecture: amd64\nVersion: 1:2.34.1-1ubuntu1.11\n" +
 			"Filename: pool/main/g/git/git_1%3a2.34.1-1ubuntu1.11_amd64.deb\nSize: 3165964\nSHA256: " + sampleGitSHA256 + "\n",
-		"archive.ubuntu.com_ubuntu_dists_jammy-updates_InRelease": "Origin: Ubuntu\n",
+		"archive.ubuntu.com_ubuntu_dists_jammy-updates_InRelease":  "-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA512\n\nOrigin: Ubuntu\nDate: " + freshReleaseDate() + "\n",
+		"archive.ubuntu.com_ubuntu_dists_jammy-security_InRelease": "-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA512\n\nOrigin: Ubuntu\nDate: " + freshReleaseDate() + "\n",
 	}
 }
 
