@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"frostroot/internal/distro"
 	"frostroot/internal/pool"
@@ -47,6 +48,10 @@ type ubuntuBuild struct {
 	// Set by bootstrap.
 	stage             Stage
 	installedPackages []recipe.LockPackage
+
+	// Set by composeLock: the mirror's pockets older than Ubuntu's archive
+	// ever is, which the build says.
+	staleMirror []StalePocket
 }
 
 // newUbuntuBuild resolves the release and, offline, the lock, and reads the
@@ -305,6 +310,15 @@ func (u *ubuntuBuild) checkAgainstLock() (packageCounts, error) {
 
 func (u *ubuntuBuild) composeLock() (recipe.Lockfile, packageCounts, error) {
 	stage, imageRecipe, installedPackages := u.stage, u.imageRecipe, u.installedPackages
+	// Before anything is recorded: a lock of an archive that answered as it
+	// was weeks ago would pin every rebuild to that day.
+	dates, err := archivePocketDates(stage.AptListsDir, AptListPrefix(u.archiveURL), u.pockets)
+	if err != nil {
+		return recipe.Lockfile{}, packageCounts{}, err
+	}
+	if u.staleMirror, err = checkArchiveFresh(dates, time.Now(), u.mirrorURL != ""); err != nil {
+		return recipe.Lockfile{}, packageCounts{}, err
+	}
 	if err := recordChecksums(stage.AptListsDir, installedPackages, indexOrigins(u.release, u.archiveURL, imageRecipe.Sources)); err != nil {
 		return recipe.Lockfile{}, packageCounts{}, err
 	}
@@ -367,4 +381,10 @@ func (u *ubuntuBuild) composeLock() (recipe.Lockfile, packageCounts, error) {
 		counts.python = len(pythonResult.Wheels)
 	}
 	return lock, counts, nil
+}
+
+// staleMirrorPockets returns the pockets of the mirror the build installed
+// from that are older than Ubuntu's archive ever is.
+func (u *ubuntuBuild) staleMirrorPockets() []StalePocket {
+	return u.staleMirror
 }

@@ -113,6 +113,11 @@ with another SHA-256 is refused (exit 1) with both checksums, since neither
 the archive nor PyPI publishes two files under one name. The old lock and
 image stay as they were; delete frostroot.lock to take the new files.
 
+Ubuntu republishes -updates and -security every day, and apt takes a signed
+index of any age, so an index older than a week is a replay: from Ubuntu's
+archive it is refused (exit 1) before a lock is written, and from a mirror,
+which may lag on purpose, it is a warning on stderr with its date.
+
 With --offline, rebuild the image from frostroot.lock and vendor/debs, or
 vendor/rpms for Fedora (see frostroot vendor), without the network: the same
 packages at the same versions, verified against the lock, frozen at the lock's
@@ -369,7 +374,21 @@ func (a *App) runBuilder(ctx context.Context, outcome buildOutcome, options buil
 	if err != nil {
 		return outcome, explainBuildFailure(err, outcome)
 	}
+	// Information, never the exit code: a mirror may lag on purpose.
+	for _, stale := range result.StaleMirrorPockets {
+		out.Note(staleMirrorNote(stale))
+	}
 	return outcome, nil
+}
+
+// staleMirrorNote says that a pocket of the mirror is older than Ubuntu's
+// archive ever is.
+func staleMirrorNote(stale builder.StalePocket) string {
+	if stale.Date.IsZero() {
+		return fmt.Sprintf("warning: the mirror's %s gives no date, so this image may hold its packages as of any day\n", stale.Suite)
+	}
+	return fmt.Sprintf("warning: the mirror's %s is dated %s, and Ubuntu's archive republishes it every day: this image and its lock hold its packages as of then\n",
+		stale.Suite, stale.Date.UTC().Format(time.DateOnly))
 }
 
 // explainBuildFailure returns err, the failure of a build from an archive,
