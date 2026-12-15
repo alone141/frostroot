@@ -9,7 +9,9 @@ package pool
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"path"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -72,7 +74,7 @@ func (e Entry) DownloadURL() string {
 // each. It refuses locks of another format version or of a family it cannot
 // vendor, locks without checksums, packages from a repository the lock does
 // not describe, file names that could escape the pool directory, and URLs
-// that carry credentials.
+// that carry credentials or are not plain, as checkPlainURL says.
 func Manifest(lock recipe.Lockfile) ([]Entry, error) {
 	if lock.Version != 1 {
 		return nil, fmt.Errorf("%w: format version %d, want 1", ErrBadLock, lock.Version)
@@ -86,11 +88,14 @@ func Manifest(lock recipe.Lockfile) ([]Entry, error) {
 	if family == distro.Fedora {
 		return fedoraManifest(lock)
 	}
-	if err := refuseCredentials("mirror", lock.Mirror); err != nil {
-		return nil, err
+	// A lock with no mirror is built from the release's archive.
+	if lock.Mirror != "" {
+		if err := checkPlainURL("mirror", lock.Mirror, "http", "https"); err != nil {
+			return nil, err
+		}
 	}
 	for _, repository := range lock.Repositories {
-		if err := refuseCredentials("repository "+repository.Name, repository.URL); err != nil {
+		if err := checkPlainURL("repository "+repository.Name, repository.URL, "http", "https"); err != nil {
 			return nil, err
 		}
 	}
@@ -194,7 +199,7 @@ func WheelManifest(lock recipe.Lockfile) ([]Entry, error) {
 			return nil, err
 		}
 		if !strings.HasPrefix(wheel.URL, "https://") {
-			return nil, fmt.Errorf("%w: package %s has url %q, which is not https", ErrBadLock, wheel.Name, wheel.URL)
+			return nil, fmt.Errorf("%w: package %s has url %q, which is not https", ErrBadLock, wheel.Name, recipe.RedactURL(wheel.URL))
 		}
 		entries = append(entries, Entry{
 			Package:  wheel.Name,
@@ -206,6 +211,23 @@ func WheelManifest(lock recipe.Lockfile) ([]Entry, error) {
 		})
 	}
 	return entries, nil
+}
+
+// checkPlainURL refuses rawURL, which what names, unless it is a URL of
+// one of schemes with a host and no credentials, query, fragment or space:
+// every URL a build records is one. vendor joins a package's path to it,
+// which would land inside a query, and a token in one must not be quoted.
+func checkPlainURL(what, rawURL string, schemes ...string) error {
+	// Credentials first, so that the refusal says why: in
+	// "https://user:12?s@host" net/url reads no userinfo, only a query.
+	if err := refuseCredentials(what, rawURL); err != nil {
+		return err
+	}
+	parsed, err := url.Parse(rawURL)
+	if err != nil || !slices.Contains(schemes, parsed.Scheme) || parsed.Host == "" || strings.ContainsAny(rawURL, "?# \t\r\n\v\f") {
+		return fmt.Errorf("%w: %s has url %q, which is not a plain %s URL with no query, fragment or space", ErrBadLock, what, recipe.RedactURL(rawURL), strings.Join(schemes, " or "))
+	}
+	return nil
 }
 
 // refuseCredentials returns ErrBadLock when rawURL, which the lock gives for

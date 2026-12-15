@@ -461,6 +461,78 @@ func TestManifestsRefuseCredentials(t *testing.T) {
 	}
 }
 
+// TestManifestsRefuseAnURLThatIsNotPlain: a hand-edited lock's mirror or
+// source with a query, a fragment or no host was taken as it was, and a
+// wheel's http URL was quoted whole, so a token in a query reached stderr.
+// Each is refused, and the refusal names the URL without the token.
+func TestManifestsRefuseAnURLThatIsNotPlain(t *testing.T) {
+	withRepository := func(repositoryURL string) recipe.Lockfile {
+		fromDocker := entryFor("docker-ce", "3")
+		fromDocker.Source = "docker"
+		lock := lockFor(entryFor("curl", "1"), fromDocker)
+		lock.Repositories = []recipe.LockRepository{{Name: "docker", URL: repositoryURL, Suite: "noble", Components: []string{"stable"}}}
+		return lock
+	}
+	withMirror := func(mirrorURL string) recipe.Lockfile {
+		lock := lockFor(entryFor("curl", "1"))
+		lock.Mirror = mirrorURL
+		return lock
+	}
+	refusals := map[string]func() error{
+		"mirror with a query": func() error {
+			_, err := Manifest(withMirror("https://mirror.example/ubuntu?token=s3cret"))
+			return err
+		},
+		"mirror with a fragment": func() error {
+			_, err := Manifest(withMirror("http://mirror.example/ubuntu#s3cret"))
+			return err
+		},
+		"mirror with an empty query": func() error {
+			_, err := Manifest(withMirror("http://mirror.example/ubuntu?"))
+			return err
+		},
+		"mirror with no host": func() error {
+			_, err := Manifest(withMirror("http:///ubuntu"))
+			return err
+		},
+		"mirror of another scheme": func() error {
+			_, err := Manifest(withMirror("ftp://mirror.example/ubuntu"))
+			return err
+		},
+		"repository with a query": func() error {
+			_, err := Manifest(withRepository("https://download.example/linux/ubuntu?token=s3cret"))
+			return err
+		},
+		"wheel url, not https, with a query": func() error {
+			numpy := wheelEntry("https://files.pythonhosted.org", "numpy", "2.5.3")
+			numpy.URL = "http://index.example/numpy-2.5.3-py3-none-any.whl?token=s3cret"
+			_, err := WheelManifest(wheelLock(numpy))
+			return err
+		},
+	}
+	for name, refusal := range refusals {
+		t.Run(name, func(t *testing.T) {
+			err := refusal()
+			if !errors.Is(err, ErrBadLock) {
+				t.Fatalf("error = %v, want ErrBadLock", err)
+			}
+			if strings.Contains(err.Error(), "s3cret") {
+				t.Errorf("the refusal quotes the token: %v", err)
+			}
+		})
+	}
+	// Every URL a build records still passes: the archive's own over http,
+	// a mirror with a port, a source over https, and a lock with no mirror.
+	for _, mirrorURL := range []string{"", "http://archive.ubuntu.com/ubuntu", "http://127.0.0.1:8080/ubuntu/", "https://mirror.example/ubuntu"} {
+		if _, err := Manifest(withMirror(mirrorURL)); err != nil {
+			t.Errorf("the mirror %q is refused: %v", mirrorURL, err)
+		}
+	}
+	if _, err := Manifest(withRepository("https://download.docker.com/linux/ubuntu")); err != nil {
+		t.Errorf("an https source is refused: %v", err)
+	}
+}
+
 func TestVerify(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "debs")
 	present, missing, wrongContent, wrongSize := entryFor("present", "1"), entryFor("missing", "1"), entryFor("content", "1"), entryFor("size", "1")
