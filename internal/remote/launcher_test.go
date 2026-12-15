@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -96,8 +97,8 @@ func newFakeGuest(t *testing.T) *fakeGuest {
 // recipeDir is the guest's recipe directory.
 func (g *fakeGuest) recipeDir() string { return filepath.Join(g.dir, "recipe") }
 
-func (g *fakeGuest) InstallBinary(_ context.Context, binary io.Reader) (string, error) {
-	content, err := io.ReadAll(binary)
+func (g *fakeGuest) InstallBinary(_ context.Context, program io.Reader) (string, error) {
+	content, err := io.ReadAll(program)
 	if err != nil {
 		return "", err
 	}
@@ -288,8 +289,8 @@ func newLaunchSetup(t *testing.T) *launchSetup {
 			t.Fatal(err)
 		}
 	}
-	binary := filepath.Join(t.TempDir(), "frostroot-linux-amd64")
-	if err := os.WriteFile(binary, []byte("the Linux frostroot"), 0o755); err != nil {
+	linuxBinary := filepath.Join(t.TempDir(), "frostroot-linux-amd64")
+	if err := os.WriteFile(linuxBinary, []byte("the Linux frostroot"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	digest := sha256.Sum256([]byte("the Linux frostroot"))
@@ -308,7 +309,7 @@ func newLaunchSetup(t *testing.T) *launchSetup {
 		Lock:              LockIdentity{Distro: "ubuntu", Release: "24.04", Arch: "amd64"},
 		LogNames:          []string{"mmdebstrap.log", "mkosi.log"},
 		LogRoot:           filepath.Join(t.TempDir(), "logs"),
-		LinuxBinary:       binary,
+		LinuxBinary:       linuxBinary,
 		LinuxBinarySHA256: hex.EncodeToString(digest[:]),
 		OnStep:            func(step Step) { setup.steps = append(setup.steps, step) },
 		OnGuestLine:       func(line string) { setup.lines = append(setup.lines, line) },
@@ -563,6 +564,41 @@ func TestLaunchFailuresLeaveThePreviousPair(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestLaunchRefusesALockOverItsCapBeforeReadingIt: a guest that declares
+// a lock over maxLockBytes is refused from the size alone, before a byte
+// of the lock is read, and nothing is placed.
+func TestLaunchRefusesALockOverItsCapBeforeReadingIt(t *testing.T) {
+	setup := newLaunchSetup(t)
+	lockByteRead := make(chan bool, 1)
+	setup.guest.fetchOutputs = func(_ context.Context, stream io.Writer) error {
+		record := []byte("frostroot transfer 1\nF")
+		record = binary.BigEndian.AppendUint16(record, uint16(len(testLockName)))
+		record = append(record, testLockName...)
+		record = binary.BigEndian.AppendUint64(record, uint64(maxLockBytes)+1)
+		if _, err := stream.Write(record); err != nil {
+			return err
+		}
+		// A pipe's write returns once the bytes were read, or fails once
+		// the reader has given up.
+		_, err := stream.Write([]byte("x"))
+		lockByteRead <- err == nil
+		return err
+	}
+	_, err := setup.build(t.Context())
+	if !errors.Is(err, ErrGuestFiles) || !errors.Is(err, transfer.ErrTooLarge) {
+		t.Fatalf("Build error = %v, want ErrGuestFiles wrapping transfer.ErrTooLarge", err)
+	}
+	select {
+	case read := <-lockByteRead:
+		if read {
+			t.Error("a byte of the lock was read after its size was over the cap")
+		}
+	default:
+		t.Error("the guest was not asked for its outputs")
+	}
+	setup.assertPreviousPair(t)
 }
 
 // TestLaunchRefusesADirectoryWhereTheOutputGoes before the guest starts.
