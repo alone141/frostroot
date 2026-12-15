@@ -236,16 +236,27 @@ func (p *preflightingBootstrapper) Preflight(spec BootstrapSpec) error {
 	return p.preflightErr
 }
 
+// sampleHostTrustPEM is the certificate store newTestOptions gives the
+// build host. Nothing parses it: apt and dnf are fakes.
+const sampleHostTrustPEM = "-----BEGIN CERTIFICATE-----\nhost\n-----END CERTIFICATE-----\n"
+
 // newTestOptions returns build options that keep the work root and the
 // hold root inside the test's temporary directory, and that work root.
+// The host's certificate store is a file of the test's too, holding
+// sampleHostTrustPEM, so that no test reads the real host's.
 func newTestOptions(t *testing.T) (options Options, workRoot string) {
 	t.Helper()
 	cacheHome := t.TempDir()
+	hostTrustPath := filepath.Join(t.TempDir(), "ca-certificates.crt")
+	if err := os.WriteFile(hostTrustPath, []byte(sampleHostTrustPEM), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	options = Options{
-		RecipeDir: t.TempDir(),
-		GOOS:      "linux",
-		Getenv:    fakeEnvironment(map[string]string{"XDG_CACHE_HOME": cacheHome}),
-		HoldRoot:  t.TempDir(),
+		RecipeDir:      t.TempDir(),
+		GOOS:           "linux",
+		Getenv:         fakeEnvironment(map[string]string{"XDG_CACHE_HOME": cacheHome}),
+		HoldRoot:       t.TempDir(),
+		HostTrustPaths: []string{hostTrustPath},
 	}
 	return options, filepath.Join(cacheHome, "frostroot")
 }

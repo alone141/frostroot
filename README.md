@@ -1371,6 +1371,14 @@ frostroot build --ca-bundle /etc/ssl/corp/proxy-root.pem
 That file never reaches the image or the lock, so a build with it produces
 the same bytes as a build without it. `vendor` takes the same flag.
 
+The authorities of `--ca-bundle` and `[certificates]` are added to the build
+host's own certificate store while apt and dnf fetch, never used in place of
+it. `build` reads the store from the first of the files Go looks in that
+exists, `/etc/ssl/certs/ca-certificates.crt` on Debian and Ubuntu,
+`/etc/pki/tls/certs/ca-bundle.crt` on Fedora, `/etc/ssl/ca-bundle.pem` on
+openSUSE, and on a host with none of them stops, exit 1, before apt or dnf
+fetches anything.
+
 **This costs no integrity.** Wheels install under `--require-hashes` against
 the lock's checksums and `.deb` files are checked against the archive's
 indexes, so a proxy that altered a byte fails the build. The certificate buys

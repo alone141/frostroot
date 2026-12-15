@@ -174,7 +174,7 @@ func (u *ubuntuBuild) bootstrap(ctx context.Context, workDir string) (string, er
 	// source behind a proxy that inspects TLS needs the authority here too.
 	// Offline there is no source to fetch and no network to inspect.
 	if offline == nil {
-		caInfoPath, err := writeAptCaInfo(workDir, u.buildTrustPEM())
+		caInfoPath, err := writeAptCaInfo(workDir, u.buildTrustPEM(), options.HostTrustPaths)
 		if err != nil {
 			return "", err
 		}
