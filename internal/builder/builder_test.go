@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -392,7 +393,7 @@ func TestBuildSuccessWritesLockAndTarball(t *testing.T) {
 		InstalledPackageCount: 2,
 		SourceDateEpoch:       1758067200,
 	}
-	if result != wantResult {
+	if !reflect.DeepEqual(result, wantResult) {
 		t.Errorf("Result = %+v, want %+v", result, wantResult)
 	}
 	assertNotCreated(t, spec.WorkDir) // removed after success
