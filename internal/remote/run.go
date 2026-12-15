@@ -28,10 +28,12 @@ type Command struct {
 	Stderr io.Writer
 	// Interrupt, when set, is a command Run runs in a session of its own
 	// when ctx is done, besides sending SIGINT: one that interrupts this
-	// command in the guest. sshd delivers no signal to a session that
-	// logged in as root, since OpenSSH runs a root login's session without
-	// privilege separation and session signaling needs it, so a command
-	// run as root is interrupted only this way. It is quoted as Args are.
+	// command in the guest, and exits 0 only when it did. Run runs it
+	// again while it fails, within the interrupt grace. sshd delivers no
+	// signal to a session that logged in as root, since OpenSSH runs a
+	// root login's session without privilege separation and session
+	// signaling needs it, so a command run as root is interrupted only
+	// this way. It is quoted as Args are.
 	Interrupt []string
 }
 
@@ -51,11 +53,11 @@ func (e *SignalError) Error() string {
 //
 // When ctx is done first, Run sends the command SIGINT, which sshd delivers
 // to the command's process group unless the session is root's, runs
-// command.Interrupt when it is set, and keeps relaying its output while it
-// exits. If it exits within the interrupt grace, Run returns its exit
-// status, 130 for a frostroot that was interrupted, with a nil error; the
-// caller knows it canceled ctx. If it does not, Run closes the whole
-// connection and returns ErrInterruptIgnored.
+// command.Interrupt when it is set until it succeeds, and keeps relaying
+// its output while it exits. If it exits within the interrupt grace, Run
+// returns its exit status, 130 for a frostroot that was interrupted, with
+// a nil error; the caller knows it canceled ctx. If it does not, Run
+// closes the whole connection and returns ErrInterruptIgnored.
 //
 // Run returns a *SignalError when the command was killed by a signal, and
 // ErrConnectionLost when the connection ended before the command reported
@@ -106,7 +108,9 @@ func (c *Client) Run(ctx context.Context, command Command) (int, error) {
 	// grace below ends a command that did not get it.
 	_ = session.Signal(ssh.SIGINT)
 	if len(command.Interrupt) > 0 {
-		go c.interrupt(command.Interrupt)
+		stopInterrupting := make(chan struct{})
+		defer close(stopInterrupting)
+		go c.interrupt(command.Interrupt, stopInterrupting)
 	}
 	grace := time.NewTimer(c.interruptGrace)
 	defer grace.Stop()
@@ -127,13 +131,32 @@ func (c *Client) Run(ctx context.Context, command Command) (int, error) {
 		closeErr)
 }
 
-// interrupt runs args in a session of its own, for at most the interrupt
-// grace. What it did shows in the interrupted command's exit, or the
-// grace ends that command, so its own result is not reported.
-func (c *Client) interrupt(args []string) {
+// interruptRetryInterval is the pause before an interrupt that failed is
+// run again: one that runs before the command can take it, as before the
+// guest's wrapper has written the command's process ID, fails.
+const interruptRetryInterval = time.Second
+
+// interrupt runs args in a session of its own until it exits 0, stop is
+// closed, or the interrupt grace is over. What it did shows in the
+// interrupted command's exit, or the grace ends that command, so its own
+// result is not reported.
+func (c *Client) interrupt(args []string, stop <-chan struct{}) {
 	ctx, cancel := context.WithTimeout(context.Background(), c.interruptGrace)
 	defer cancel()
-	_, _ = c.Run(ctx, Command{Args: args})
+	retry := time.NewTicker(interruptRetryInterval)
+	defer retry.Stop()
+	for ctx.Err() == nil {
+		if status, err := c.Run(ctx, Command{Args: args}); err == nil && status == 0 {
+			return
+		}
+		select {
+		case <-stop:
+			return
+		case <-ctx.Done():
+			return
+		case <-retry.C:
+		}
+	}
 }
 
 // exitResult turns what Session.Wait returned into Run's results.

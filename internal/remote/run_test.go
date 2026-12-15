@@ -284,6 +284,51 @@ func TestRunInterruptsWhenTheContextIsCanceled(t *testing.T) {
 	}
 }
 
+// TestRunRetriesAnInterruptThatFailed: an interrupt that runs before the
+// command can take it, as before the guest's wrapper has written its
+// process ID, fails, and is run again until it reaches the command, within
+// the grace; once it succeeded it is not run again.
+func TestRunRetriesAnInterruptThatFailed(t *testing.T) {
+	interrupted := make(chan struct{})
+	var attempts atomic.Int32
+	guest, config := startGuest(t, newTestKeys(t), guestOptions{
+		run: func(session *testSession) {
+			if session.command == "'interrupt'" {
+				if attempts.Add(1) == 1 {
+					session.exit(1)
+					return
+				}
+				close(interrupted)
+				session.exit(0)
+				return
+			}
+			// Signals do nothing, as for a root session: only the
+			// interrupt ends the command.
+			select {
+			case <-interrupted:
+				session.exit(130)
+			case <-session.ended:
+			}
+		},
+	})
+	config.InterruptGrace = 20 * time.Second
+	client := dialForTest(t, config)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go func() {
+		waitForCommand(t, guest)
+		cancel()
+	}()
+	status, err := client.Run(ctx, Command{Args: []string{"frostroot", "build"}, Interrupt: []string{"interrupt"}})
+	if err != nil || status != 130 {
+		t.Fatalf("Run = %d, %v; want 130, from the interrupt's second attempt", status, err)
+	}
+	time.Sleep(2 * interruptRetryInterval)
+	if got := attempts.Load(); got != 2 {
+		t.Errorf("the interrupt ran %d times, want 2", got)
+	}
+}
+
 func TestRunClosesWhenAnInterruptIsIgnored(t *testing.T) {
 	signals := make(chan string, 1)
 	guest, config := startGuest(t, newTestKeys(t), guestOptions{
