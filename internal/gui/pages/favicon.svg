@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="frostroot">
-  <path fill="#BFE6FA" d="M32 4 56.25 18V46L32 60 7.75 46V18Z"/>
+  <path fill="#3E8AC4" d="M32 4 56.25 18V46L32 60 7.75 46V18Z"/>
+  <path fill="#BFE6FA" d="M32 8 52.75 20V44L32 56 11.25 44V20Z"/>
   <path fill="#1B4F8F" d="M36 16h9L28 48h-9Z"/>
 </svg>

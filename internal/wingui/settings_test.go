@@ -104,6 +104,11 @@ func TestIconIsTheMark(t *testing.T) {
 	if beside := at(size/2+8, size/2); beside != [4]byte{0xFA, 0xE6, 0xBF, 0xFF} {
 		t.Errorf("beside the slash the pixel is %v, want the hexagon's ice", beside)
 	}
+	// A rim of a darker blue keeps the pale hexagon seen on a white title
+	// bar: just inside the top corner is all rim.
+	if rim := at(size/2, 1); rim != [4]byte{0xC4, 0x8A, 0x3E, 0xFF} {
+		t.Errorf("just inside the top corner the pixel is %v, want the rim's blue", rim)
+	}
 	// The hexagon stands on a corner, so the middle of the top row is
 	// partly covered and the rows' ends are clear.
 	if top := at(size/2, 0); top[3] == 0 {

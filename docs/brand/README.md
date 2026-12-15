@@ -9,8 +9,8 @@ Where the mark is used:
 - The README shows the logo at its top, the dark one on a dark page.
 - The native window draws the mark as its icon, in code, at the size the
   screen asks for (`iconPixels` in `internal/wingui/icon.go`):
-  `frostroot.exe` carries no resources, so no file is loaded. Its two
-  polygons and two colours are the SVG's, written out again there.
+  `frostroot.exe` carries no resources, so no file is loaded. Its three
+  polygons and three colours are the SVG's, written out again there.
 - `gui`'s pages serve a copy of `frostroot-mark.svg` as their icon
   (`internal/gui/pages/favicon.svg`).
 
@@ -28,21 +28,24 @@ pages and the numbers in `iconPixels`.
 
 The SVGs are written by hand and are the source. The wordmark is drawn as
 strokes, not set in a font, so it looks the same on a machine with any
-fonts. The PNGs are `frostroot-mark.svg` rendered by Chrome at 1024 pixels
-and scaled down with Pillow's Lanczos filter; make them again after any
-change to the mark.
+fonts. The PNGs are the mark's polygons drawn with Pillow at 1024 pixels and
+scaled down with its Lanczos filter; make them again after any change to
+the mark.
 
 ## Colours
 
 | Colour | Hex | Where |
 |---|---|---|
-| Ice | `#BFE6FA` | The hexagon. |
+| Rim | `#3E8AC4` | The hexagon's edge. |
+| Ice | `#BFE6FA` | The hexagon inside its rim. |
 | Deep blue | `#1B4F8F` | The slash; the wordmark on a light background. |
 | Frost white | `#E6F4FC` | The wordmark on a dark background. |
 
-The mark keeps its two colours on every background. On white the hexagon is
-pale by design, and the slash carries it; don't darken the hexagon to
-compensate, and don't put the mark on a background close to Ice.
+The mark keeps its colours on every background. Ice alone was too pale to
+see on a white title bar at 16 pixels, so the hexagon has a rim of a darker
+blue, 3.5 units of the mark's 64 wide (the inner hexagon is the outer one
+scaled about the centre to 20.75 units from it at the sides). Don't put the
+mark on a background close to Rim or Ice.
 
 ## Clear space and minimum size
 
