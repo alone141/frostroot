@@ -1,12 +1,15 @@
 package builder
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"frostroot/internal/pki"
 	"frostroot/internal/recipe"
@@ -82,32 +85,65 @@ func ReadCertificates(recipeDir string, certificatePaths []string) (CertificateS
 	return set, nil
 }
 
-// HostTrustPath is the build host's own certificate store, which apt would
-// use if it were not given another.
-const HostTrustPath = "/etc/ssl/certs/ca-certificates.crt"
+// DefaultHostTrustPaths are the files a Linux host keeps its own
+// certificate store in, in the order Go's crypto/x509 looks for them; the
+// first that exists is the host's store.
+var DefaultHostTrustPaths = []string{
+	"/etc/ssl/certs/ca-certificates.crt",                // Debian, Ubuntu, Arch, Gentoo
+	"/etc/pki/tls/certs/ca-bundle.crt",                  // Fedora, RHEL 6
+	"/etc/ssl/ca-bundle.pem",                            // openSUSE
+	"/etc/pki/tls/cacert.pem",                           // OpenELEC
+	"/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem", // CentOS, RHEL 7
+	"/etc/ssl/cert.pem",                                 // Alpine
+}
+
+// ErrNoHostTrust means the build was given certificate authorities to
+// trust beyond the host's and the host has no certificate store to add them
+// to. Apt's CaInfo and dnf's sslcacert replace the store they are given, so
+// a bundle of the extras alone would trust them in place of the host's
+// roots, and every source they do not sign would fail to verify.
+var ErrNoHostTrust = errors.New("no certificate store on the build host")
+
+// readHostTrust returns the host's certificate store: the first of
+// trustPaths that exists and is not empty, or of DefaultHostTrustPaths when
+// trustPaths is nil.
+func readHostTrust(trustPaths []string) ([]byte, error) {
+	if trustPaths == nil {
+		trustPaths = DefaultHostTrustPaths
+	}
+	for _, trustPath := range trustPaths {
+		hostPEM, err := os.ReadFile(trustPath)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("reading %s: %w", trustPath, err)
+		}
+		if len(bytes.TrimSpace(hostPEM)) == 0 {
+			continue
+		}
+		return hostPEM, nil
+	}
+	return nil, fmt.Errorf("%w: none of %s holds one, and the certificate authorities this build was given are added to the host's, never used in place of them", ErrNoHostTrust, strings.Join(trustPaths, ", "))
+}
 
 // writeAptCaInfo writes the bundle apt verifies HTTPS sources against into
 // workDir and returns its path, or "" when the build trusts nothing beyond
 // the host's own store, which is what apt uses by then anyway. The host's
 // certificates come first, because Acquire::https::CaInfo replaces the store
 // rather than adding to it: a network that inspects only some hosts must
-// still verify the rest.
-func writeAptCaInfo(workDir string, extraPEM []byte) (string, error) {
+// still verify the rest. A host with no store of its own is
+// ErrNoHostTrust. hostTrustPaths is Options.HostTrustPaths.
+func writeAptCaInfo(workDir string, extraPEM []byte, hostTrustPaths []string) (string, error) {
 	if len(extraPEM) == 0 {
 		return "", nil
 	}
-	hostPEM, err := os.ReadFile(HostTrustPath)
+	hostPEM, err := readHostTrust(hostTrustPaths)
 	if err != nil {
-		// A host with no store of its own is not an error: the build then
-		// trusts exactly what it was given.
-		if !errors.Is(err, os.ErrNotExist) {
-			return "", fmt.Errorf("reading %s: %w", HostTrustPath, err)
-		}
-		hostPEM = nil
+		return "", err
 	}
 	caInfoPath := filepath.Join(workDir, "apt-ca-bundle.pem")
-	bundle := append(append([]byte(nil), hostPEM...), extraPEM...)
-	if err := writeStageFile(caInfoPath, bundle); err != nil {
+	if err := writeStageFile(caInfoPath, slices.Concat(hostPEM, extraPEM)); err != nil {
 		return "", err
 	}
 	return caInfoPath, nil

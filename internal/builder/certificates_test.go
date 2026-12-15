@@ -13,6 +13,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -162,17 +163,32 @@ func TestCheckCertificatesAgainstLockReportsEveryDifference(t *testing.T) {
 	}
 }
 
+// writeHostStore writes a host certificate store holding a certificate of
+// its own into a temporary directory, and returns its path and contents.
+func writeHostStore(t *testing.T) (string, []byte) {
+	t.Helper()
+	hostPEM := certificatePEM(t, "Host Root CA")
+	hostTrustPath := filepath.Join(t.TempDir(), "ca-bundle.crt")
+	if err := os.WriteFile(hostTrustPath, hostPEM, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return hostTrustPath, hostPEM
+}
+
 func TestWriteAptCaInfoPutsTheHostsCertificatesFirst(t *testing.T) {
 	workDir := t.TempDir()
+	hostTrustPath, hostPEM := writeHostStore(t)
 
-	// Nothing to add: apt keeps its own store, and no file is written.
-	path, err := writeAptCaInfo(workDir, nil)
+	// Nothing to add: apt keeps its own store, and no file is written,
+	// whether the host has a store or not.
+	missing := filepath.Join(t.TempDir(), "missing.crt")
+	path, err := writeAptCaInfo(workDir, nil, []string{missing})
 	if err != nil || path != "" {
 		t.Fatalf("writeAptCaInfo with no trust = %q, %v; want the host's own store", path, err)
 	}
 
 	extra := certificatePEM(t, "Corp Root CA")
-	path, err = writeAptCaInfo(workDir, extra)
+	path, err = writeAptCaInfo(workDir, extra, []string{hostTrustPath})
 	if err != nil {
 		t.Fatalf("writeAptCaInfo: %v", err)
 	}
@@ -180,14 +196,97 @@ func TestWriteAptCaInfoPutsTheHostsCertificatesFirst(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reading the bundle: %v", err)
 	}
-	if !strings.HasSuffix(string(written), string(extra)) {
-		t.Error("the extra authority is not at the end of the bundle")
-	}
 	// CaInfo replaces apt's store rather than adding to it, so whatever the
 	// host trusts has to be in the file as well.
-	hostPEM, hostErr := os.ReadFile(HostTrustPath)
-	if hostErr == nil && !strings.HasPrefix(string(written), string(hostPEM)) {
-		t.Error("the host's own certificates are not at the front of the bundle")
+	if want := string(hostPEM) + string(extra); string(written) != want {
+		t.Errorf("the bundle is\n%s\nwant the host's store, then the extra authority:\n%s", written, want)
+	}
+}
+
+// TestReadHostTrustLooksBeyondDebiansStore: a Fedora or openSUSE host keeps
+// its store at another path, and the extra authorities must be added to it
+// rather than trusted in its place.
+func TestReadHostTrustLooksBeyondDebiansStore(t *testing.T) {
+	hostTrustPath, hostPEM := writeHostStore(t)
+	dir := t.TempDir()
+	missing := filepath.Join(dir, "ca-certificates.crt")
+	empty := filepath.Join(dir, "empty.pem")
+	if err := os.WriteFile(empty, []byte("\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name       string
+		trustPaths []string
+		wantPEM    []byte
+		wantErr    error
+	}{
+		{"the first exists", []string{hostTrustPath, missing}, hostPEM, nil},
+		{"the first is missing", []string{missing, hostTrustPath}, hostPEM, nil},
+		{"the first is empty", []string{empty, hostTrustPath}, hostPEM, nil},
+		{"none exists", []string{missing}, nil, ErrNoHostTrust},
+		{"only an empty one", []string{missing, empty}, nil, ErrNoHostTrust},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := readHostTrust(test.trustPaths)
+			if !errors.Is(err, test.wantErr) || string(got) != string(test.wantPEM) {
+				t.Errorf("readHostTrust(%q) = %d bytes, %v; want %d bytes, %v", test.trustPaths, len(got), err, len(test.wantPEM), test.wantErr)
+			}
+		})
+	}
+}
+
+func TestDefaultHostTrustPathsNameTheStoresOfTheCommonFamilies(t *testing.T) {
+	for _, want := range []string{
+		"/etc/ssl/certs/ca-certificates.crt",                // Debian and Ubuntu, first
+		"/etc/pki/tls/certs/ca-bundle.crt",                  // Fedora
+		"/etc/ssl/ca-bundle.pem",                            // openSUSE
+		"/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem", // RHEL
+	} {
+		if !slices.Contains(DefaultHostTrustPaths, want) {
+			t.Errorf("DefaultHostTrustPaths = %q, want it to name %s", DefaultHostTrustPaths, want)
+		}
+	}
+	if DefaultHostTrustPaths[0] != "/etc/ssl/certs/ca-certificates.crt" {
+		t.Errorf("DefaultHostTrustPaths starts with %s, want Debian's and Ubuntu's store", DefaultHostTrustPaths[0])
+	}
+}
+
+// TestWriteAptCaInfoRefusesAHostWithoutAStore: a bundle of the extra
+// authorities alone would replace the host's roots, so there is none.
+func TestWriteAptCaInfoRefusesAHostWithoutAStore(t *testing.T) {
+	workDir := t.TempDir()
+	missing := filepath.Join(t.TempDir(), "ca-certificates.crt")
+	path, err := writeAptCaInfo(workDir, certificatePEM(t, "Corp Root CA"), []string{missing})
+	if !errors.Is(err, ErrNoHostTrust) || path != "" {
+		t.Fatalf("writeAptCaInfo = %q, %v; want %v", path, err, ErrNoHostTrust)
+	}
+	if !strings.Contains(err.Error(), missing) {
+		t.Errorf("the error %q does not name where it looked", err)
+	}
+	if _, err := os.Stat(filepath.Join(workDir, "apt-ca-bundle.pem")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a bundle was written without the host's store: %v", err)
+	}
+}
+
+// TestBuildRefusesExtraTrustOnAHostWithoutAStore: the Ubuntu build, its
+// image's apt and a disk's tools tree's alike, stops rather than trusting
+// --ca-bundle's authorities alone.
+func TestBuildRefusesExtraTrustOnAHostWithoutAStore(t *testing.T) {
+	options, _ := newTestOptions(t)
+	options.HostTrustPaths = []string{filepath.Join(t.TempDir(), "ca-certificates.crt")}
+	options.ExtraTrustPEM = certificatePEM(t, "Build-only Proxy CA")
+	if _, err := buildWith(&fakeBootstrapper{}, options); !errors.Is(err, ErrNoHostTrust) {
+		t.Fatalf("Build = %v, want %v", err, ErrNoHostTrust)
+	}
+	if _, err := os.Stat(filepath.Join(options.RecipeDir, LockFileName)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a build that stopped wrote a lock: %v", err)
+	}
+
+	// Without extra authorities the host's store is apt's own business.
+	options.ExtraTrustPEM = nil
+	if _, err := buildWith(&fakeBootstrapper{}, options); err != nil {
+		t.Errorf("Build without extra trust = %v, want it to build", err)
 	}
 }
 
@@ -197,7 +296,8 @@ func TestWriteAptCaInfoIsWorldReadableWhateverTheUmask(t *testing.T) {
 	// already does for the provision scripts.
 	setUmask(t, 0o077)
 
-	path, err := writeAptCaInfo(t.TempDir(), certificatePEM(t, "Corp Root CA"))
+	hostTrustPath, _ := writeHostStore(t)
+	path, err := writeAptCaInfo(t.TempDir(), certificatePEM(t, "Corp Root CA"), []string{hostTrustPath})
 	if err != nil {
 		t.Fatalf("writeAptCaInfo: %v", err)
 	}

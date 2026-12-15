@@ -338,6 +338,7 @@ type diskToolsTree struct {
 	release      distro.Release
 	mirrorURL    string // replaces the archive's URL, from --mirror; "" for the archive
 	trustPEM     []byte // what the tree's apt trusts beyond the host's store
+	hostTrust    []string
 	insecure     bool
 	epoch        int64
 	offline      *offlinePlan // nil online
@@ -361,6 +362,7 @@ func newDiskToolsTree(bootstrapper Bootstrapper, runner ToolRunner, options Opti
 		release:      release,
 		mirrorURL:    options.MirrorURL,
 		trustPEM:     trustPEM,
+		hostTrust:    options.HostTrustPaths,
 		insecure:     options.Insecure,
 		epoch:        epoch,
 		offline:      offline,
@@ -409,7 +411,7 @@ func (d *diskToolsTree) make(ctx context.Context, buildDir string) error {
 		Progress:        toolsTreeProgress{d.progress},
 	}
 	if d.offline == nil {
-		caInfoPath, err := writeAptCaInfo(d.workDir, d.trustPEM)
+		caInfoPath, err := writeAptCaInfo(d.workDir, d.trustPEM, d.hostTrust)
 		if err != nil {
 			return err
 		}

@@ -399,13 +399,29 @@ func TestBuildFedoraGivesDnfTheCABundle(t *testing.T) {
 	for _, configDir := range []string{bootstrapper.runSpec.ToolsConfigDir, bootstrapper.runSpec.ImageConfigDir} {
 		tree := filepath.Join(configDir, fedoraPackageManagerTree)
 		bundle, err := os.ReadFile(filepath.Join(tree, "etc", "frostroot-trust", "ca-bundle.pem"))
-		if err != nil || !strings.HasSuffix(string(bundle), string(options.ExtraTrustPEM)) {
-			t.Errorf("%s: bundle = %q, %v; want it to end with the extra authority", tree, bundle, err)
+		if want := sampleHostTrustPEM + string(options.ExtraTrustPEM); err != nil || string(bundle) != want {
+			t.Errorf("%s: bundle = %q, %v; want the host's store, then the extra authority: %q", tree, bundle, err, want)
 		}
 		repoFile, err := os.ReadFile(filepath.Join(tree, "etc", "yum.repos.d", "mkosi.repo"))
 		if err != nil || strings.Count(string(repoFile), "sslcacert=/etc/frostroot-trust/ca-bundle.pem\n") != 2 {
 			t.Errorf("%s: every repository should verify with the bundle:\n%s", tree, repoFile)
 		}
+	}
+}
+
+// TestBuildFedoraRefusesExtraTrustOnAHostWithoutAStore: sslcacert replaces
+// dnf's store, so a bundle of --ca-bundle's authorities alone would trust
+// them in place of the host's roots.
+func TestBuildFedoraRefusesExtraTrustOnAHostWithoutAStore(t *testing.T) {
+	options, _ := newTestOptions(t)
+	options.HostTrustPaths = []string{filepath.Join(t.TempDir(), "ca-bundle.crt")}
+	options.ExtraTrustPEM = []byte("-----BEGIN CERTIFICATE-----\nproxy\n-----END CERTIFICATE-----\n")
+	bootstrapper := newFakeFedoraBootstrapper()
+	if _, err := (&Builder{Fedora: bootstrapper}).Build(context.Background(), sampleFedoraRecipe(), options); !errors.Is(err, ErrNoHostTrust) {
+		t.Fatalf("Build = %v, want %v", err, ErrNoHostTrust)
+	}
+	if bootstrapper.ran {
+		t.Error("mkosi ran without the host's store")
 	}
 }
 

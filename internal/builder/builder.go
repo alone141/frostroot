@@ -132,6 +132,11 @@ type Options struct {
 	// fetches, from --ca-bundle. They never reach the image or the lock, so
 	// a build with them and a build without them produce the same bytes.
 	ExtraTrustPEM []byte
+	// HostTrustPaths are the files the build host's own certificate store
+	// may be in, the first that exists being the store: the trust that
+	// ExtraTrustPEM and the recipe's certificates are added to while the
+	// build fetches. nil means DefaultHostTrustPaths. Tests name their own.
+	HostTrustPaths []string
 	// Insecure skips TLS certificate verification on every fetch the build
 	// makes: apt's on the host and pip's in the chroot, from --insecure. The
 	// packages apt installs are still verified against their signatures. The

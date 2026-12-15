@@ -230,9 +230,9 @@ func (f *fedoraBuild) writePackageManagerTree(tree string, repositories fedoraRe
 		path.Join(fedoraKeysDir, fedoraKeyFileName(f.release)): f.release.Key,
 	}
 	if repositories.caBundle != "" {
-		hostPEM, err := os.ReadFile(HostTrustPath)
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("reading %s: %w", HostTrustPath, err)
+		hostPEM, err := readHostTrust(f.options.HostTrustPaths)
+		if err != nil {
+			return err
 		}
 		// The host's store first: sslcacert replaces dnf's store, and a
 		// network that inspects some hosts must still verify the rest.
