@@ -6,7 +6,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -387,14 +386,12 @@ func TestBuildSuccessWritesLockAndTarball(t *testing.T) {
 	if string(tarballContent) != "tarball" {
 		t.Errorf("placed tarball holds %q, want the bootstrapper's output", tarballContent)
 	}
-	wantResult := Result{
-		LockPath:              filepath.Join(options.RecipeDir, "frostroot.lock"),
-		TarballPath:           expectedTarballPath(options),
-		InstalledPackageCount: 2,
-		SourceDateEpoch:       1758067200,
-	}
-	if !reflect.DeepEqual(result, wantResult) {
-		t.Errorf("Result = %+v, want %+v", result, wantResult)
+	// Every field, since a Result holds a slice and an error.
+	if result.LockPath != filepath.Join(options.RecipeDir, "frostroot.lock") || result.TarballPath != expectedTarballPath(options) ||
+		result.ImagePath != "" || result.InstalledPackageCount != 2 || result.WorkDir != "" || result.CleanupErr != nil ||
+		result.Offline || result.PythonPackageCount != 0 || result.SourceDateEpoch != 1758067200 || result.Reproducible ||
+		len(result.StaleMirrorPockets) != 0 {
+		t.Errorf("Result = %+v", result)
 	}
 	assertNotCreated(t, spec.WorkDir) // removed after success
 	assertNoTemporaryFiles(t, options.RecipeDir)
