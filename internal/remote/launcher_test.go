@@ -97,8 +97,8 @@ func newFakeGuest(t *testing.T) *fakeGuest {
 // recipeDir is the guest's recipe directory.
 func (g *fakeGuest) recipeDir() string { return filepath.Join(g.dir, "recipe") }
 
-func (g *fakeGuest) InstallBinary(_ context.Context, binary io.Reader) (string, error) {
-	content, err := io.ReadAll(binary)
+func (g *fakeGuest) InstallBinary(_ context.Context, program io.Reader) (string, error) {
+	content, err := io.ReadAll(program)
 	if err != nil {
 		return "", err
 	}
@@ -289,8 +289,8 @@ func newLaunchSetup(t *testing.T) *launchSetup {
 			t.Fatal(err)
 		}
 	}
-	binary := filepath.Join(t.TempDir(), "frostroot-linux-amd64")
-	if err := os.WriteFile(binary, []byte("the Linux frostroot"), 0o755); err != nil {
+	linuxBinary := filepath.Join(t.TempDir(), "frostroot-linux-amd64")
+	if err := os.WriteFile(linuxBinary, []byte("the Linux frostroot"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	digest := sha256.Sum256([]byte("the Linux frostroot"))
@@ -309,7 +309,7 @@ func newLaunchSetup(t *testing.T) *launchSetup {
 		Lock:              LockIdentity{Distro: "ubuntu", Release: "24.04", Arch: "amd64"},
 		LogNames:          []string{"mmdebstrap.log", "mkosi.log"},
 		LogRoot:           filepath.Join(t.TempDir(), "logs"),
-		LinuxBinary:       binary,
+		LinuxBinary:       linuxBinary,
 		LinuxBinarySHA256: hex.EncodeToString(digest[:]),
 		OnStep:            func(step Step) { setup.steps = append(setup.steps, step) },
 		OnGuestLine:       func(line string) { setup.lines = append(setup.lines, line) },
