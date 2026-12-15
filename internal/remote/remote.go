@@ -64,6 +64,19 @@ const keepaliveRequest = "keepalive@openssh.com"
 // validUserName is a user name as Ubuntu's adduser accepts one by default.
 var validUserName = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
 
+// BootError is a guest that did not start, with the end of what its
+// serial console said, which the launcher keeps with a failed build's
+// logs: the console goes with the boot's files, and it is the one account
+// of where a guest that never answered stopped.
+type BootError struct {
+	Err     error
+	Console []byte
+}
+
+func (e *BootError) Error() string { return e.Err.Error() }
+
+func (e *BootError) Unwrap() error { return e.Err }
+
 var (
 	// ErrNoAnswer means the guest did not complete an SSH handshake within
 	// the boot timeout: it did not boot, or sshd never started.

@@ -211,6 +211,11 @@ func (b *QEMUBackend) StartGuest(ctx context.Context) (GuestSession, error) {
 		},
 	})
 	if err != nil {
+		// The console goes with the workspace, and it is the one account
+		// of a guest that never answered: where its boot stopped.
+		if console := readConsoleTail(workspace.SerialLog); len(console) > 0 {
+			err = &BootError{Err: err, Console: console}
+		}
 		// QEMU has ended, so Windows lets the overlay go.
 		if removeErr := workspace.Remove(); removeErr != nil {
 			err = errors.Join(err, fmt.Errorf("removing %s: %w", workspace.Directory, removeErr))
@@ -218,6 +223,35 @@ func (b *QEMUBackend) StartGuest(ctx context.Context) (GuestSession, error) {
 		return nil, err
 	}
 	return &qemuGuest{client: client, machine: machine, workspace: workspace}, nil
+}
+
+// maxBootConsoleBytes is how much of the end of a guest's console a
+// BootError keeps: the boot's last screens, far more than where it stopped
+// needs.
+const maxBootConsoleBytes = 256 << 10
+
+// readConsoleTail returns the last maxBootConsoleBytes of the console log
+// at filePath, or nothing when there is none to read.
+func readConsoleTail(filePath string) []byte {
+	file, err := os.Open(filePath)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = file.Close() }() // read only
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return nil
+	}
+	if info.Size() > maxBootConsoleBytes {
+		if _, err := file.Seek(info.Size()-maxBootConsoleBytes, io.SeekStart); err != nil {
+			return nil
+		}
+	}
+	console, err := io.ReadAll(io.LimitReader(file, maxBootConsoleBytes))
+	if err != nil {
+		return nil
+	}
+	return console
 }
 
 // qemuGuest is a guest running in QEMU, reached over SSH.

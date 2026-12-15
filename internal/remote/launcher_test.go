@@ -720,3 +720,38 @@ func TestLineWriterRelaysWholeLines(t *testing.T) {
 		t.Errorf("a line over the bound came as %d pieces", len(lines))
 	}
 }
+
+// A guest that never answered left nothing to tell why: its console went
+// with the boot's files. Now the end of it comes back, in a logs directory
+// the Result names, and the failure is still the boot's.
+func TestLaunchKeepsTheConsoleOfAGuestThatDidNotStart(t *testing.T) {
+	setup := newLaunchSetup(t)
+	console := []byte("EFI stub: Loaded initrd\n[    3.1] the last line the guest wrote\n")
+	setup.backend.startErr = &BootError{Err: fmt.Errorf("%w (20m0s)", ErrNoAnswer), Console: console}
+	result, err := setup.build(t.Context())
+	if !errors.Is(err, ErrNoAnswer) || !strings.Contains(err.Error(), "starting the guest") {
+		t.Fatalf("error = %v, want ErrNoAnswer from starting the guest", err)
+	}
+	if result.LogsDir == "" {
+		t.Fatal("the Result names no logs directory")
+	}
+	kept, readErr := os.ReadFile(filepath.Join(result.LogsDir, bootConsoleName))
+	if readErr != nil || !bytes.Equal(kept, console) {
+		t.Errorf("the kept console is %q (%v), want %q", kept, readErr, console)
+	}
+	if rel, relErr := filepath.Rel(setup.request.LogRoot, result.LogsDir); relErr != nil || !filepath.IsLocal(rel) {
+		t.Errorf("the logs directory %s is not under the log root %s", result.LogsDir, setup.request.LogRoot)
+	}
+	setup.assertPreviousPair(t)
+
+	// A failure with no console names no directory, and makes none.
+	setup = newLaunchSetup(t)
+	setup.backend.startErr = fmt.Errorf("%w (20m0s)", ErrNoAnswer)
+	result, err = setup.build(t.Context())
+	if !errors.Is(err, ErrNoAnswer) || result.LogsDir != "" {
+		t.Errorf("without a console: error %v, logs directory %q; want ErrNoAnswer and none", err, result.LogsDir)
+	}
+	if _, statErr := os.Stat(setup.request.LogRoot); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf("without a console the log root was made: %v", statErr)
+	}
+}
