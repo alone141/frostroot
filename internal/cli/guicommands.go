@@ -377,11 +377,20 @@ func (c *guiCommands) Images() []gui.Image {
 
 // openedFolders returns the folders the GUI was asked to open.
 func (c *guiCommands) openedFolders() []string {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	return c.readOpenedFolders()
+}
+
+// readOpenedFolders is openedFolders for a caller that holds c.mutex, so
+// that a change to the list is read, made and written under one hold:
+// OpenFolder and RemoveImage run concurrently, and a list read before
+// another's write would put back what that write removed or drop what it
+// added.
+func (c *guiCommands) readOpenedFolders() []string {
 	if c.dataDir == "" {
 		return nil
 	}
-	c.mutex.Lock()
-	defer c.mutex.Unlock()
 	content, err := os.ReadFile(filepath.Join(c.dataDir, openedFileName))
 	if err != nil {
 		return nil
@@ -478,22 +487,30 @@ func (c *guiCommands) OpenFolder(dir string) (gui.Image, error) {
 	if c.dataDir == "" {
 		return gui.Image{}, errors.New("there is nowhere to remember the folder: neither LOCALAPPDATA, XDG_DATA_HOME nor HOME is an absolute path")
 	}
-	opened := c.openedFolders()
-	if !slices.Contains(opened, dir) && filepath.Dir(dir) != filepath.Join(c.dataDir, imagesDirName) {
-		content, err := json.MarshalIndent(append(opened, dir), "", "  ")
-		if err != nil {
-			return gui.Image{}, err
-		}
-		c.mutex.Lock()
-		defer c.mutex.Unlock()
-		if err := os.MkdirAll(c.dataDir, 0o755); err != nil {
-			return gui.Image{}, err
-		}
-		if err := writeFileAtomically(filepath.Join(c.dataDir, openedFileName), string(content)+"\n"); err != nil {
-			return gui.Image{}, err
-		}
+	if err := c.rememberFolder(dir); err != nil {
+		return gui.Image{}, err
 	}
 	return c.describeImage(dir), nil
+}
+
+// rememberFolder adds dir to the opened folders unless it is listed or
+// under the images folder, reading and writing the list under one hold of
+// c.mutex.
+func (c *guiCommands) rememberFolder(dir string) error {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	opened := c.readOpenedFolders()
+	if slices.Contains(opened, dir) || filepath.Dir(dir) == filepath.Join(c.dataDir, imagesDirName) {
+		return nil
+	}
+	content, err := json.MarshalIndent(append(opened, dir), "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(c.dataDir, 0o755); err != nil {
+		return err
+	}
+	return writeFileAtomically(filepath.Join(c.dataDir, openedFileName), string(content)+"\n")
 }
 
 // madeHere reports whether dir is an image folder the GUI made under its
@@ -521,7 +538,9 @@ func (c *guiCommands) RemoveImage(dir string) (gui.Removed, error) {
 		}
 		return gui.Removed{Recycled: true}, nil
 	}
-	opened := c.openedFolders()
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	opened := c.readOpenedFolders()
 	if !slices.Contains(opened, dir) {
 		return gui.Removed{}, fmt.Errorf("%s is not in the list", dir)
 	}
@@ -530,8 +549,6 @@ func (c *guiCommands) RemoveImage(dir string) (gui.Removed, error) {
 	if err != nil {
 		return gui.Removed{}, err
 	}
-	c.mutex.Lock()
-	defer c.mutex.Unlock()
 	if err := writeFileAtomically(filepath.Join(c.dataDir, openedFileName), string(content)+"\n"); err != nil {
 		return gui.Removed{}, err
 	}
