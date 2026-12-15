@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 292 64" role="img" aria-label="frostroot">
+  <path fill="#BFE6FA" d="M32 4 56.25 18V46L32 60 7.75 46V18Z"/>
+  <path fill="#1B4F8F" d="M36 16h9L28 48h-9Z"/>
+  <g transform="translate(80.6 -2.5) scale(1.15)" fill="none" stroke="#1B4F8F" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M13 10h-1a7 7 0 0 0-7 7V40M0 20H12"/>
+    <path d="M19 20V40M19 29a9 9 0 0 1 9-9"/>
+    <circle cx="43" cy="30" r="10"/>
+    <path d="M73 23.5C72 21 70 20 67 20c-3.5 0-6 2-6 5s2.5 4.2 6 5 6 2 6 5-2.5 5-6 5c-3 0-5-1-6-3.5"/>
+    <path d="M85 12V33a7 7 0 0 0 7 7h1M80 20H92"/>
+    <path d="M99 20V40M99 29a9 9 0 0 1 9-9"/>
+    <circle cx="123" cy="30" r="10"/>
+    <circle cx="151" cy="30" r="10"/>
+    <path d="M173 12V33a7 7 0 0 0 7 7h1M168 20H180"/>
+  </g>
+</svg>
