@@ -86,7 +86,7 @@ func TestInstanceKeyIsTheDataDirectorysAsWindowsComparesPaths(t *testing.T) {
 	}
 }
 
-func TestIconHasADiscAndASnowflake(t *testing.T) {
+func TestIconIsTheMark(t *testing.T) {
 	const size = 32
 	pixels := iconPixels(size)
 	if len(pixels) != size*size*4 {
@@ -98,11 +98,24 @@ func TestIconHasADiscAndASnowflake(t *testing.T) {
 	if corner := at(0, 0); corner[3] != 0 {
 		t.Errorf("the corner is %v, want it clear", corner)
 	}
-	if center := at(size/2, size/2); center != [4]byte{0xFF, 0xFF, 0xFF, 0xFF} {
-		t.Errorf("the center is %v, want the snowflake's white", center)
+	if center := at(size/2, size/2); center != [4]byte{0x8F, 0x4F, 0x1B, 0xFF} {
+		t.Errorf("the center is %v, want the slash's deep blue", center)
 	}
-	if disc := at(size/2+8, size/2); disc != [4]byte{0xEB, 0x6F, 0x1F, 0xFF} {
-		t.Errorf("between two strokes the pixel is %v, want the disc's blue", disc)
+	if beside := at(size/2+8, size/2); beside != [4]byte{0xFA, 0xE6, 0xBF, 0xFF} {
+		t.Errorf("beside the slash the pixel is %v, want the hexagon's ice", beside)
+	}
+	// A rim of a darker blue keeps the pale hexagon seen on a white title
+	// bar: just inside the top corner is all rim.
+	if rim := at(size/2, 1); rim != [4]byte{0xC4, 0x8A, 0x3E, 0xFF} {
+		t.Errorf("just inside the top corner the pixel is %v, want the rim's blue", rim)
+	}
+	// The hexagon stands on a corner, so the middle of the top row is
+	// partly covered and the rows' ends are clear.
+	if top := at(size/2, 0); top[3] == 0 {
+		t.Errorf("the top corner is %v, want some of the hexagon", top)
+	}
+	if side := at(0, size/2); side[3] != 0 {
+		t.Errorf("the left edge is %v, want it clear: the hexagon is narrower than it is high", side)
 	}
 }
 
