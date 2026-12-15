@@ -725,6 +725,109 @@ func TestTheMirrorIsWrittenAndBuilt(t *testing.T) {
 	expectWords(t, host.page, "lab is ready.")
 }
 
+// storeSavingCommands are scriptedCommands that save the certificate this
+// PC's store offers to a file, which the demo refuses to do.
+type storeSavingCommands struct {
+	*scriptedCommands
+}
+
+func (storeSavingCommands) SaveStoreCertificate(string) (string, error) {
+	return `C:\Users\you\AppData\Local\Temp\inspection-root.crt`, nil
+}
+
+// A fix that changes files is several steps off the window's thread, and a
+// step that came back to a page drawn again meanwhile, by "Show the log"
+// or anything else, was dropped: the certificate was copied into the
+// folder, and the recipe was never written and nothing built, without a
+// word.
+func TestAFixFinishesWhateverIsDrawnMeanwhile(t *testing.T) {
+	saveFromStore := func(c *Controller, commands *scriptedCommands) { c.commands = storeSavingCommands{commands} }
+	typeMirror := func(c *Controller, _ *scriptedCommands) { c.Changed("mirror", "http://mirror.example.internal/ubuntu") }
+	nothing := func(*Controller, *scriptedCommands) {}
+	cases := []struct {
+		name, screen, press string
+		prepare             func(c *Controller, commands *scriptedCommands)
+		key, value          string
+	}{
+		{"the store's certificate", "fail-certificate-store", "use-it", saveFromStore, form.KeyCertificates, "certs/inspection-root.pem"},
+		{"the mirror", "fail-archive", "use-this-mirror-and-build", typeMirror, form.KeyArchiveURL, "http://mirror.example.internal/ubuntu"},
+		{"the missing package", "fail-package", "remove-it-and-build", nothing, form.KeyOtherPackages, "htop"},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			c, host, commands := newWindow(t)
+			c.openDemoScreen(commands.Demo, test.screen)
+			test.prepare(c, commands)
+			var held []func()
+			c.spawn = func(run func()) { held = append(held, run) }
+			c.Act(test.press)
+			if len(held) == 0 {
+				t.Fatalf("%s started nothing", test.press)
+			}
+			for steps := 0; len(held) > 0; steps++ {
+				if steps > 20 {
+					t.Fatal("the fix never ends")
+				}
+				c.render() // the page is drawn again before each step comes back
+				run := held[0]
+				held = held[1:]
+				run()
+			}
+			if len(commands.written) != 1 || commands.written[0].String(test.key) != test.value {
+				t.Fatalf("what was written is %v, want %s = %q", commands.written, test.key, test.value)
+			}
+			if len(commands.builds) != 2 {
+				t.Fatalf("there were %d builds, want the failed one and the one after the fix", len(commands.builds))
+			}
+			expectWords(t, host.page, "lab is ready.")
+		})
+	}
+}
+
+// A fix that stops says why: on its failure's page while that is shown,
+// and in a window of its own once the person has gone elsewhere, never on
+// a page it did not begin on.
+func TestAFixThatStopsSaysWhyWhereverTheWindowIs(t *testing.T) {
+	const refused = "this is a demo: no certificate is written"
+	for _, test := range []struct {
+		name  string
+		leave bool
+	}{
+		{"on its page", false},
+		{"after going home", true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			c, host, commands := newWindow(t)
+			c.openDemoScreen(commands.Demo, "fail-certificate-store")
+			var held []func()
+			c.spawn = func(run func()) { held = append(held, run) }
+			c.Act("use-it")
+			if test.leave {
+				c.Act("back-to-lab")
+			} else {
+				c.render()
+			}
+			for len(held) > 0 {
+				run := held[0]
+				held = held[1:]
+				run()
+			}
+			if test.leave {
+				if len(host.asked) != 1 || host.asked[0].Text != refused {
+					t.Errorf("after going home the window asked %+v, want it to say %q", host.asked, refused)
+				}
+				if host.texts["status"] != "" {
+					t.Errorf("home's status says %q", host.texts["status"])
+				}
+				return
+			}
+			if host.texts["status"] != refused || len(host.asked) != 0 {
+				t.Errorf("the status says %q and the window asked %+v; want the status to say %q", host.texts["status"], host.asked, refused)
+			}
+		})
+	}
+}
+
 func TestACertificateFileGoesIntoAnUbuntuImage(t *testing.T) {
 	c, host, commands := newWindow(t)
 	c.openDemoScreen(commands.Demo, "fail-certificate")

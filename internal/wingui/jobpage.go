@@ -300,7 +300,8 @@ func (c *Controller) saveLog() {
 // failedPage is a job that failed, by the kind of its failure, each with
 // the fix it offers.
 func (c *Controller) failedPage(page *Page, failure gui.Failure) {
-	job := c.job.job
+	run := c.job
+	job := run.job
 	dir := job.Dir
 	name := c.imageName(dir)
 	image, known := c.imageOf(dir)
@@ -361,7 +362,7 @@ func (c *Controller) failedPage(page *Page, failure gui.Failure) {
 			para("It may be spelled differently, belong to another release, or come from a software source the image doesn't have. Remove it and build, or change the packages."),
 			Block{Kind: BlockGrid, Rows: [][2]string{{"Not found", strings.Join(missing, ", ")}}},
 			status, saidBlock(failure))
-		act(primary(c.action("&Remove "+one+" and build", func() { c.removeMissingAndBuild(dir, missing) })), change("&Change packages…"))
+		act(primary(c.action("&Remove "+one+" and build", func() { c.removeMissingAndBuild(run, dir, missing) })), change("&Change packages…"))
 	case gui.FailureArchiveUnreachable, gui.FailureMirrorUnreachable:
 		c.unreachablePage(page, failure, known && image.Distro == familyUbuntu && image.Target != targetDisk, status, tryAgain, back)
 	case gui.FailureCertificate:
@@ -476,7 +477,8 @@ func (c *Controller) failedPage(page *Page, failure gui.Failure) {
 // mirror the recipe names: for an Ubuntu image for WSL it asks for the
 // network's own mirror.
 func (c *Controller) unreachablePage(page *Page, failure gui.Failure, mirrorable bool, status Block, tryAgain func() Action, back Action) {
-	job := c.job.job
+	run := c.job
+	job := run.job
 	dir := job.Dir
 	name := c.imageName(dir)
 	named := failure.Kind == gui.FailureMirrorUnreachable
@@ -511,7 +513,7 @@ func (c *Controller) unreachablePage(page *Page, failure gui.Failure, mirrorable
 			c.render()
 			return
 		}
-		c.writeThenBuild(dir, form.Values{form.KeyArchiveURL: strings.TrimSpace(c.mirror)})
+		c.writeThenBuild(run, dir, form.Values{form.KeyArchiveURL: strings.TrimSpace(c.mirror)})
 	})
 	if named {
 		page.Actions = []Action{primary(tryAgain()), use, back}
@@ -520,17 +522,18 @@ func (c *Controller) unreachablePage(page *Page, failure gui.Failure, mirrorable
 	page.Actions = []Action{primary(use), tryAgain(), back}
 }
 
-// writeThenBuild changes the image's answers, as edit does, and builds.
-func (c *Controller) writeThenBuild(dir string, answers form.Values) {
-	c.async(func() func() {
+// writeThenBuild changes the image's answers, as edit does, and builds:
+// a fix for the failed job run, which a redraw meanwhile does not drop.
+func (c *Controller) writeThenBuild(run *runningJob, dir string, answers form.Values) {
+	c.asyncChained(func() func() {
 		written, err := c.commands.WriteAnswers(c.ctx, dir, answers)
 		return func() {
 			if err != nil || !written.Wrote {
-				c.status = strings.Join(written.Problems, "\n")
+				words := strings.Join(written.Problems, "\n")
 				if err != nil {
-					c.status = err.Error()
+					words = err.Error()
 				}
-				c.host.SetText("status", c.status)
+				c.sayChained(run, words)
 				return
 			}
 			c.startBuild(dir, false)
@@ -539,15 +542,12 @@ func (c *Controller) writeThenBuild(dir string, answers form.Values) {
 }
 
 // removeMissingAndBuild takes the packages no repository has out of the
-// image's answers and builds.
-func (c *Controller) removeMissingAndBuild(dir string, missing []string) {
-	c.async(func() func() {
+// image's answers and builds, for the failed job run.
+func (c *Controller) removeMissingAndBuild(run *runningJob, dir string, missing []string) {
+	c.asyncChained(func() func() {
 		questions, err := c.commands.Form(dir)
 		if err != nil {
-			return func() {
-				c.status = err.Error()
-				c.host.SetText("status", c.status)
-			}
+			return func() { c.sayChained(run, err.Error()) }
 		}
 		answers := form.Values{}
 		if _, asked := questions.Values[form.KeyPackages]; asked {
@@ -560,7 +560,7 @@ func (c *Controller) removeMissingAndBuild(dir string, missing []string) {
 				return slices.Contains(missing, name)
 			}), " ")
 		}
-		return func() { c.writeThenBuild(dir, answers) }
+		return func() { c.writeThenBuild(run, dir, answers) }
 	})
 }
 
@@ -568,8 +568,7 @@ func (c *Controller) removeMissingAndBuild(dir string, missing []string) {
 // job's failure goes into the image: for a build of an Ubuntu image, whose
 // recipe names certificates. Otherwise it is used for one run, as
 // --ca-bundle.
-func (c *Controller) certificateIntoImage() bool {
-	job := c.job.job
+func (c *Controller) certificateIntoImage(job gui.Job) bool {
 	image, known := c.imageOf(job.Dir)
 	return (job.Name == gui.JobBuild || job.Name == gui.JobOfflineBuild) && known && image.Distro == familyUbuntu
 }
@@ -612,8 +611,9 @@ func (c *Controller) storeOfferBlocks() []Block {
 	if offer == nil {
 		return nil
 	}
+	run := c.job
 	use := "It is used for this run only."
-	if c.certificateIntoImage() {
+	if c.certificateIntoImage(run.job) {
 		use = "It is copied into the image's folder, and the image trusts it too."
 	}
 	return []Block{
@@ -628,15 +628,14 @@ func (c *Controller) storeOfferBlocks() []Block {
 		}},
 		buttons(primary(c.action("&Use it", func() {
 			sha256 := offer.SHA256
-			c.async(func() func() {
+			c.asyncChained(func() func() {
 				file, err := c.commands.SaveStoreCertificate(sha256)
 				return func() {
 					if err != nil {
-						c.status = err.Error()
-						c.host.SetText("status", c.status)
+						c.sayChained(run, err.Error())
 						return
 					}
-					c.useCertificateFile(file)
+					c.useCertificateFile(run, file)
 				}
 			})
 		}))),
@@ -646,20 +645,20 @@ func (c *Controller) storeOfferBlocks() []Block {
 // certificateFromFile asks for the network's certificate as a file.
 func (c *Controller) certificateFromFile() {
 	title := "Choose your network's certificate: it is used for this run only"
-	if c.certificateIntoImage() {
+	if c.certificateIntoImage(c.job.job) {
 		title = "Choose your network's certificate: it is copied into the image's folder"
 	}
 	if file, ok := c.host.PickFile(title, certificateTypes()); ok {
-		c.useCertificateFile(file)
+		c.useCertificateFile(c.job, file)
 	}
 }
 
-// useCertificateFile trusts the certificate in file as the failed job
+// useCertificateFile trusts the certificate in file as the failed job run
 // needs it: copied into an Ubuntu image's folder and named in its recipe,
 // or for this run.
-func (c *Controller) useCertificateFile(file string) {
-	job := c.job.job
-	if !c.certificateIntoImage() {
+func (c *Controller) useCertificateFile(run *runningJob, file string) {
+	job := run.job
+	if !c.certificateIntoImage(job) {
 		switch job.Name {
 		case gui.JobVendor:
 			c.startVendorWith(gui.VendorRequest{Dir: job.Dir, CABundle: file})
@@ -671,13 +670,10 @@ func (c *Controller) useCertificateFile(file string) {
 		return
 	}
 	dir := job.Dir
-	c.async(func() func() {
+	c.asyncChained(func() func() {
 		path, err := c.commands.AddCertificate(dir, file)
 		if err != nil {
-			return func() {
-				c.status = err.Error()
-				c.host.SetText("status", c.status)
-			}
+			return func() { c.sayChained(run, err.Error()) }
 		}
 		names := []string{}
 		if questions, err := c.commands.Form(dir); err == nil {
@@ -686,6 +682,6 @@ func (c *Controller) useCertificateFile(file string) {
 		if !slices.Contains(names, path) {
 			names = append(names, path)
 		}
-		return func() { c.writeThenBuild(dir, form.Values{form.KeyCertificates: strings.Join(names, " ")}) }
+		return func() { c.writeThenBuild(run, dir, form.Values{form.KeyCertificates: strings.Join(names, " ")}) }
 	})
 }
