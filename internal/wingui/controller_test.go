@@ -961,6 +961,11 @@ func TestNewImageWhileAJobRunsIsOnlySaved(t *testing.T) {
 	held = nil
 	// New image… is on the side of home, which the job's page has not.
 	c.navigate(route{name: routeForm})
+	for len(held) > 0 { // the form's questions are read off the window's thread
+		run := held[0]
+		held = held[1:]
+		run()
+	}
 	words := wordsOf(host.page)
 	if strings.Contains(words, "built after") || !strings.Contains(words, "only saved now") {
 		t.Errorf("the form does not say the image is only saved:\n%s", words)
