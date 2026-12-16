@@ -227,6 +227,11 @@ const (
 	// piped into the plain interface mean what they meant: init --mirror and
 	// edit --mirror set it, and edit gives back what the recipe had.
 	KeyArchiveURL = "archive_url"
+	// keyDefaultUser is not a field either: [wsl] default_user, which the
+	// form writes as the user's name unless the recipe made it root. No
+	// question asks it, so that answers piped into the plain interface mean
+	// what they meant, and an edit gives back a root the recipe named.
+	keyDefaultUser = "default_user"
 	// KeyDistro is the family, such as "ubuntu": the full-screen form asks
 	// it first thing, and the questions after it are that family's.
 	KeyDistro = "distro"

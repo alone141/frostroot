@@ -176,6 +176,7 @@ func FromRecipe(imageRecipe recipe.Recipe) Values {
 		keyOriginalCertificates: exoticCertificates,
 		keyPythonIndexURL:       imageRecipe.PythonIndexURL(),
 		KeyArchiveURL:           imageRecipe.ArchiveURL(),
+		keyDefaultUser:          imageRecipe.WSL.DefaultUser,
 		keyOriginalDistro:       imageRecipe.Image.Distro,
 		KeyTarget:               imageRecipe.Target(),
 		keyOriginalTarget:       imageRecipe.Image.Target,
@@ -209,7 +210,11 @@ func ToRecipe(values Values) recipe.Recipe {
 	if Target(values) == recipe.TargetDisk {
 		imageRecipe.Disk = diskTable(values)
 	} else {
-		imageRecipe.WSL = recipe.WSL{Systemd: values.Bool(KeySystemd), DefaultUser: userName}
+		defaultUser := userName
+		if values.String(keyDefaultUser) == recipe.RootUser {
+			defaultUser = recipe.RootUser
+		}
+		imageRecipe.WSL = recipe.WSL{Systemd: values.Bool(KeySystemd), DefaultUser: defaultUser}
 	}
 	if family == distro.Fedora {
 		return imageRecipe

@@ -119,6 +119,11 @@ func TestRenderWSLConf(t *testing.T) {
 			adjust: func(imageRecipe *recipe.Recipe) { imageRecipe.WSL.DefaultUser = "" },
 			want:   "[boot]\nsystemd=true\n\n[user]\ndefault=student\n\n[time]\nuseWindowsTimezone=false\n",
 		},
+		{
+			name:   "root as the default user",
+			adjust: func(imageRecipe *recipe.Recipe) { imageRecipe.WSL.DefaultUser = recipe.RootUser },
+			want:   "[boot]\nsystemd=true\n\n[user]\ndefault=root\n\n[time]\nuseWindowsTimezone=false\n",
+		},
 	}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {

@@ -957,7 +957,7 @@ opens.
 | `user.name` | lowercase, digits, `_` `-`, 1 to 32 characters, not `root` | `student` |
 | `user.sudo` | `true` gives passwordless sudo; `false` gives none | `true` |
 | `wsl.systemd` | boot with systemd; WSL only | `true` |
-| `wsl.default_user` | must equal `user.name`; may be omitted; WSL only | the user name |
+| `wsl.default_user` | `user.name`, or `root` to start as root (see below); may be omitted; WSL only | the user name |
 | `disk.size` | the image file's size, a whole number with `G` or `M` (GiB or MiB), `1G` to `64T`; may be omitted, which sizes it to fit; disk only | omitted |
 | `disk.formats` | formats to write beside the raw image, which is always written; this version writes none and refuses every name (qcow2 and vhdx come later); disk only | none |
 | `locale.lang` | e.g. `en_US.UTF-8`, `tr_TR.UTF-8`, `C.UTF-8` | `en_US.UTF-8` |
@@ -975,6 +975,17 @@ strictly because they reach shell scripts. Whether the timezone and locale
 actually exist can only be checked inside the image, so `build` fails if they
 do not. Files saved by Windows editors are fine: CRLF line endings and a UTF-8
 byte order mark are both accepted.
+
+**Starting as root.** `default_user = "root"` in `[wsl]` makes the
+distribution start as root: what an editor such as Visual Studio runs in it,
+a CMake install into `/usr/local` among it, then runs with root's rights and
+needs no `sudo`. The recipe's user is still made, with its home and its
+`sudo`, and `wsl -d NAME -u student` starts as that user. Files made as root
+are root's, so a build tree made that way is not the user's to change
+afterwards; installing into a prefix the user owns, such as
+`-DCMAKE_INSTALL_PREFIX=$HOME/.local`, or `sudo` for the one step that needs
+it, avoids that. No question of the form asks it: write it in the recipe,
+and `edit`, the window and the pages keep it.
 
 ### Disk images
 

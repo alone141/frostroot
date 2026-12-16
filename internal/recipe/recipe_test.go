@@ -341,6 +341,25 @@ func TestValidateAllowsOptionalSections(t *testing.T) {
 	}
 }
 
+// TestDefaultUserMayBeRoot: a WSL recipe may start as root, for tools
+// that must run as root; any other account but the recipe's user is still
+// refused.
+func TestDefaultUserMayBeRoot(t *testing.T) {
+	imageRecipe := loadValidRecipe(t)
+	imageRecipe.WSL.DefaultUser = RootUser
+	if problems := Validate(imageRecipe); len(problems) != 0 {
+		t.Errorf("default_user = root: %v", problems)
+	}
+	if got := DefaultUser(imageRecipe); got != RootUser {
+		t.Errorf("DefaultUser = %q, want root", got)
+	}
+	imageRecipe.WSL.DefaultUser = "someone"
+	problems := Validate(imageRecipe)
+	if len(problems) != 1 || !strings.Contains(problems[0], "or root") {
+		t.Errorf("default_user = someone: %v, want one problem that offers root", problems)
+	}
+}
+
 func TestDefaultUserFallsBackToUserName(t *testing.T) {
 	imageRecipe := Recipe{User: User{Name: "student"}}
 	if got := DefaultUser(imageRecipe); got != "student" {
