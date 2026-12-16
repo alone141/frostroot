@@ -41,9 +41,13 @@ windows_text() { tr -d '\0\r'; }
 
 # in_image COMMAND... runs a command in the imported distribution as its
 # default user, through a login shell, which is what a person gets, and
-# prints what it printed.
+# prints what it printed. What wsl.exe itself says goes to stderr, marked,
+# and never into the value a check compares: on #196's laptop a "Failed
+# to translate" line in front of every answer failed four checks whose
+# answers were right. The command's own stderr stays with its stdout only
+# where the command asks for it (locale 2>&1).
 in_image() {
-	wsl.exe -d "$distro" -e bash -lc "$*" 2>&1 | tr -d '\r'
+	wsl.exe -d "$distro" -e bash -lc "$*" 2> >(windows_text | sed 's/^/  wsl.exe: /' >&2) | windows_text
 }
 
 # registered reports whether the distribution exists.
@@ -78,6 +82,13 @@ e2e_run build "$lab" "$FROSTROOT" build --plain
 e2e_expect_status 0 build
 e2e_check "the build printed the wsl --import hint for this tarball" e2e_contains "$LAB/build.out" "wsl --import e2e-boot"
 
+# Every Windows program from here on starts in a Windows directory. Started
+# in one of this distribution's, such as the checkout, wsl.exe hands the
+# distribution it starts a working directory of \\wsl.localhost\..., which
+# that one cannot translate, and says so on stderr; cmd.exe refuses a UNC
+# directory outright.
+cd "$(wslpath -u 'C:\')" || e2e_abort "cannot change to C:\\ through $(wslpath -u 'C:\')"
+
 # Where the distribution's disk goes: under the Windows user's local data,
 # the way wsl --import is normally used, reached from here through /mnt.
 localAppData=$(cmd.exe /c 'echo %LOCALAPPDATA%' 2> /dev/null | windows_text)
@@ -98,7 +109,7 @@ whoami=$(in_image whoami)
 e2e_check "whoami is the recipe's user ($whoami)" test "$whoami" = student
 sudo=$(in_image sudo -n id -u)
 e2e_check "sudo -n needs no password (uid $sudo)" test "$sudo" = 0
-systemd=$(timeout 180 wsl.exe -d "$distro" -e bash -lc 'systemctl is-system-running --wait' 2>&1 | tr -d '\r' | tail -n 1)
+systemd=$(timeout 180 wsl.exe -d "$distro" -e bash -lc 'systemctl is-system-running --wait' 2> >(windows_text | sed 's/^/  wsl.exe: /' >&2) | windows_text | tail -n 1)
 e2e_check "systemd is running or degraded ($systemd)" is_running_or_degraded "$systemd"
 host=archive.ubuntu.com
 if [ "$E2E_DISTRO" = fedora ]; then
