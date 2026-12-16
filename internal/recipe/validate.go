@@ -95,8 +95,8 @@ func Validate(imageRecipe Recipe) []string {
 	problems = append(problems, targetProblems(imageRecipe)...)
 	userName := imageRecipe.User.Name
 	addProblem(CheckUserName(userName))
-	if defaultUser := imageRecipe.WSL.DefaultUser; defaultUser != "" && defaultUser != userName && imageRecipe.Target() == TargetWSL {
-		problems = append(problems, fmt.Sprintf("wsl.default_user %q must equal user.name %q", defaultUser, userName))
+	if defaultUser := imageRecipe.WSL.DefaultUser; defaultUser != "" && defaultUser != userName && defaultUser != RootUser && imageRecipe.Target() == TargetWSL {
+		problems = append(problems, fmt.Sprintf("wsl.default_user %q must be user.name %q, or %s", defaultUser, userName, RootUser))
 	}
 	if lang := imageRecipe.Locale.Lang; lang != "" {
 		addProblem(CheckLocale(lang))
@@ -810,6 +810,12 @@ func splitJoinedError(err error) []error {
 	}
 	return []error{err}
 }
+
+// RootUser is the one account besides the recipe's own that
+// wsl.default_user may name: a lab whose tools must run as root, such as
+// an editor's build that installs into /usr, starts as root, and the
+// recipe's user is still made, with its home and its sudo.
+const RootUser = "root"
 
 // DefaultUser returns the account WSL logs in as.
 func DefaultUser(imageRecipe Recipe) string {

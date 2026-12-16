@@ -597,3 +597,25 @@ func TestPythonPackageListRefusesTwoSpellingsOfOneProject(t *testing.T) {
 		}
 	}
 }
+
+// TestRootDefaultUserSurvivesAnEdit: no question asks [wsl] default_user,
+// so an edit carries a root the recipe named, whatever the user is
+// renamed to; any other value follows the user's name, as it always has.
+func TestRootDefaultUserSurvivesAnEdit(t *testing.T) {
+	imageRecipe, err := recipe.Load(filepath.Join("..", "..", "testdata", "default-user-root.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := FromRecipe(imageRecipe)
+	values[KeyUserName] = "dev"
+	edited := ToRecipe(values)
+	if edited.WSL.DefaultUser != recipe.RootUser || edited.User.Name != "dev" {
+		t.Errorf("after renaming the user, default_user is %q and the user %q; want root and dev", edited.WSL.DefaultUser, edited.User.Name)
+	}
+	imageRecipe.WSL.DefaultUser = "student"
+	values = FromRecipe(imageRecipe)
+	values[KeyUserName] = "dev"
+	if edited := ToRecipe(values); edited.WSL.DefaultUser != "dev" {
+		t.Errorf("a default_user of the user's name became %q after renaming the user, want dev", edited.WSL.DefaultUser)
+	}
+}
