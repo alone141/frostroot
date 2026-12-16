@@ -865,7 +865,11 @@ different because one is a page and the other a Windows program.
   that console, so that no black window stays. If the window cannot be
   made, a message box says what `frostroot window` would have printed.
   `FROSTROOT_DOUBLE_CLICK=gui` makes a double-click run `frostroot gui`
-  instead.
+  instead. `frostroot window` started on a console of its own, as a
+  shortcut or `Start-Process` starts it, frees that console too, so that
+  no empty console stays beside the window, or on the taskbar with
+  Windows' generic icon; from a shell, which shares its console, it
+  leaves it alone.
 - **Home.** Your images in a list at the left, each with its state
   (not built, built, rebuildable offline, changed since built, cannot be
   read), and the chosen one at the right: its system, user, packages,

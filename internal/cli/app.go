@@ -346,6 +346,17 @@ func (a *App) Run(args []string) int {
 	case "gui":
 		return a.runGui(commandArgs)
 	case "window":
+		// A console Windows made for this process alone, as it does for a
+		// shortcut or Start-Process, is freed as a double-click frees it:
+		// otherwise it stays open beside the window, and on the taskbar
+		// with Windows' generic icon, since frostroot.exe carries none.
+		started := a.console
+		if started == nil {
+			started = systemConsole()
+		}
+		if started.ProcessCount() == 1 {
+			return a.runDoubleClickedCommand(started, a.runWindow, "window", commandArgs)
+		}
 		return a.runWindow(commandArgs)
 	case "version", "--version", "-v":
 		return a.runVersion(commandArgs)
