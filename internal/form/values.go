@@ -68,6 +68,7 @@ func Defaults(host Host) Values {
 		KeyTimezone:       HostTimezone(host),
 		KeyLocale:         "en_US.UTF-8",
 		KeySystemd:        true,
+		KeyStartAsRoot:    false,
 		KeyPackages:       []string{},
 		KeyOtherPackages:  "",
 		KeyPythonPackages: "",
@@ -176,7 +177,7 @@ func FromRecipe(imageRecipe recipe.Recipe) Values {
 		keyOriginalCertificates: exoticCertificates,
 		keyPythonIndexURL:       imageRecipe.PythonIndexURL(),
 		KeyArchiveURL:           imageRecipe.ArchiveURL(),
-		keyDefaultUser:          imageRecipe.WSL.DefaultUser,
+		KeyStartAsRoot:          imageRecipe.WSL.DefaultUser == recipe.RootUser,
 		keyOriginalDistro:       imageRecipe.Image.Distro,
 		KeyTarget:               imageRecipe.Target(),
 		keyOriginalTarget:       imageRecipe.Image.Target,
@@ -211,7 +212,7 @@ func ToRecipe(values Values) recipe.Recipe {
 		imageRecipe.Disk = diskTable(values)
 	} else {
 		defaultUser := userName
-		if values.String(keyDefaultUser) == recipe.RootUser {
+		if values.Bool(KeyStartAsRoot) {
 			defaultUser = recipe.RootUser
 		}
 		imageRecipe.WSL = recipe.WSL{Systemd: values.Bool(KeySystemd), DefaultUser: defaultUser}
@@ -321,6 +322,15 @@ func releaseSuite(release string) string {
 	return release
 }
 
+// startsAs is what the summary's User line adds for a recipe that starts as
+// root, and nothing otherwise, so that every other summary reads as it did.
+func startsAs(imageRecipe recipe.Recipe) string {
+	if imageRecipe.WSL.DefaultUser == recipe.RootUser {
+		return ", starts as root"
+	}
+	return ""
+}
+
 // Summary describes the answers in a few lines, for the page before the
 // recipe is written. It is read from the recipe the answers make, so that
 // it says what will be written: a Fedora image has no sources line, and no
@@ -342,7 +352,7 @@ func Summary(values Values) string {
 	}
 	lines := []string{
 		fmt.Sprintf("Image     %s, %s %s %s", imageRecipe.Image.Name, family.Name(), imageRecipe.Image.Release, distro.SupportedArch),
-		fmt.Sprintf("User      %s, %s", imageRecipe.User.Name, sudo),
+		fmt.Sprintf("User      %s, %s%s", imageRecipe.User.Name, sudo, startsAs(imageRecipe)),
 		fmt.Sprintf("System    %s, %s, %s", imageRecipe.Locale.Timezone, imageRecipe.Locale.Lang, systemd),
 	}
 	// A WSL recipe's lines are what they were before there were disks.

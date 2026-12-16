@@ -619,3 +619,32 @@ func TestRootDefaultUserSurvivesAnEdit(t *testing.T) {
 		t.Errorf("a default_user of the user's name became %q after renaming the user, want dev", edited.WSL.DefaultUser)
 	}
 }
+
+// TestStartAsRootIsAskedOnlyOnTheScreens: the full-screen form, the window
+// and the pages ask whether a WSL image starts as root; the plain
+// interface never does, so piped answers mean what they meant.
+func TestStartAsRootIsAskedOnlyOnTheScreens(t *testing.T) {
+	wsl := FieldsFor(Fields(noHost), Variant{Family: distro.Ubuntu, Target: recipe.TargetWSL}, Fixed{Family: true, Target: true})
+	if !slices.Contains(keysOf(wsl), KeyStartAsRoot) {
+		t.Errorf("the screens' WSL questions %q lack %s", keysOf(wsl), KeyStartAsRoot)
+	}
+	if slices.Contains(keysOf(ForPlain(wsl)), KeyStartAsRoot) {
+		t.Error("the plain interface asks whether to start as root")
+	}
+	disk := FieldsFor(Fields(noHost), Variant{Family: distro.Ubuntu, Target: recipe.TargetDisk}, Fixed{Family: true, Target: true})
+	if slices.Contains(keysOf(disk), KeyStartAsRoot) {
+		t.Error("a disk image is asked whether WSL starts it as root")
+	}
+
+	values := Defaults(noHost)
+	if imageRecipe := ToRecipe(values); imageRecipe.WSL.DefaultUser != "student" || strings.Contains(Summary(values), "root") {
+		t.Errorf("by default, default_user is %q and the summary says %q", imageRecipe.WSL.DefaultUser, Summary(values))
+	}
+	values[KeyStartAsRoot] = true
+	if imageRecipe := ToRecipe(values); imageRecipe.WSL.DefaultUser != recipe.RootUser || imageRecipe.User.Name != "student" {
+		t.Errorf("started as root, the recipe has default_user %q and user %q", imageRecipe.WSL.DefaultUser, imageRecipe.User.Name)
+	}
+	if summary := Summary(values); !strings.Contains(summary, "User      student, passwordless sudo, starts as root") {
+		t.Errorf("the summary does not say it starts as root:\n%s", summary)
+	}
+}

@@ -984,8 +984,10 @@ needs no `sudo`. The recipe's user is still made, with its home and its
 are root's, so a build tree made that way is not the user's to change
 afterwards; installing into a prefix the user owns, such as
 `-DCMAKE_INSTALL_PREFIX=$HOME/.local`, or `sudo` for the one step that needs
-it, avoids that. No question of the form asks it: write it in the recipe,
-and `edit`, the window and the pages keep it.
+it, avoids that. The full-screen form, the window and the pages ask it on
+their System page, as "Start as root", for a WSL image; the plain interface
+never asks it, so that answers piped into it mean what they meant, and
+`edit --plain` keeps what the recipe says.
 
 ### Disk images
 
