@@ -1,9 +1,15 @@
 name: CI
 
+# A change to documentation alone (Markdown anywhere, or anything under
+# docs/) runs nothing: no test reads it. Anything else runs the quick jobs
+# on its pull request, and everything, the integration job too, once it is
+# on master.
 on:
   push:
     branches: [master]
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**"]
 
 permissions:
   contents: read
@@ -58,6 +64,11 @@ jobs:
     # vetted them, so the claim this project is built on — that an offline
     # rebuild is byte-identical — was checked by code nothing ran.
     name: Integration (real bootstrap)
+    # On master only, by the owner's decision of 2026-12-16: a pull request
+    # waits for the quick jobs, about three minutes, rather than twenty for
+    # this one. It runs on every push to master, so each merge is checked
+    # once; a failure there is fixed by the next pull request.
+    if: github.event_name == 'push'
     # Ubuntu 24.04 by name, not ubuntu-latest: a Fedora build drives mkosi
     # 20.2, the version 24.04 ships and the only one frostroot knows, and
     # WSL's Ubuntu 24.04 is the host frostroot is built for.

@@ -490,7 +490,13 @@ Hand-typed alternatives break in ways that are easy to miss:
 - A branch per change, and a pull request into `master`. Never commit to
   `master` directly.
 - CI runs only on pull requests and on pushes to `master`, so open the PR
-  to get checks. Merge when CI is green.
+  to get checks. A pull request runs the quick jobs (format, vet, the
+  tests on Linux and on Windows, lint, govulncheck), about three minutes;
+  merge when they are green. The integration job runs only on `master`,
+  after the merge, by the owner's decision of 2026-12-16: read its result,
+  and if it fails, the next pull request fixes it before anything else
+  lands. A change to Markdown or to `docs/` alone runs no CI at all, and
+  merges without waiting.
 - Commits follow CONTRIBUTING.md and are authored as
   `alone141 <68744286+alone141@users.noreply.github.com>`. Before the first
   commit, check that `git config user.name` and `git log -1 --format='%an'`
