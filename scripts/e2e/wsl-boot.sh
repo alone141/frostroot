@@ -87,7 +87,8 @@ e2e_check "the build printed the wsl --import hint for this tarball" e2e_contain
 # distribution it starts a working directory of \\wsl.localhost\..., which
 # that one cannot translate, and says so on stderr; cmd.exe refuses a UNC
 # directory outright.
-cd "$(wslpath -u 'C:\')" || e2e_abort "cannot change to C:\\ through $(wslpath -u 'C:\')"
+windowsRoot="C:\\"
+cd "$(wslpath -u "$windowsRoot")" || e2e_abort "cannot change to $windowsRoot through $(wslpath -u "$windowsRoot")"
 
 # Where the distribution's disk goes: under the Windows user's local data,
 # the way wsl --import is normally used, reached from here through /mnt.
