@@ -20,6 +20,8 @@ func windowApp(stderr *bytes.Buffer, environment map[string]string, opened func(
 			asked = append(asked, options)
 			return opened()
 		},
+		// A shell's console, which frostroot window leaves alone.
+		console: &fakeConsole{count: 2},
 	}
 	return app, &asked
 }
@@ -169,5 +171,38 @@ func TestUsageNamesWindow(t *testing.T) {
 		if !strings.Contains(stderr.String(), want) {
 			t.Errorf("the usage lacks %q", want)
 		}
+	}
+}
+
+// TestWindowFreesAConsoleMadeForItAlone: frostroot window started with a
+// console of its own, as a shortcut or Start-Process starts it, frees that
+// console as a double-click does, rather than leaving an empty console
+// window beside it, and on the taskbar with Windows' generic icon. From a
+// shell, which shares its console, the console is left alone.
+func TestWindowFreesAConsoleMadeForItAlone(t *testing.T) {
+	var stderr bytes.Buffer
+	own := &fakeConsole{count: 1}
+	app, asked := windowApp(&stderr, nil, closedByThePerson)
+	app.console = own
+	if exitCode := app.Run([]string{"window"}); exitCode != exitSuccess {
+		t.Fatalf("frostroot window = %d", exitCode)
+	}
+	if len(*asked) != 1 || !own.freed || len(own.messages) != 0 || stderr.Len() != 0 {
+		t.Errorf("with its own console: opened %d windows, freed %v, said %q, printed %q; want one window, the console freed, nothing said", len(*asked), own.freed, own.messages, stderr.String())
+	}
+
+	shell := &fakeConsole{count: 2}
+	app, asked = windowApp(&stderr, nil, closedByThePerson)
+	app.console = shell
+	if exitCode := app.Run([]string{"window"}); exitCode != exitSuccess || len(*asked) != 1 || shell.freed {
+		t.Errorf("from a shell: = %d, opened %d, freed %v; want the window, the console left alone", exitCode, len(*asked), shell.freed)
+	}
+
+	// Freed, a window that cannot open says why in a message window.
+	own = &fakeConsole{count: 1}
+	app, _ = windowApp(&stderr, nil, func() (bool, error) { return false, errors.New("creating the window: no desktop") })
+	app.console = own
+	if exitCode := app.Run([]string{"window"}); exitCode != exitBuildFailed || len(own.messages) != 1 {
+		t.Errorf("with its own console, a window that cannot open = %d, said %q", exitCode, own.messages)
 	}
 }

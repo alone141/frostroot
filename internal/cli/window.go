@@ -13,7 +13,10 @@ Open frostroot in a window of Windows' own: a Windows program with
 Windows' controls, no browser and no server. It runs what init, edit,
 build, vendor, guest fetch and import run, in this process, one job at a
 time, as frostroot gui does in its pages; only Windows has it. On Windows,
-frostroot.exe double-clicked in Explorer opens it.
+frostroot.exe double-clicked in Explorer opens it. Started with a console
+of its own, as a shortcut or Start-Process starts it, it closes that
+console as a double-click does, and says in a message window why it
+stopped if it fails; from a shell it leaves the shell's console alone.
 
 A new image starts from init's answers with build-essential, python3 and
 git ticked, and the timezone of this machine as init reads it. A
