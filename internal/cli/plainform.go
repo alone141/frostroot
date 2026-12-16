@@ -18,7 +18,7 @@ func (a *App) askFieldsPlain(fields []form.Field, initial form.Values) (form.Val
 	values := initial.Clone()
 	var problems []string
 	currentPage := ""
-	for _, field := range fields {
+	for _, field := range form.ForPlain(fields) {
 		if field.Page != currentPage {
 			currentPage = field.Page
 			a.stdoutf("\n%s\n", currentPage)

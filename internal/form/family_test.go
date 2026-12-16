@@ -70,7 +70,7 @@ func TestTheFamilyIsAskedOnTheImagePage(t *testing.T) {
 // Python and certificates, which a Fedora recipe cannot hold yet.
 func TestFieldsForKeepsThePlainQuestions(t *testing.T) {
 	plain := Fixed{Family: true, Target: true}
-	ubuntu := FieldsFor(Fields(noHost), Variant{Family: distro.Ubuntu, Target: recipe.TargetWSL}, plain)
+	ubuntu := ForPlain(FieldsFor(Fields(noHost), Variant{Family: distro.Ubuntu, Target: recipe.TargetWSL}, plain))
 	want := []string{KeyImageName, KeyRelease, KeyUserName, KeySudo, KeyTimezone, KeyLocale, KeySystemd, KeySources, KeyPPAs, KeyPackages, KeyOtherPackages, KeyPythonPackages, KeyCertificates}
 	if got := keysOf(ubuntu); !slices.Equal(got, want) {
 		t.Errorf("Ubuntu asks %q, want %q", got, want)
@@ -79,7 +79,7 @@ func TestFieldsForKeepsThePlainQuestions(t *testing.T) {
 		t.Errorf("Ubuntu's release = %q with %d options", release.Title, len(release.Options))
 	}
 
-	fedora := FieldsFor(Fields(noHost), Variant{Family: distro.Fedora, Target: recipe.TargetWSL}, plain)
+	fedora := ForPlain(FieldsFor(Fields(noHost), Variant{Family: distro.Fedora, Target: recipe.TargetWSL}, plain))
 	want = []string{KeyImageName, KeyRelease, KeyUserName, KeySudo, KeyTimezone, KeyLocale, KeySystemd, KeyPackages, KeyOtherPackages}
 	if got := keysOf(fedora); !slices.Equal(got, want) {
 		t.Errorf("Fedora asks %q, want %q", got, want)

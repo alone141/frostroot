@@ -75,6 +75,23 @@ type Field struct {
 	// whatever the recipe adds, and a field that said otherwise would throw
 	// away a download of it every time a source was ticked.
 	Sourced bool
+	// NotPlain says the plain interface never asks this field: the
+	// full-screen form, the window and the pages do. The plain interface
+	// asks the same questions in the same order whatever is added, because
+	// people pipe answers into it; such a field keeps its answer from the
+	// recipe, or its default, there.
+	NotPlain bool
+}
+
+// ForPlain returns fields without those the plain interface never asks.
+func ForPlain(fields []Field) []Field {
+	var plain []Field
+	for _, field := range fields {
+		if !field.NotPlain {
+			plain = append(plain, field)
+		}
+	}
+	return plain
 }
 
 // Variant is what decides which questions are asked: the family and the
@@ -199,6 +216,7 @@ const (
 	KeyTimezone       = "timezone"
 	KeyLocale         = "locale"
 	KeySystemd        = "systemd"
+	KeyStartAsRoot    = "start_as_root" // [wsl] default_user = "root"; the plain interface never asks it
 	KeyPackages       = "packages"
 	KeyOtherPackages  = "other_packages"
 	KeyPythonPackages = "python_packages" // free text: PyPI names, separated by spaces or commas
@@ -227,11 +245,6 @@ const (
 	// piped into the plain interface mean what they meant: init --mirror and
 	// edit --mirror set it, and edit gives back what the recipe had.
 	KeyArchiveURL = "archive_url"
-	// keyDefaultUser is not a field either: [wsl] default_user, which the
-	// form writes as the user's name unless the recipe made it root. No
-	// question asks it, so that answers piped into the plain interface mean
-	// what they meant, and an edit gives back a root the recipe named.
-	keyDefaultUser = "default_user"
 	// KeyDistro is the family, such as "ubuntu": the full-screen form asks
 	// it first thing, and the questions after it are that family's.
 	KeyDistro = "distro"
@@ -381,6 +394,11 @@ func Fields(host Host) []Field {
 			Key: KeySystemd, Page: PageSystem, Kind: KindConfirm, Targets: wslOnly,
 			Title:       "Boot with systemd",
 			Description: "Needed for services, snapd and most tutorials",
+		},
+		{
+			Key: KeyStartAsRoot, Page: PageSystem, Kind: KindConfirm, Targets: wslOnly, NotPlain: true,
+			Title:       "Start as root",
+			Description: "What an editor runs in it then has root's rights; your user is still made",
 		},
 		{
 			Key: KeyDiskSize, Page: PageDisk, Kind: KindInput, Targets: diskOnly,
