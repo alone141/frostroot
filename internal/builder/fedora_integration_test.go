@@ -217,15 +217,23 @@ func TestIntegrationFedoraTiny(t *testing.T) {
 		if langpack := image.entries["usr/lib/locale/tr_TR.utf8"]; langpack == nil || langpack.Typeflag != tar.TypeDir {
 			t.Error("the image has no tr_TR.UTF-8 locale")
 		}
-		// systemd's own first-boot marker: every import makes its own id.
-		if machineID := image.fileContent(t, "etc/machine-id"); machineID != "" && machineID != "uninitialized\n" {
-			t.Errorf("etc/machine-id holds %q, an id every import would share", machineID)
+		// Empty: every start makes its own id, and no start is systemd's
+		// first boot, whose systemd-firstboot would wait under WSL (#281).
+		if machineID := image.fileContent(t, "etc/machine-id"); machineID != "" {
+			t.Errorf("etc/machine-id holds %q; want it empty", machineID)
 		}
 	})
 
 	t.Run("package state", func(t *testing.T) {
 		if rpmdb := image.entries["usr/lib/sysimage/rpm/rpmdb.sqlite"]; rpmdb == nil || rpmdb.Size == 0 {
 			t.Errorf("the image has no rpm database: %+v", rpmdb)
+		}
+		// The side files every user's rpm needs to open the database, kept
+		// empty (#281).
+		for _, side := range []string{"usr/lib/sysimage/rpm/rpmdb.sqlite-shm", "usr/lib/sysimage/rpm/rpmdb.sqlite-wal"} {
+			if entry := image.entries[side]; entry == nil || entry.Size != 0 || entry.Mode&0o044 != 0o044 {
+				t.Errorf("%s = %+v; want an empty file every user can read", side, entry)
+			}
 		}
 		if reasons := image.fileContent(t, "usr/lib/sysimage/libdnf5/packages.toml"); !strings.Contains(reasons, "\"git.x86_64\" = {reason = \"User\"}\n") {
 			t.Errorf("dnf5 does not know git as the user's:\n%s", reasons)
@@ -236,7 +244,7 @@ func TestIntegrationFedoraTiny(t *testing.T) {
 		for _, leftover := range []string{
 			"etc/resolv.conf", "var/log/dnf5.log", "var/cache/ldconfig/aux-cache",
 			"usr/lib/sysimage/libdnf5/transaction_history.sqlite", "usr/lib/sysimage/libdnf5/system-repo.lock",
-			"var/lib/libdnf5/system-repo.lock", "usr/lib/sysimage/rpm/rpmdb.sqlite-shm", "usr/lib/sysimage/rpm/rpmdb.sqlite-wal",
+			"var/lib/libdnf5/system-repo.lock",
 			"etc/yum.repos.d/mkosi.repo", fedoraKeysDir, fedoraTrustDir,
 		} {
 			if entry := image.entries[leftover]; entry != nil {

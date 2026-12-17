@@ -10,8 +10,8 @@
 > **Status: v0.17.6.** `init`, `edit`, `capture`, `validate`, `build`,
 > `vendor` and `build --offline` work for Ubuntu 20.04, 22.04, 24.04 and
 > 26.04, and all but `capture` for Fedora 44, built with mkosi (see
-> [Fedora](#fedora); a Fedora image has not yet been seen to start under
-> WSL). An Ubuntu recipe can add third-party apt
+> [Fedora](#fedora), which says how far a Fedora image's start under WSL
+> has been checked). An Ubuntu recipe can add third-party apt
 > sources (PPAs, Docker, Node.js, VS Code...), Python packages from PyPI and
 > certificate authorities for a network that inspects TLS, and two offline
 > rebuilds of one lock produce the same bytes. In a terminal,
@@ -1731,14 +1731,17 @@ directory of its own.
 
 ## Fedora
 
-> **A Fedora image has not yet been seen to start under WSL.** On the one
-> Windows 11 machine with WSL 2 it was tried on, an imported Fedora 44
-> tarball registered and then failed every command with
-> `Wsl/Service/CreateInstance/E_UNEXPECTED`, twice, while Ubuntu images
-> started there minutes before
-> ([#281](https://github.com/alone141/frostroot/issues/281)). Building,
-> locking and rebuilding offline work as described below; whether the image
-> starts under WSL is unknown until that issue is settled.
+> **A Fedora image's start under WSL has been checked on one machine
+> only.** There, with WSL 2, a Fedora 44 image from 0.17.6 failed every
+> command with `Wsl/Service/CreateInstance/E_UNEXPECTED`: mkosi links
+> `/init` to systemd, where WSL keeps its own init
+> ([#281](https://github.com/alone141/frostroot/issues/281)). Without the
+> link the image started and logged in as its user, but systemd waited
+> for a first-boot prompt that no one sees, and only root could run
+> `rpm -q`. frostroot now leaves the link out, empties `/etc/machine-id`
+> as an Ubuntu image's is, and keeps rpm's database readable by every
+> user; an image with all three has not yet been started under WSL.
+> Building, locking and rebuilding offline work as described below.
 
 A recipe that says `distro = "fedora"` builds Fedora 44:
 
