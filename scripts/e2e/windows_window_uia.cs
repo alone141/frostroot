@@ -172,7 +172,35 @@ namespace Frostroot.E2E
             return Describe(automation.ElementFromHandle(window));
         }
 
+        // UIA_E_ELEMENTNOTAVAILABLE: an element went away while it was read.
+        const int ElementNotAvailable = unchecked((int)0x80040201);
+        const int WalkTries = 50, WalkPauseMilliseconds = 100;
+
+        // Controls walks the window again when a control goes away during
+        // the walk, as when the window replaces one screen's controls with
+        // the next one's: a walk is one screen, never half of two. After
+        // WalkTries walks in a row that each lost a control, the error
+        // stands.
         public static Control[] Controls(IntPtr window)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    return Walk(window);
+                }
+                catch (COMException error)
+                {
+                    if (error.ErrorCode != ElementNotAvailable || attempt == WalkTries)
+                    {
+                        throw;
+                    }
+                    System.Threading.Thread.Sleep(WalkPauseMilliseconds);
+                }
+            }
+        }
+
+        static Control[] Walk(IntPtr window)
         {
             IUIAutomation automation = (IUIAutomation)new CUIAutomation();
             IUIAutomationElementArray all = automation.ElementFromHandle(window).FindAll(Descendants, automation.CreateTrueCondition());
