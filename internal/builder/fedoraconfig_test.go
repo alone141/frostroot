@@ -166,6 +166,11 @@ func TestFedoraImageFinalizeRecordsThenCleans(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+		// mkosi's link for booting the image as an initrd, which WSL's own
+		// init must not meet (#281).
+		if err := os.Symlink("/usr/lib/systemd/systemd", filepath.Join(buildRoot, "init")); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(filepath.Join(sourceDir, fedoraReasonsFile), []byte("reasons from the lock"), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -207,6 +212,9 @@ esac`
 			if _, err := os.Stat(filepath.Join(buildRoot, leftover)); !os.IsNotExist(err) {
 				t.Errorf("offline %v: %s is still in the image: %v", offline, leftover, err)
 			}
+		}
+		if _, err := os.Lstat(filepath.Join(buildRoot, "init")); !os.IsNotExist(err) {
+			t.Errorf("offline %v: /init is still in the image: %v", offline, err)
 		}
 		// A dnf5 that fails fails the script: nothing swallows it.
 		if _, err := runFedoraScript(t, script, map[string]string{"dnf5": "return 3"}, env); err == nil {
