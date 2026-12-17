@@ -174,13 +174,17 @@ namespace Frostroot.E2E
 
         // UIA_E_ELEMENTNOTAVAILABLE: an element went away while it was read.
         const int ElementNotAvailable = unchecked((int)0x80040201);
+        // UIA_E_TIMEOUT: the window's thread did not answer in time.
+        const int Timeout = unchecked((int)0x80131505);
         const int WalkTries = 50, WalkPauseMilliseconds = 100;
 
         // Controls walks the window again when a control goes away during
         // the walk, as when the window replaces one screen's controls with
-        // the next one's: a walk is one screen, never half of two. After
-        // WalkTries walks in a row that each lost a control, the error
-        // stands.
+        // the next one's: a walk is one screen, never half of two. It also
+        // walks again when the window's thread is busy for a moment, as
+        // right after Windows' folder dialog closes on it. After WalkTries
+        // walks in a row that each failed so, the error stands: a window
+        // that stays busy still fails the run.
         public static Control[] Controls(IntPtr window)
         {
             for (int attempt = 1; ; attempt++)
@@ -191,7 +195,7 @@ namespace Frostroot.E2E
                 }
                 catch (COMException error)
                 {
-                    if (error.ErrorCode != ElementNotAvailable || attempt == WalkTries)
+                    if ((error.ErrorCode != ElementNotAvailable && error.ErrorCode != Timeout) || attempt == WalkTries)
                     {
                         throw;
                     }
