@@ -115,6 +115,7 @@ func NewDemo() *Demo {
 	lab[form.KeyArchiveURL] = ""
 	course := lab.Clone()
 	course[form.KeyImageName], course[form.KeyUserName], course[form.KeyOtherPackages] = "course", "student", "tmux"
+	course[form.KeyStartAsRoot] = true
 	router := lab.Clone()
 	router[form.KeyImageName], router[form.KeyTarget], router[form.KeyPackages], router[form.KeyOtherPackages] = "router", targetDisk, []string{}, "nftables"
 	demo.values[demoLab], demo.values[demoCourse], demo.values[demoRouter] = lab, course, router

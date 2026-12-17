@@ -826,6 +826,10 @@ func (c *Controller) imageBlocks(image gui.Image) []Block {
 		} else {
 			user += ", without sudo"
 		}
+		// As the summary says it: a WSL image that starts as root.
+		if values.Bool(form.KeyStartAsRoot) {
+			user += ", starts as root"
+		}
 		rows = append(rows, [2]string{"User", user})
 	}
 	packages := "none"

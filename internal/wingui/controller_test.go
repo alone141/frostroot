@@ -251,6 +251,15 @@ func TestHomeListsTheImagesAndShowsTheFirst(t *testing.T) {
 	expectWords(t, host.page, "Built 2026-12-07 09:14", "Ubuntu 24.04, for WSL", "student, with passwordless sudo", "build-essential, python3, git, htop", "412 MB")
 }
 
+func TestHomeSaysAnImageStartsAsRoot(t *testing.T) {
+	c, host, _ := newWindow(t)
+	if words := wordsOf(host.page); strings.Contains(words, "starts as root") {
+		t.Errorf("home says an image that starts as its user starts as root:\n%s", words)
+	}
+	c.Chose("images", demoCourse)
+	expectWords(t, host.page, "student, with passwordless sudo, starts as root")
+}
+
 func TestHomeOffersWhatAnImageNeedsNext(t *testing.T) {
 	cases := []struct {
 		name, dir, primary string
