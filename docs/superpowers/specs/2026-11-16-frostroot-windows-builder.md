@@ -201,7 +201,11 @@ driver and no rights, with one forward from a loopback port to the guest's
 port 22. No display. The serial console goes to a log file, kept when a
 build fails.
 
-`-accel whpx -accel tcg`, `-cpu max`. Memory defaults to 2 GiB, which every build of the spike had with room (spike 5), and
+`-accel whpx -accel tcg`, `-cpu max,vmx=off`: with VMX offered, QEMU has
+OVMF lock `IA32_FEATURE_CONTROL`, and under WHPX that write faults in
+PlatformPei on the application processors, so the guest never leaves the
+firmware (#213, found on a Windows 11 laptop in #285; TCG offers no VMX
+and booted). Memory defaults to 2 GiB, which every build of the spike had with room (spike 5), and
 processors to the host's, up to 4; `FROSTROOT_VM_MEMORY` and
 `FROSTROOT_VM_CPUS` change them, and must never change the image (spike
 4 found 2 GiB and 4 processors in the guest write what 6 GiB and 8 write

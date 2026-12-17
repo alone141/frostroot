@@ -38,7 +38,7 @@ func TestArgumentsKeepEachPathOneArgument(t *testing.T) {
 		"-machine", "q35",
 		"-accel", "whpx",
 		"-accel", "tcg",
-		"-cpu", "max",
+		"-cpu", "max,vmx=off",
 		"-smp", "4",
 		"-m", "2048M",
 		"-drive", "if=pflash,format=raw,readonly=on,file=" + doubled(spec.FirmwareCode),
