@@ -295,6 +295,11 @@ rm -f "$BUILDROOT/usr/lib/sysimage/libdnf5/transaction_history.sqlite" \
 	"$BUILDROOT/var/log/dnf5.log" \
 	"$BUILDROOT/var/cache/ldconfig/aux-cache" \
 	"$BUILDROOT/etc/resolv.conf"
+
+# mkosi links /init to systemd in every image it makes, for booting one as
+# an initrd. WSL starts a distribution with its own init at /init, and a
+# Fedora image with the link did not start under WSL 2 (#281).
+rm -f "$BUILDROOT/init"
 `))
 
 // renderFedoraImageFinalize renders the image build's finalize script. Online
