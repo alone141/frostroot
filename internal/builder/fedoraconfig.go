@@ -289,8 +289,6 @@ rm -f "$BUILDROOT/usr/lib/sysimage/libdnf5/transaction_history.sqlite" \
 	"$BUILDROOT/usr/lib/sysimage/libdnf5/transaction_history.sqlite-shm" \
 	"$BUILDROOT/usr/lib/sysimage/libdnf5/transaction_history.sqlite-wal" \
 	"$BUILDROOT/usr/lib/sysimage/libdnf5/system-repo.lock" \
-	"$BUILDROOT/usr/lib/sysimage/rpm/rpmdb.sqlite-shm" \
-	"$BUILDROOT/usr/lib/sysimage/rpm/rpmdb.sqlite-wal" \
 	"$BUILDROOT/var/lib/libdnf5/system-repo.lock" \
 	"$BUILDROOT/var/log/dnf5.log" \
 	"$BUILDROOT/var/cache/ldconfig/aux-cache" \
@@ -300,6 +298,23 @@ rm -f "$BUILDROOT/usr/lib/sysimage/libdnf5/transaction_history.sqlite" \
 # an initrd. WSL starts a distribution with its own init at /init, and a
 # Fedora image with the link did not start under WSL 2 (#281).
 rm -f "$BUILDROOT/init"
+
+# rpm's database is SQLite in WAL mode, and the queries above left its side
+# files with what they read. They are made again, empty and readable by
+# everyone: without them, only someone who may create files in rpm's
+# root-owned directory can open the database, so a user's rpm -q failed
+# (#281).
+rm -f "$BUILDROOT/usr/lib/sysimage/rpm/rpmdb.sqlite-shm" \
+	"$BUILDROOT/usr/lib/sysimage/rpm/rpmdb.sqlite-wal"
+umask 022
+: > "$BUILDROOT/usr/lib/sysimage/rpm/rpmdb.sqlite-shm"
+: > "$BUILDROOT/usr/lib/sysimage/rpm/rpmdb.sqlite-wal"
+
+# Empty, as an Ubuntu image's is: systemd makes an id at each start and does
+# not count it as the first boot. "uninitialized" would, and under WSL
+# systemd-firstboot then waits for an answer on a console no one sees, with
+# the rest of the boot behind it (#281).
+: > "$BUILDROOT/etc/machine-id"
 `))
 
 // renderFedoraImageFinalize renders the image build's finalize script. Online

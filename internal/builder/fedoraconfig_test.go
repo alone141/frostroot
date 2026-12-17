@@ -154,8 +154,19 @@ func TestFedoraImageFinalizeRecordsThenCleans(t *testing.T) {
 		}
 		buildRoot, outputDir, sourceDir := hostileDir(t, "root"), hostileDir(t, "out"), hostileDir(t, "src")
 		leftovers := []string{
-			"usr/lib/sysimage/libdnf5/transaction_history.sqlite", "usr/lib/sysimage/rpm/rpmdb.sqlite-shm",
+			"usr/lib/sysimage/libdnf5/transaction_history.sqlite", "usr/lib/sysimage/libdnf5/system-repo.lock",
 			"var/cache/ldconfig/aux-cache", "etc/resolv.conf", "usr/lib/sysimage/libdnf5/packages.toml",
+		}
+		// What the build leaves in files that stay, and must leave empty.
+		emptied := []string{"usr/lib/sysimage/rpm/rpmdb.sqlite-shm", "usr/lib/sysimage/rpm/rpmdb.sqlite-wal", "etc/machine-id"}
+		for _, name := range emptied {
+			path := filepath.Join(buildRoot, name)
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte("uninitialized\n"), 0o640); err != nil {
+				t.Fatal(err)
+			}
 		}
 		for _, leftover := range leftovers {
 			path := filepath.Join(buildRoot, leftover)
@@ -211,6 +222,16 @@ esac`
 		for _, leftover := range append(leftovers[:4:4], "var/log/dnf5.log") {
 			if _, err := os.Stat(filepath.Join(buildRoot, leftover)); !os.IsNotExist(err) {
 				t.Errorf("offline %v: %s is still in the image: %v", offline, leftover, err)
+			}
+		}
+		for _, name := range emptied {
+			info, err := os.Stat(filepath.Join(buildRoot, name))
+			if err != nil || info.Size() != 0 {
+				t.Errorf("offline %v: %s = %v, %v; want it kept, and empty", offline, name, info, err)
+				continue
+			}
+			if strings.HasPrefix(name, "usr/lib/sysimage/rpm/") && info.Mode().Perm() != 0o644 {
+				t.Errorf("offline %v: %s has mode %v; want 0644, which every user can read", offline, name, info.Mode().Perm())
 			}
 		}
 		if _, err := os.Lstat(filepath.Join(buildRoot, "init")); !os.IsNotExist(err) {
