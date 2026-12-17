@@ -42,10 +42,11 @@ var ErrSpec = errors.New("invalid QEMU machine specification")
 // Arguments returns QEMU's arguments for spec, the program name not
 // included. They are the command line the spike booted the guest with:
 // a q35 machine on QEMU's own UEFI firmware, WHPX when the host has it and
-// TCG otherwise, the overlay as a virtio disk, user-mode networking with
-// one forward from the loopback port to the guest's SSH server, no display
-// and no monitor, the serial console into a file, and each credential by
-// the path of its file, as `-smbios type=11,path=`.
+// TCG otherwise, QEMU's most capable processor without VMX, the overlay as
+// a virtio disk, user-mode networking with one forward from the loopback
+// port to the guest's SSH server, no display and no monitor, the serial
+// console into a file, and each credential by the path of its file, as
+// `-smbios type=11,path=`.
 //
 // Each value is one argument, never a shell string. QEMU splits an option
 // value like `file=PATH,if=virtio` at its commas, so a comma in a path is
@@ -65,7 +66,12 @@ func Arguments(spec Spec) ([]string, error) {
 		"-machine", "q35",
 		"-accel", "whpx",
 		"-accel", "tcg",
-		"-cpu", "max",
+		// Without VMX: when the processor offers it, QEMU asks the
+		// firmware to lock IA32_FEATURE_CONTROL, and under WHPX that
+		// write faults in OVMF's PlatformPei on every processor but the
+		// first, so the guest never leaves the firmware (#213). TCG
+		// offers no VMX, and the build needs none.
+		"-cpu", "max,vmx=off",
 		"-smp", strconv.Itoa(spec.Processors),
 		"-m", strconv.Itoa(spec.MemoryMiB) + "M",
 		"-drive", "if=pflash,format=raw,readonly=on,file=" + optionValue(spec.FirmwareCode),
