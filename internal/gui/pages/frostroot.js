@@ -1522,7 +1522,7 @@
                 screen.appendChild(banner("warn", "Changed since the last build.", "Build it to get the changes; the next build downloads what it needs again. An exact rebuild would refuse the changed description."));
                 screen.appendChild(fold("What frostroot said", "", [logBlock(stripped(image.changedBecause))]));
             }
-            var user = values.user_name ? values.user_name + (values.sudo ? ", with passwordless sudo" : ", without sudo") : "";
+            var user = values.user_name ? values.user_name + (values.sudo ? ", with passwordless sudo" : ", without sudo") + (values.start_as_root ? ", starts as root" : "") : "";
             var packages = packagesOf(values);
             var built = null;
             if (image.built) {
