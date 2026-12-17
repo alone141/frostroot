@@ -10,7 +10,7 @@
 > **Status: v0.17.6.** `init`, `edit`, `capture`, `validate`, `build`,
 > `vendor` and `build --offline` work for Ubuntu 20.04, 22.04, 24.04 and
 > 26.04, and all but `capture` for Fedora 44, built with mkosi (see
-> [Fedora](#fedora), which says how far a Fedora image's start under WSL
+> [Fedora](#fedora), which says where a Fedora image's start under WSL
 > has been checked). An Ubuntu recipe can add third-party apt
 > sources (PPAs, Docker, Node.js, VS Code...), Python packages from PyPI and
 > certificate authorities for a network that inspects TLS, and two offline
@@ -1732,16 +1732,17 @@ directory of its own.
 ## Fedora
 
 > **A Fedora image's start under WSL has been checked on one machine
-> only.** There, with WSL 2, a Fedora 44 image from 0.17.6 failed every
-> command with `Wsl/Service/CreateInstance/E_UNEXPECTED`: mkosi links
-> `/init` to systemd, where WSL keeps its own init
-> ([#281](https://github.com/alone141/frostroot/issues/281)). Without the
-> link the image started and logged in as its user, but systemd waited
-> for a first-boot prompt that no one sees, and only root could run
-> `rpm -q`. frostroot now leaves the link out, empties `/etc/machine-id`
-> as an Ubuntu image's is, and keeps rpm's database readable by every
-> user; an image with all three has not yet been started under WSL.
-> Building, locking and rebuilding offline work as described below.
+> only:** a Windows 11 machine with WSL 2, where a Fedora 44 image passes
+> every check of the `wsl-boot` scenario (its user, sudo, systemd, DNS,
+> locale, timezone, its own machine id, rpm and dnf5). Images from 0.17.6
+> and before do not start there: mkosi linked `/init` to systemd, where
+> WSL keeps its own init, and every command failed with
+> `Wsl/Service/CreateInstance/E_UNEXPECTED`
+> ([#281](https://github.com/alone141/frostroot/issues/281)). frostroot
+> now leaves the link out, empties `/etc/machine-id` as an Ubuntu image's
+> is, so that systemd's first-boot prompt does not wait on a console no
+> one sees, and keeps rpm's database readable by every user. Building,
+> locking and rebuilding offline work as described below.
 
 A recipe that says `distro = "fedora"` builds Fedora 44:
 
