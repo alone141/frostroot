@@ -517,8 +517,10 @@ the image boots with systemd; third-party apt sources, picked from a catalog
 Code, the Ubuntu Toolchain test PPA, Go backports, Ansible, Azure CLI,
 Wireshark, Ettus UHD, ROS 2), plus a line for other PPAs as `owner/name`; then the packages, picked
 with Space from a catalog grouped by category (C/C++, Python, version
-control, editors, tools, network, languages, C and C++ libraries), and any
-other package of **the archive and the sources just chosen**, found by typing into a search over both, and Python packages found
+control, editors, tools, languages, then C/C++ tools and libraries, Python
+tools, the command line, the network and more), and any other package of
+**the archive and the sources just chosen**, found by typing into a search
+over both, and Python packages found
 the same way in PyPI (see [Finding packages](#finding-packages)); and last
 the certificate files the image should trust, for a network that inspects
 TLS, each checked to be there and to be a certificate as you type. The

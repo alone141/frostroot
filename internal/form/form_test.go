@@ -425,8 +425,25 @@ func TestCatalog(t *testing.T) {
 				t.Errorf("%s's catalog does not offer %s", family, name)
 			}
 		}
-		if categories := Categories(family); !slices.Contains(categories, "Network") || !slices.Contains(categories, "Libraries") {
-			t.Errorf("%s's categories = %q, want Network and Libraries among them", family, categories)
+		if categories := Categories(family); !slices.Contains(categories, "Network") || !slices.Contains(categories, "C/C++ libraries") {
+			t.Errorf("%s's categories = %q, want Network and C/C++ libraries among them", family, categories)
+		}
+	}
+	// The plain interface takes an entry by its number, so an entry keeps
+	// its place: 0.17.7's last entry is where it was, and so is git, the
+	// number TestInitPackagesByNumberOrName answers with.
+	for _, place := range []struct {
+		family distro.Family
+		number int
+		name   string
+	}{
+		{distro.Ubuntu, 13, "git"},
+		{distro.Ubuntu, 32, "cargo"},
+		{distro.Fedora, 11, "python3"},
+		{distro.Fedora, 33, "cargo"},
+	} {
+		if entries := Catalog(place.family); len(entries) < place.number || entries[place.number-1].Name != place.name {
+			t.Errorf("%s's entry %d is not %s: an entry was put before it", place.family, place.number, place.name)
 		}
 	}
 	// A family's catalog is its own: build-essential is Ubuntu's name.
