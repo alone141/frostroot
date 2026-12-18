@@ -691,3 +691,34 @@ v0.17.3 took about 7.5; and `frostroot.exe build` of the same 24.04
 recipe, with the guest image already in place, wrote its image in 625
 seconds. No image was built from one of the new repositories, and nothing
 in the list v0.17.1 leaves undone was done for this version.
+
+v0.17.7 boots the Windows build's guest under the Windows Hypervisor
+Platform, with a processor that offers no VMX (#213), starts a Fedora
+image under WSL 2 (#281), and adds Start as root. Its release (run
+50055692938, 2026-12-17) rebuilt no image and passed in one run, and
+CI's integration job passed on its commit. The checks that follow ran
+on master before the tag. The E2E workflow at `db4b4a2` (run
+50041896506) passed all 34 of its runs. On a Windows 11 Pro laptop
+(26200, WSL 2.6.3.0), QEMU ran under WHPX; its guests' kernels said
+`Hypervisor detected: Microsoft Hyper-V`. There, at `474067b`,
+`windows-build` passed with 35 checks, where at `e2d0c86` every boot
+had faulted in the firmware, and `cross-host-identical` of a disk gave
+one SHA-256 on both hosts (`0bb9e0d6…`). At `e20d155`, `wsl-boot` of a
+Fedora 44 image passed all 15 checks, and Fedora's `offline-identical`
+and `no-build-leaks` passed. At `db4b4a2`, `cross-host-identical` gave
+one SHA-256 for Ubuntu 24.04 (`bb0d4abd…`) and the same 23,217 entries
+for Fedora; the window's Start as root saved `default_user = "root"`;
+and `windows-window` passed once and failed once, on a UI Automation
+timeout. Between `db4b4a2` and the tag, only home's "starts as root",
+that scenario's driver, which now waits out the timeout, and the
+version changed. From the published release, on the Windows 10
+Enterprise LTSC 2019 (1809) PC without the Hypervisor Platform: the
+zip's SHA-256 was the one `SHA256SUMS` gives, and `frostroot.exe
+version` said `0.17.7 (commit 7ebd849, 2026-12-17)`. There, the new
+driver had passed `windows-window` in 6 runs of 6, against the v0.17.6
+binary. Not done for this version: a build from the published release,
+`windows-window` with the new driver on the laptop, home's "starts as
+root" looked at on a screen, and the README's WSL boot check by hand.
+Under WSL 2, systemd ended `degraded` and the user's session did not
+start, for Fedora 44 and Ubuntu 26.04 (#293); `wsl-boot` accepts
+`degraded`.
