@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"frostroot/internal/recipe"
 	"frostroot/internal/wslapi"
@@ -125,6 +126,16 @@ const frostrootWSLConf = "[boot]\nsystemd=true\n\n[user]\ndefault=student\n\n[ti
 // default user of frostrootWSLConf, its name quoted for a shell.
 const studentUIDCommand = "id -u 'student'"
 
+// wsl1Kernel is the kernel release a distribution reports under WSL 1 on
+// Windows 10 1809, and wsl2Kernel one under WSL 2.
+const (
+	wsl1Kernel = "4.4.0-17763-Microsoft"
+	wsl2Kernel = "6.6.87.2-microsoft-standard-WSL2"
+)
+
+// noblesOSRelease is the head of a 24.04 image's /etc/os-release.
+const noblesOSRelease = "PRETTY_NAME=\"Ubuntu 24.04.3 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"24.04\"\nVERSION=\"24.04.3 LTS (Noble Numbat)\"\n"
+
 // importFixture is an import about to run: a tarball with both ACL records
 // and a capability, an install directory that does not exist yet, the
 // running program's file, and a fake WSL whose distribution names student
@@ -142,6 +153,12 @@ type importFixture struct {
 	interrupt context.CancelFunc
 	// installedCopyRuns counts the runs of the second stage.
 	installedCopyRuns int
+	// unpackTicks is the second stage's ticker while Windows unpacks; nil
+	// never ticks.
+	unpackTicks chan time.Time
+	// clock is what both stages read the time from; each reading is a
+	// second after the one before.
+	clock time.Time
 }
 
 func newImportFixture(t *testing.T) *importFixture {
@@ -159,6 +176,8 @@ func newImportFixture(t *testing.T) *importFixture {
 	fixture.wsl = &fakeWSL{t: t, installDir: fixture.installDir, registered: map[string]bool{"Ubuntu": true}, launches: map[string]fakeLaunch{
 		wslConfCommand:    {output: frostrootWSLConf},
 		studentUIDCommand: {output: "1000\n"},
+		kernelCommand:     {output: wsl1Kernel + "\n"},
+		osReleaseCommand:  {output: noblesOSRelease},
 	}}
 	if err := os.WriteFile(fixture.tarballPath, importTarball(t, true), 0o644); err != nil {
 		t.Fatal(err)
@@ -173,11 +192,18 @@ func newImportFixture(t *testing.T) *importFixture {
 	t.Cleanup(interrupt)
 	fixture.interrupt = interrupt
 	notifyInterrupt := func() (context.Context, context.CancelFunc) { return interrupted, func() {} }
+	fixture.clock = time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	now := func() time.Time {
+		fixture.clock = fixture.clock.Add(time.Second)
+		return fixture.clock
+	}
+	ticks := func() (<-chan time.Time, func()) { return fixture.unpackTicks, func() {} }
 	fixture.app = &App{
 		Stdout: fixture.stdout, Stderr: fixture.stderr, RecipeDir: baseDir, GOOS: "windows",
 		wsl:              fixture.wsl,
 		executable:       func() (string, error) { return fixture.executablePath, nil },
 		interruptContext: notifyInterrupt,
+		now:              now,
 	}
 	// The second stage runs here, as the copy in the install directory
 	// would run it.
@@ -188,6 +214,8 @@ func newImportFixture(t *testing.T) *importFixture {
 			wsl:              fixture.wsl,
 			executable:       func() (string, error) { return executablePath, nil },
 			interruptContext: notifyInterrupt,
+			now:              now,
+			unpackTicks:      ticks,
 		}
 		return installedCopy.Run(args), nil
 	}
@@ -270,6 +298,8 @@ func TestImport(t *testing.T) {
 		"Launch lab: cat /etc/wsl.conf",
 		"Launch lab: " + studentUIDCommand,
 		"Configure lab 1000 7",
+		"Launch lab: " + kernelCommand,
+		"Launch lab: " + osReleaseCommand,
 	}
 	if !slices.Equal(fixture.wsl.calls, wantCalls) {
 		t.Errorf("calls = %q, want %q", fixture.wsl.calls, wantCalls)
@@ -283,12 +313,25 @@ func TestImport(t *testing.T) {
 	if !bytes.Contains(fixture.wsl.registeredTarball, []byte("SCHILY.xattr.security.capability")) {
 		t.Error("the registered tarball lost ping's capability")
 	}
-	for _, want := range []string{"Registered lab, with its file system in " + fixture.installDir + "; it starts as student.", "wsl -d lab\n"} {
+	for _, want := range []string{
+		"Registered lab, with its file system in " + fixture.installDir + ".\n",
+		"  System     Ubuntu 24.04.3 LTS\n",
+		"  WSL        version 1\n",
+		"  Starts as  student (uid 1000)\n",
+		"  systemd    asked for by /etc/wsl.conf, but WSL 1 starts none: services start by hand\n",
+		"  Took       ",
+		"Start it with:\n  wsl -d lab\n",
+		"Remove it with:\n  wsl --unregister lab\n  (on Windows 10 before version 1903: wslconfig /unregister lab)\n",
+	} {
 		if !strings.Contains(fixture.stdout.String(), want) {
 			t.Errorf("stdout lacks %q:\n%s", want, fixture.stdout)
 		}
 	}
-	for _, want := range []string{"SCHILY.xattr.system.posix_acl_*", "left out 2 such records", "registering lab in " + fixture.installDir} {
+	for _, want := range []string{
+		"importing " + fixture.tarballPath + " (0 MB) as the distribution lab, with its file system in " + fixture.installDir,
+		"SCHILY.xattr.system.posix_acl_*", "left out 2 such records", "copied in 1 s",
+		"registering lab in " + fixture.installDir, "Windows unpacked it in 1 s; setting the default user",
+	} {
 		if !strings.Contains(fixture.stderr.String(), want) {
 			t.Errorf("stderr lacks %q:\n%s", want, fixture.stderr)
 		}
@@ -601,7 +644,7 @@ func TestImportLeavesRootTheDefault(t *testing.T) {
 			if !strings.Contains(fixture.stderr.String(), testCase.wantInErr) {
 				t.Errorf("stderr lacks %q:\n%s", testCase.wantInErr, fixture.stderr)
 			}
-			if !strings.Contains(fixture.stdout.String(), "it starts as root.") {
+			if !strings.Contains(fixture.stdout.String(), "  Starts as  root (uid 0)\n") {
 				t.Errorf("stdout should name root as the default user:\n%s", fixture.stdout)
 			}
 			for _, call := range fixture.wsl.calls {
@@ -840,4 +883,121 @@ func FuzzWSLConfDefaultUser(f *testing.F) {
 			t.Fatalf("%q passed the user-name rule with a character a shell reads", user)
 		}
 	})
+}
+
+// TestImportSaysWhatItRegistered: the summary names WSL 2 and systemd on by
+// the kernel and wsl.conf the distribution has, and leaves out what it
+// does not answer, without failing the import that is done by then.
+func TestImportSaysWhatItRegistered(t *testing.T) {
+	t.Run("WSL 2", func(t *testing.T) {
+		fixture := newImportFixture(t)
+		fixture.wsl.launches[kernelCommand] = fakeLaunch{output: wsl2Kernel + "\n"}
+		if exitCode := fixture.runDefault(); exitCode != exitSuccess {
+			t.Fatalf("exit code = %d, stderr:\n%s", exitCode, fixture.stderr)
+		}
+		for _, want := range []string{"  WSL        version 2\n", "  systemd    on, as /etc/wsl.conf asks\n"} {
+			if !strings.Contains(fixture.stdout.String(), want) {
+				t.Errorf("stdout lacks %q:\n%s", want, fixture.stdout)
+			}
+		}
+	})
+	t.Run("systemd not asked for", func(t *testing.T) {
+		fixture := newImportFixture(t)
+		fixture.wsl.launches[wslConfCommand] = fakeLaunch{output: "[boot]\nsystemd=false\n[user]\ndefault=student\n"}
+		if exitCode := fixture.runDefault(); exitCode != exitSuccess {
+			t.Fatalf("exit code = %d, stderr:\n%s", exitCode, fixture.stderr)
+		}
+		if want := "  systemd    off: /etc/wsl.conf does not ask for it\n"; !strings.Contains(fixture.stdout.String(), want) {
+			t.Errorf("stdout lacks %q:\n%s", want, fixture.stdout)
+		}
+	})
+	t.Run("no answers", func(t *testing.T) {
+		fixture := newImportFixture(t)
+		fixture.wsl.launches[kernelCommand] = fakeLaunch{err: errors.New("the distribution did not start")}
+		fixture.wsl.launches[osReleaseCommand] = fakeLaunch{output: "cat: /etc/os-release: No such file or directory\n", exitCode: 1}
+		if exitCode := fixture.runDefault(); exitCode != exitSuccess {
+			t.Fatalf("exit code = %d, stderr:\n%s", exitCode, fixture.stderr)
+		}
+		for _, absent := range []string{"  System", "  WSL "} {
+			if strings.Contains(fixture.stdout.String(), absent) {
+				t.Errorf("stdout has %q, which the distribution did not say:\n%s", absent, fixture.stdout)
+			}
+		}
+		if slices.Contains(fixture.wsl.calls, "Unregister lab") {
+			t.Error("a question the summary asks unregistered the distribution")
+		}
+		if !strings.Contains(fixture.stdout.String(), "  Starts as  student (uid 1000)\n") {
+			t.Errorf("stdout lacks the user:\n%s", fixture.stdout)
+		}
+	})
+}
+
+// TestImportSaysItIsStillUnpacking: while Windows unpacks, each tick says
+// so, with the time since registering began.
+func TestImportSaysItIsStillUnpacking(t *testing.T) {
+	fixture := newImportFixture(t)
+	fixture.unpackTicks = make(chan time.Time)
+	fixture.wsl.duringRegister = func() {
+		fixture.unpackTicks <- time.Time{}
+		fixture.unpackTicks <- time.Time{}
+	}
+	if exitCode := fixture.runDefault(); exitCode != exitSuccess {
+		t.Fatalf("exit code = %d, stderr:\n%s", exitCode, fixture.stderr)
+	}
+	for _, want := range []string{"frostroot: still unpacking (1 s)\n", "frostroot: still unpacking (2 s)\n"} {
+		if !strings.Contains(fixture.stderr.String(), want) {
+			t.Errorf("stderr lacks %q:\n%s", want, fixture.stderr)
+		}
+	}
+}
+
+func TestOSReleaseName(t *testing.T) {
+	for _, testCase := range []struct {
+		name, content, want string
+	}{
+		{"pretty name", noblesOSRelease, "Ubuntu 24.04.3 LTS"},
+		{"single quotes and CRLF", "PRETTY_NAME='Fedora Linux 44 (Forty Four)'\r\n", "Fedora Linux 44 (Forty Four)"},
+		{"name and version without a pretty name", "NAME=Debian\nVERSION=\"13 (trixie)\"\n", "Debian 13 (trixie)"},
+		{"nothing", "ID=ubuntu\n", ""},
+		{"an escape sequence", "PRETTY_NAME=\"\x1b[2JUbuntu\x07 24.04\"\n", "[2JUbuntu 24.04"},
+		{"too long", "PRETTY_NAME=" + strings.Repeat("x", 200) + "\n", strings.Repeat("x", maxPrintedNameRunes)},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			if got := osReleaseName([]byte(testCase.content)); got != testCase.want {
+				t.Errorf("osReleaseName = %q, want %q", got, testCase.want)
+			}
+		})
+	}
+}
+
+func TestWSLVersionOfKernel(t *testing.T) {
+	for _, testCase := range []struct{ release, want string }{
+		{wsl1Kernel, "1"},
+		{"4.4.0-19041-Microsoft", "1"},
+		{wsl2Kernel, "2"},
+		{"5.15.167.4-microsoft-standard-WSL2", "2"},
+		{"6.8.0-custom", ""},
+		{"", ""},
+	} {
+		if got := wslVersionOfKernel(testCase.release); got != testCase.want {
+			t.Errorf("wslVersionOfKernel(%q) = %q, want %q", testCase.release, got, testCase.want)
+		}
+	}
+}
+
+func TestFormatElapsed(t *testing.T) {
+	for _, testCase := range []struct {
+		duration time.Duration
+		want     string
+	}{
+		{0, "0 s"},
+		{1400 * time.Millisecond, "1 s"},
+		{59 * time.Second, "59 s"},
+		{60 * time.Second, "1 min 0 s"},
+		{2*time.Minute + 5*time.Second, "2 min 5 s"},
+	} {
+		if got := formatElapsed(testCase.duration); got != testCase.want {
+			t.Errorf("formatElapsed(%v) = %q, want %q", testCase.duration, got, testCase.want)
+		}
+	}
 }

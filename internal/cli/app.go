@@ -177,6 +177,12 @@ type App struct {
 	// returns its exit code; nil means starting it as a process. Tests run
 	// the stage in this one.
 	runInstalledCopy func(ctx context.Context, executablePath string, args []string) (int, error)
+	// now is the clock import times its steps by; nil means time.Now.
+	now func() time.Time
+	// unpackTicks says when import says again that Windows is still
+	// unpacking, and stop ends it; nil means every unpackNoteInterval.
+	// Tests tick themselves.
+	unpackTicks func() (ticks <-chan time.Time, stop func())
 	// guestImage is the pin guest fetch fetches; nil means remote.Guest.
 	// Tests pin a small image of their own.
 	guestImage *remote.GuestImage
@@ -274,6 +280,15 @@ func (a *App) withDefaults() *App {
 	}
 	if a.runInstalledCopy == nil {
 		a.runInstalledCopy = a.startInstalledCopy
+	}
+	if a.now == nil {
+		a.now = time.Now
+	}
+	if a.unpackTicks == nil {
+		a.unpackTicks = func() (<-chan time.Time, func()) {
+			ticker := time.NewTicker(unpackNoteInterval)
+			return ticker.C, ticker.Stop
+		}
 	}
 	return a
 }
