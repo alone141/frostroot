@@ -1958,7 +1958,23 @@ failed units are gettys (`getty@tty1`, sometimes `console-getty`), because WSL
 has no console to attach them to. On 22.04 and 20.04 it is `ua-auto-attach`
 (Ubuntu Pro auto-attach, for cloud instances), and on the very first start of
 a 20.04 image `user@1000.service` can also fail once. None of them affects
-login, sudo, networking or apt.
+login, sudo, networking or apt. On a Windows 11 machine with WSL 2.6.3, a
+24.04 image started with no other distribution running said `running`, and
+its getty failed only while another one ran.
+
+**Another distribution that is running can stop the user's session.** Every
+WSL 2 distribution runs in one virtual machine and shares its cgroup tree.
+When a distribution with systemd already runs a session for a user id,
+root's included, an image with systemd 259 or 262 (Fedora 44 and 45, Ubuntu
+26.04) cannot start its own session for that id. `wsl.exe` prints `Failed to
+start the systemd user session for 'student'`, `user@1000.service` fails
+with `Device or resource busy`, and `systemctl is-system-running` says
+`degraded`. `systemctl --user`, and anything that needs the user's D-Bus,
+then do not work there; login, sudo, networking and the package manager
+still do. Fedora's own WSL image does the same, so the image cannot change
+it. Start it with no other distribution running: `wsl --terminate` the
+other one first, or `wsl --shutdown`. A 24.04 image's systemd 255 starts its
+session either way.
 
 **On a Windows without `wsl --import`.** Windows 10 before version 1903,
 or any machine with only WSL 1, cannot build an image and has no
