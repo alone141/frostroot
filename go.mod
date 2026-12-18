@@ -9,7 +9,7 @@ require (
 	github.com/charmbracelet/lipgloss v1.1.1
 	github.com/klauspost/compress v1.20.5
 	github.com/pelletier/go-toml/v2 v2.4.3
-	github.com/ulikunitz/xz v0.5.17
+	github.com/ulikunitz/xz v0.5.18
 	golang.org/x/crypto v0.61.0
 )
 
