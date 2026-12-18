@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"frostroot/internal/builder"
 	"frostroot/internal/paxstrip"
@@ -44,6 +45,13 @@ itself from INSTALL-DIR to register that copy, and removes both afterwards.
 It then makes the user the image's /etc/wsl.conf names the default, which
 Windows 10 before version 1903 does not read from the file itself; with
 none, root stays the default. Start the distribution with: wsl -d NAME
+
+It says what it does as it goes: the tarball's size, how long the copy
+took, and, every 15 seconds while Windows unpacks the tarball, that it
+still does. At the end it says what it registered: the system, from the
+image's /etc/os-release, the WSL version it runs under, the user it starts
+as and that user's uid, whether /etc/wsl.conf asks for systemd, how long
+it took, and how to start and remove the distribution.
 
 A failed or interrupted import leaves nothing registered, and removes
 INSTALL-DIR if it made it.
@@ -117,6 +125,7 @@ type importJob struct {
 	name        string
 	installDir  string
 	tarballPath string
+	tarballSize int64
 	// createInstallDir is true when the install directory did not exist,
 	// and createdInstallDir once import made it.
 	createInstallDir  bool
@@ -230,6 +239,7 @@ func (a *App) importTarball(ctx context.Context, options importOptions, out sink
 	if err != nil {
 		return importOutcome{}, err
 	}
+	out.Note(fmt.Sprintf("frostroot: importing %s (%s) as the distribution %s, with its file system in %s\n", job.tarballPath, formatMegabytes(job.tarballSize), job.name, job.installDir))
 	err = a.importFromInstalledCopy(ctx, &job, out)
 	return importOutcome{leftovers: cleanUpImport(job, err == nil)}, err
 }
@@ -256,7 +266,7 @@ func (a *App) checkImport(name, installDirArg, tarballArg string) (importJob, er
 	case !tarballInfo.Mode().IsRegular():
 		return importJob{}, failImport(exitUserError, fmt.Errorf("%s is not a file", tarballPath))
 	}
-	job := importJob{name: name, tarballPath: tarballPath}
+	job := importJob{name: name, tarballPath: tarballPath, tarballSize: tarballInfo.Size()}
 	if err := checkInstallDir(installDirArg, &job); err != nil {
 		return importJob{}, failImport(exitUserError, err)
 	}
@@ -359,9 +369,11 @@ func (a *App) importFromInstalledCopy(ctx context.Context, job *importJob, out s
 		}
 		job.createdInstallDir = true
 	}
+	copyStarted := a.now()
 	if err := writeStrippedCopy(ctx, job, out); err != nil {
 		return err
 	}
+	out.Note(fmt.Sprintf("frostroot: copied in %s\n", formatElapsed(a.now().Sub(copyStarted))))
 	if ctx.Err() != nil {
 		return failImport(exitInterrupted, errImportInterrupted)
 	}
@@ -560,8 +572,9 @@ func (a *App) runImportSecondStage(args []string) int {
 	ctx, stopSignalHandling := a.notifyInterrupt()
 	defer stopSignalHandling()
 
+	started := a.now()
 	a.stderrf("frostroot: registering %s in %s; Windows unpacks the tarball, which takes a minute or so\n", name, installDir)
-	if err := a.wsl.Register(name, tarballPath); err != nil {
+	if err := a.registerSayingProgress(name, tarballPath, started); err != nil {
 		a.stderrf("frostroot import: %v\n", err)
 		return importExitCode(err)
 	}
@@ -571,7 +584,8 @@ func (a *App) runImportSecondStage(args []string) int {
 		a.stderrf("frostroot: import interrupted\n")
 		return a.undoRegistration(name, exitInterrupted)
 	}
-	userName, err := a.configureDefaultUser(ctx, name)
+	a.stderrf("frostroot: Windows unpacked it in %s; setting the default user\n", formatElapsed(a.now().Sub(started)))
+	user, err := a.configureDefaultUser(ctx, name)
 	if err != nil {
 		if ctx.Err() != nil {
 			a.stderrf("frostroot: import interrupted\n")
@@ -580,8 +594,179 @@ func (a *App) runImportSecondStage(args []string) int {
 		a.stderrf("frostroot import: %v\n", err)
 		return a.undoRegistration(name, importExitCode(err))
 	}
-	a.stdoutf("Registered %s, with its file system in %s; it starts as %s.\nStart it with:\n  wsl -d %s\n", name, installDir, userName, name)
+	a.stdoutf("%s", importSummary(name, installDir, user, a.describeDistribution(ctx, name), a.now().Sub(started)))
 	return exitSuccess
+}
+
+// unpackNoteInterval is how often import says that Windows is still
+// unpacking the tarball, which it does without a word for a minute or more.
+const unpackNoteInterval = 15 * time.Second
+
+// registerSayingProgress registers the tarball, and says every so often
+// while Windows unpacks it that it still does, so that a minute without a
+// line does not look like a hang.
+func (a *App) registerSayingProgress(name, tarballPath string, started time.Time) error {
+	ticks, stopTicks := a.unpackTicks()
+	done := make(chan struct{})
+	noted := make(chan struct{})
+	go func() {
+		defer close(noted)
+		for {
+			select {
+			case <-done:
+				return
+			case <-ticks:
+				a.stderrf("frostroot: still unpacking (%s)\n", formatElapsed(a.now().Sub(started)))
+			}
+		}
+	}()
+	err := a.wsl.Register(name, tarballPath)
+	stopTicks()
+	close(done)
+	<-noted // nothing else writes to stderr while a note may
+	return err
+}
+
+// importedUser is the user a new distribution starts as, and the wsl.conf
+// that named it.
+type importedUser struct {
+	name    string
+	uid     uint32
+	wslConf []byte
+}
+
+// distributionFacts is what import says of a distribution it registered,
+// each "" when the distribution did not say: its system, from
+// /etc/os-release, and the WSL version it runs under, from its kernel.
+type distributionFacts struct {
+	system     string
+	wslVersion string
+}
+
+// kernelCommand and osReleaseCommand are how import asks the new
+// distribution what it is.
+const (
+	kernelCommand    = "uname -r"
+	osReleaseCommand = "cat /etc/os-release"
+)
+
+// describeDistribution asks the registered distribution what it is. The
+// import is done by then, so a question it does not answer leaves its line
+// out of the summary and fails nothing.
+func (a *App) describeDistribution(ctx context.Context, name string) distributionFacts {
+	var facts distributionFacts
+	if output, status, err := a.launchInDistribution(ctx, name, kernelCommand); err == nil && status == 0 {
+		facts.wslVersion = wslVersionOfKernel(strings.TrimSpace(string(output)))
+	}
+	if output, status, err := a.launchInDistribution(ctx, name, osReleaseCommand); err == nil && status == 0 {
+		facts.system = osReleaseName(output)
+	}
+	return facts
+}
+
+// wslVersionOfKernel tells WSL 1 from WSL 2 by the kernel release the
+// distribution reports: WSL 1's is Windows' own, such as
+// 4.4.0-17763-Microsoft, and WSL 2's Microsoft's Linux, such as
+// 6.6.87.2-microsoft-standard-WSL2. Any other, a kernel of one's own, says
+// nothing.
+func wslVersionOfKernel(release string) string {
+	switch {
+	case strings.HasSuffix(release, "-Microsoft"):
+		return "1"
+	case strings.Contains(release, "microsoft-standard"), strings.HasSuffix(release, "WSL2"):
+		return "2"
+	}
+	return ""
+}
+
+// osReleaseName returns what os-release calls the system: PRETTY_NAME, or
+// NAME and VERSION without it. The file came out of the image, so what
+// this returns is fit to print and no more.
+func osReleaseName(content []byte) string {
+	values := map[string]string{}
+	for line := range strings.SplitSeq(string(content), "\n") {
+		key, value, isAssignment := strings.Cut(strings.TrimSpace(line), "=")
+		if !isAssignment {
+			continue
+		}
+		value = strings.TrimSpace(value)
+		if len(value) >= 2 && (value[0] == '"' || value[0] == '\'') && value[len(value)-1] == value[0] {
+			value = value[1 : len(value)-1]
+		}
+		values[key] = value
+	}
+	name := values["PRETTY_NAME"]
+	if name == "" {
+		name = strings.TrimSpace(values["NAME"] + " " + values["VERSION"])
+	}
+	return printableText(name, maxPrintedNameRunes)
+}
+
+// maxPrintedNameRunes bounds what import prints of a name the image gave.
+const maxPrintedNameRunes = 80
+
+// printableText keeps of text what a terminal prints as it is: no control
+// characters, escape sequences among them, and at most limit runes.
+func printableText(text string, limit int) string {
+	var kept []rune
+	for _, character := range text {
+		if unicode.IsControl(character) || !unicode.IsPrint(character) {
+			continue
+		}
+		if len(kept) == limit {
+			break
+		}
+		kept = append(kept, character)
+	}
+	return strings.TrimSpace(string(kept))
+}
+
+// importSummary is what import says once it registered a distribution:
+// what it is, how it starts, and how to start and remove it.
+func importSummary(name, installDir string, user importedUser, facts distributionFacts, took time.Duration) string {
+	var summary strings.Builder
+	fmt.Fprintf(&summary, "Registered %s, with its file system in %s.\n", name, installDir)
+	row := func(label, value string) {
+		if value != "" {
+			fmt.Fprintf(&summary, "  %-10s %s\n", label, value)
+		}
+	}
+	row("System", facts.system)
+	if facts.wslVersion != "" {
+		row("WSL", "version "+facts.wslVersion)
+	}
+	row("Starts as", fmt.Sprintf("%s (uid %d)", user.name, user.uid))
+	row("systemd", systemdLine(user.wslConf, facts.wslVersion))
+	row("Took", formatElapsed(took)+" to unpack and set up")
+	fmt.Fprintf(&summary, "Start it with:\n  wsl -d %s\n", name)
+	fmt.Fprintf(&summary, "Remove it with:\n  wsl --unregister %s\n  (on Windows 10 before version 1903: wslconfig /unregister %s)\n", name, name)
+	return summary.String()
+}
+
+// systemdLine says whether the image's wsl.conf asks for systemd, and what
+// WSL 1, which starts none, makes of that.
+func systemdLine(wslConf []byte, wslVersion string) string {
+	if wslConf == nil { // it could not be read, which import said already
+		return ""
+	}
+	value, _ := wslConfValue(wslConf, "boot", "systemd")
+	if !strings.EqualFold(value, "true") {
+		return "off: /etc/wsl.conf does not ask for it"
+	}
+	if wslVersion == "1" {
+		return "asked for by /etc/wsl.conf, but WSL 1 starts none: services start by hand"
+	}
+	return "on, as /etc/wsl.conf asks"
+}
+
+// formatElapsed says a duration in whole seconds, and in minutes and
+// seconds from a minute on.
+func formatElapsed(duration time.Duration) string {
+	seconds := int64(duration.Round(time.Second) / time.Second)
+	if seconds < 60 {
+		return fmt.Sprintf("%d s", seconds)
+	}
+	return fmt.Sprintf("%d min %d s", seconds/60, seconds%60)
 }
 
 // sameDirectory reports whether two paths name one directory, however each
@@ -599,56 +784,58 @@ func sameDirectory(first, second string) bool {
 }
 
 // configureDefaultUser makes the user the distribution's /etc/wsl.conf names
-// in [user] default the one it starts as, and returns that user's name.
-// Before it, the distribution starts as root, which is what stays when the
-// file names no one.
-func (a *App) configureDefaultUser(ctx context.Context, name string) (string, error) {
+// in [user] default the one it starts as, and returns that user, with the
+// file when it could be read. Before it, the distribution starts as root,
+// which is what stays when the file names no one.
+func (a *App) configureDefaultUser(ctx context.Context, name string) (importedUser, error) {
+	root := importedUser{name: rootUserName, uid: 0}
 	output, status, err := a.launchInDistribution(ctx, name, wslConfCommand)
 	if err != nil {
-		return "", fmt.Errorf("reading /etc/wsl.conf: %w", err)
+		return importedUser{}, fmt.Errorf("reading /etc/wsl.conf: %w", err)
 	}
 	switch status {
 	case 0:
 	case catFailedStatus:
 		a.stderrf("warning: /etc/wsl.conf could not be read (cat exited %d), so the distribution starts as root\n", status)
-		return rootUserName, nil
+		return root, nil
 	default:
 		// Not cat's own failure: the command did not run. On Windows 10
 		// 1809, import started from a shell inside one distribution
 		// registered the new one, and every command in it then exited
 		// 4294967295; that must not pass for a success that left root the
 		// default.
-		return "", fmt.Errorf("the new distribution ran no command (cat /etc/wsl.conf exited %d); Windows 10 before version 1903 starts no distribution from inside another, so if import was started from a WSL shell, start it from PowerShell or cmd instead", status)
+		return importedUser{}, fmt.Errorf("the new distribution ran no command (cat /etc/wsl.conf exited %d); Windows 10 before version 1903 starts no distribution from inside another, so if import was started from a WSL shell, start it from PowerShell or cmd instead", status)
 	}
+	root.wslConf = output
 	defaultUser, found := wslConfDefaultUser(output)
 	if !found {
 		a.stderrf("warning: /etc/wsl.conf names no default user in [user], so the distribution starts as root\n")
-		return rootUserName, nil
+		return root, nil
 	}
 	if defaultUser == rootUserName {
-		return rootUserName, nil
+		return root, nil
 	}
 	// The name came out of the image and goes into a command line, which
 	// WslLaunch may hand to a shell, so it is held to the user-name rule and
 	// quoted, as every value that reaches a shell is.
 	if err := recipe.CheckAccountName(defaultUser); err != nil {
-		return "", fmt.Errorf("/etc/wsl.conf names a default user frostroot does not pass to a command: %w", err)
+		return importedUser{}, fmt.Errorf("/etc/wsl.conf names a default user frostroot does not pass to a command: %w", err)
 	}
-	output, status, err = a.launchInDistribution(ctx, name, uidCommand(defaultUser))
+	uidOutput, status, err := a.launchInDistribution(ctx, name, uidCommand(defaultUser))
 	if err != nil {
-		return "", fmt.Errorf("asking the distribution for the uid of %s: %w", defaultUser, err)
+		return importedUser{}, fmt.Errorf("asking the distribution for the uid of %s: %w", defaultUser, err)
 	}
 	if status != 0 {
-		return "", fmt.Errorf("the distribution has no user %s, whom /etc/wsl.conf names as the default (id -u exited %d)", defaultUser, status)
+		return importedUser{}, fmt.Errorf("the distribution has no user %s, whom /etc/wsl.conf names as the default (id -u exited %d)", defaultUser, status)
 	}
-	uid, err := parseUID(output)
+	uid, err := parseUID(uidOutput)
 	if err != nil {
-		return "", fmt.Errorf("the uid of %s: %w", defaultUser, err)
+		return importedUser{}, fmt.Errorf("the uid of %s: %w", defaultUser, err)
 	}
 	if err := a.wsl.Configure(name, uid, wslapi.DefaultFlags); err != nil {
-		return "", fmt.Errorf("making %s the default user: %w", defaultUser, err)
+		return importedUser{}, fmt.Errorf("making %s the default user: %w", defaultUser, err)
 	}
-	return defaultUser, nil
+	return importedUser{name: defaultUser, uid: uid, wslConf: output}, nil
 }
 
 // uidCommand is how import asks the distribution for the uid of userName,
@@ -680,14 +867,19 @@ func parseUID(output []byte) (uint32, error) {
 }
 
 // wslConfDefaultUser returns the default key of the [user] section of a
-// wsl.conf, and whether there is one: section and key names in any case,
-// spaces around the "=", "#" and ";" comment lines, CRLF line ends, and a
-// value in double quotes. The last one counts, and an empty one names no
-// one. The file came out of an image, so what this returns is checked
-// before it is used.
+// wsl.conf, and whether there is one. An empty one names no one. The file
+// came out of an image, so what this returns is checked before it is used.
 func wslConfDefaultUser(content []byte) (string, bool) {
+	return wslConfValue(content, "user", "default")
+}
+
+// wslConfValue returns a key of a section of a wsl.conf, and whether there
+// is one: section and key names in any case, spaces around the "=", "#"
+// and ";" comment lines, CRLF line ends, and a value in double quotes. The
+// last one counts, and an empty one is none.
+func wslConfValue(content []byte, wantSection, wantKey string) (string, bool) {
 	section := ""
-	defaultUser, found := "", false
+	value, found := "", false
 	for line := range strings.SplitSeq(string(content), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || line[0] == '#' || line[0] == ';' {
@@ -700,17 +892,17 @@ func wslConfDefaultUser(content []byte) (string, bool) {
 			}
 			continue
 		}
-		key, value, hasValue := strings.Cut(line, "=")
-		if !hasValue || !strings.EqualFold(section, "user") || !strings.EqualFold(strings.TrimSpace(key), "default") {
+		key, lineValue, hasValue := strings.Cut(line, "=")
+		if !hasValue || !strings.EqualFold(section, wantSection) || !strings.EqualFold(strings.TrimSpace(key), wantKey) {
 			continue
 		}
-		value = strings.TrimSpace(value)
-		if len(value) >= 2 && value[0] == '"' && value[len(value)-1] == '"' {
-			value = value[1 : len(value)-1]
+		lineValue = strings.TrimSpace(lineValue)
+		if len(lineValue) >= 2 && lineValue[0] == '"' && lineValue[len(lineValue)-1] == '"' {
+			lineValue = lineValue[1 : len(lineValue)-1]
 		}
-		defaultUser, found = value, value != ""
+		value, found = lineValue, lineValue != ""
 	}
-	return defaultUser, found
+	return value, found
 }
 
 // undoRegistration unregisters the distribution after a failure, so that a
