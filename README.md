@@ -516,9 +516,11 @@ the image boots with systemd; third-party apt sources, picked from a catalog
 (deadsnakes, git-core, Docker, NodeSource, GitHub CLI, Kitware, LLVM, VS
 Code, the Ubuntu Toolchain test PPA, Go backports, Ansible, Azure CLI,
 Wireshark, Ettus UHD, ROS 2), plus a line for other PPAs as `owner/name`; then the packages, picked
-with Space from a catalog grouped by category (C/C++, Python, editors,
-tools...), and any other package of **the archive and the sources just
-chosen**, found by typing into a search over both, and Python packages found
+with Space from a catalog grouped by category (C/C++, Python, version
+control, editors, tools, languages, then C/C++ tools and libraries, Python
+tools, the command line, the network and more), and any other package of
+**the archive and the sources just chosen**, found by typing into a search
+over both, and Python packages found
 the same way in PyPI (see [Finding packages](#finding-packages)); and last
 the certificate files the image should trust, for a network that inspects
 TLS, each checked to be there and to be a certificate as you type. The
@@ -1040,7 +1042,7 @@ as for Fedora. frostroot checks both before it starts. The design is in the
 
 ## Finding packages
 
-The catalog on the Packages page is thirty-odd names. "Other packages", under
+The catalog on the Packages page is ninety names. "Other packages", under
 it, is the rest of the release: type, and the list shows the packages whose
 name or one-line description holds what you typed — the exact name first,
 then names that start with it, then the others, shorter names before longer.
