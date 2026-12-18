@@ -413,6 +413,22 @@ func TestCatalog(t *testing.T) {
 	if categories := Categories(distro.Ubuntu); !slices.Equal(categories[:2], []string{"C/C++", "Python"}) {
 		t.Errorf("categories = %q, want C/C++ first", categories)
 	}
+	// What a lab asks for besides a compiler, each by its family's name:
+	// tests and libraries for C++, the shell's tools and the network's.
+	offered := map[distro.Family][]string{
+		distro.Ubuntu: {"ccache", "lldb", "python3-dev", "ripgrep", "shellcheck", "bind9-dnsutils", "libssl-dev", "libgtest-dev", "nlohmann-json3-dev"},
+		distro.Fedora: {"ccache", "lldb", "python3-devel", "ripgrep", "ShellCheck", "bind-utils", "openssl-devel", "gtest-devel", "json-devel"},
+	}
+	for family, names := range offered {
+		for _, name := range names {
+			if !InCatalog(family, name) {
+				t.Errorf("%s's catalog does not offer %s", family, name)
+			}
+		}
+		if categories := Categories(family); !slices.Contains(categories, "Network") || !slices.Contains(categories, "Libraries") {
+			t.Errorf("%s's categories = %q, want Network and Libraries among them", family, categories)
+		}
+	}
 	// A family's catalog is its own: build-essential is Ubuntu's name.
 	if InCatalog(distro.Fedora, "build-essential") || !InCatalog(distro.Fedora, "gcc-c++") || InCatalog(distro.Ubuntu, "gcc-c++") {
 		t.Error("InCatalog does not keep to the family's catalog")
