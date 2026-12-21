@@ -722,3 +722,32 @@ root" looked at on a screen, and the README's WSL boot check by hand.
 Under WSL 2, systemd ended `degraded` and the user's session did not
 start, for Fedora 44 and Ubuntu 26.04 (#293); `wsl-boot` accepts
 `degraded`.
+
+v0.17.8 makes `capture` list what an installed Ubuntu set brought in
+(#301), makes `import` say what it does and what it registered (#300),
+and offers ninety packages per family in the catalog (#299). `capture`
+had left rsync out of a real machine's recipe: `ubuntu-wsl` and
+`ubuntu-standard` bring it in, and apt marks it automatic. Its release
+(run 50781049501, 2026-12-21) rebuilt no image and passed in one run,
+and CI's integration job passed on its commit. The E2E workflow at
+`6301013` (run 50750215614) passed all 34 of its runs, both halves of
+`cross-host-identical` among them; its `no-build-leaks` job passed on a
+second attempt, the first having stopped before the scenario, on a 403
+a runner's `apt-get update` got from packages.microsoft.com. In that
+run `capture-roundtrip` passed its 18 checks for 24.04 and for 26.04:
+it built an image with `ubuntu-standard`, captured it, and found rsync
+and wget in the recipe and no set. Between `6301013` and the tag, only
+one test's expectation and the version changed. From the published
+release, on the Windows 10 Enterprise LTSC 2019 (1809) PC with only
+WSL 1: the zip's SHA-256 was the one `SHA256SUMS` gives, and
+`frostroot.exe version` said `0.17.8 (commit 628d695, 2026-12-21)`.
+There, `frostroot.exe import` of a 24.04 tarball of 136 MB exited 0 in
+28 seconds. It said that it left out 2 ACL records, copied in 8
+seconds, and that Windows unpacked in 18; its summary named Ubuntu
+24.04.5 LTS, WSL version 1, the user `student` with uid 1000, and
+systemd asked for where WSL 1 starts none. The distribution then
+started as `student`, uid 1000, and was removed. Not done for this
+version: `capture` on the machine the report came from, an image built
+from a captured desktop machine, `import` under WSL 2, anything on the
+Windows 11 laptop, a build from the published release, and
+`scripts/mutate.sh` for the capture fix.
