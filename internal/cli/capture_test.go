@@ -616,7 +616,8 @@ func TestCaptureSaysWhatCameWithAMetapackage(t *testing.T) {
 	}
 	for _, wantText := range []string{
 		"6 packages installed, 3 asked for",
-		"2 of the packages asked for came with a set the recipe does not name\n(ubuntu-wsl). They are listed by name.\n",
+		"2 of the packages asked for came with a set the recipe does not name\n",
+		"(ubuntu-wsl). They are listed by name.\n", // the plain interface indents the page
 	} {
 		if !strings.Contains(stdout, wantText) {
 			t.Errorf("stdout lacks %q:\n%s", wantText, stdout)
