@@ -103,8 +103,17 @@ recovers that from apt's own bookkeeping:
    priority `required` or `important` (the `--variant=important` base),
    frostroot's provisioning essentials (`builder.EssentialPackages`), and
    the metapackages `ubuntu-minimal`, `ubuntu-standard`, `ubuntu-wsl`,
-   `ubuntu-server`, `ubuntu-desktop*` (their content is base or reported
-   separately).
+   `ubuntu-server`, `ubuntu-desktop*`. A recipe names no set: it would hide
+   what the image holds. Their content is not all base, though, and apt
+   marks what a set depends on or recommends as automatic, so step 2 took
+   it out: `rsync`, `wget` and `man-db` were in no recipe captured from a
+   stock WSL distribution (found on a real machine, 2026-12-21). So what an
+   installed set names in `Pre-Depends`, `Depends` and `Recommends`, every
+   alternative, is listed by name when it is installed, automatic or not,
+   under the other rules of this step; the report says how many names
+   those are and which sets brought them in. A machine package among them
+   (`plymouth`, the `cloud-initramfs-*` hooks, `multipath-tools`) is left
+   out and reported with the kernel and the bootloader.
 4. What remains is `packages.include`, sorted. Names that fail the package
    rule (there should be none; dpkg enforces the same grammar) are dropped
    and reported.

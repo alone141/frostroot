@@ -842,6 +842,9 @@ func TestCaptureLeavesOutPackagesThatBelongToTheMachine(t *testing.T) {
 		"intel-microcode", "amd64-microcode", "nvidia-driver-550", "nvidia-dkms-550",
 		"ubuntu-drivers-common", "efibootmgr", "os-prober", "initramfs-tools",
 		"cryptsetup-initramfs", "mdadm", "lvm2",
+		"plymouth", "plymouth-theme-ubuntu-text", "friendly-recovery", "overlayroot",
+		"cloud-initramfs-copymods", "multipath-tools", "open-iscsi", "bcache-tools",
+		"fwupd", "open-vm-tools", "lxd-agent-loader",
 	}
 	// linux-tools-* is perf and friends, useful inside WSL: a bare "linux-"
 	// prefix would sweep it up with the kernel, and must not.
@@ -1111,5 +1114,134 @@ func TestSourcesForRecipeCarriesEveryKeyringSignedByNames(t *testing.T) {
 	carried, left = systemRoot(root).sourcesForRecipe("noble")
 	if len(carried) != 0 || len(left) != 1 || !strings.Contains(left[0].reason, "gone.gpg could not be read") {
 		t.Errorf("carried %+v, left %+v; want the missing keyring reported", carried, left)
+	}
+}
+
+// stockWSLStatus is the dpkg status of Ubuntu's own WSL image after someone
+// installed git: the three sets it is made of, what they depend on and
+// recommend as dpkg records it, and the marks apt keeps beside it.
+func stockWSLStatus() (status, extendedStates string) {
+	status = dpkgStanza("dpkg", "required", installed) +
+		dpkgStanza("sudo", "important", installed) +
+		dpkgStanza("ubuntu-minimal", "optional", installed, "Depends: sudo, dpkg (>= 1.15)") +
+		dpkgStanza("ubuntu-standard", "optional", installed, "Depends: rsync, lshw, wget", "Recommends: plymouth, nano | vim-tiny") +
+		dpkgStanza("ubuntu-wsl", "optional", installed,
+			"Pre-Depends: dpkg (>= 1.15.7.2)",
+			"Depends: rsync, wget (>= 1.0), man-db:any, dbus-x11 | dbus-broker,",
+			" libpam-systemd",
+			"Recommends: snapd, nano") +
+		dpkgStanza("rsync", "optional", installed) +
+		dpkgStanza("libpopt0", "optional", installed) + // rsync's own dependency
+		dpkgStanza("lshw", "optional", installed) +
+		dpkgStanza("wget", "optional", installed) +
+		dpkgStanza("man-db", "optional", installed) +
+		dpkgStanza("dbus-x11", "optional", installed) +
+		dpkgStanza("libpam-systemd", "optional", installed) +
+		dpkgStanza("nano", "optional", installed) +
+		dpkgStanza("plymouth", "optional", installed) +
+		dpkgStanza("git", "optional", installed)
+	// snapd, which ubuntu-wsl recommends, was removed, and vim-tiny and
+	// dbus-broker were never there.
+	for _, name := range []string{"sudo", "rsync", "libpopt0", "lshw", "wget", "man-db", "dbus-x11", "libpam-systemd", "nano", "plymouth"} {
+		extendedStates += "Package: " + name + "\nArchitecture: amd64\nAuto-Installed: 1\n\n"
+	}
+	return status, extendedStates
+}
+
+// TestCaptureListsWhatAMetapackageBroughtIn: Ubuntu's own images are made of
+// sets, ubuntu-minimal, ubuntu-standard and ubuntu-wsl among them, and apt
+// marks everything such a set depends on as automatic. Capture names no set
+// in a recipe and listed nothing automatic, so rsync, wget and man-db, which
+// every stock WSL image has, were in no captured recipe, and nothing said
+// so. What an installed set brought in is listed by name.
+func TestCaptureListsWhatAMetapackageBroughtIn(t *testing.T) {
+	status, extendedStates := stockWSLStatus()
+	snapshot, err := Read(buildRoot(t, map[string]string{
+		"etc/os-release":              "ID=ubuntu\nVERSION_ID=\"24.04\"\n",
+		"etc/hostname":                "wsl\n",
+		"etc/passwd":                  "root:x:0:0::/root:/bin/bash\nmelik:x:1000:1000::/home/melik:/bin/bash\n",
+		"var/lib/dpkg/status":         status,
+		"var/lib/apt/extended_states": extendedStates,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// git was asked for. The rest came with a set: every alternative that
+	// is installed, without its version or architecture, a continuation
+	// line's too. libpopt0 is rsync's own dependency and comes with it;
+	// sudo is in the base; snapd is not installed; plymouth belongs to the
+	// machine; and no set is named.
+	want := []string{"dbus-x11", "git", "libpam-systemd", "lshw", "man-db", "nano", "rsync", "wget"}
+	if !slices.Equal(snapshot.Packages, want) {
+		t.Errorf("packages = %q, want %q", snapshot.Packages, want)
+	}
+	wantFromSets := []string{"dbus-x11", "libpam-systemd", "lshw", "man-db", "nano", "rsync", "wget"}
+	if !slices.Equal(snapshot.FromMetapackages, wantFromSets) {
+		t.Errorf("from metapackages = %q, want %q", snapshot.FromMetapackages, wantFromSets)
+	}
+	// ubuntu-minimal is installed and brought in nothing the base lacks.
+	if wantSets := []string{"ubuntu-standard", "ubuntu-wsl"}; !slices.Equal(snapshot.Metapackages, wantSets) {
+		t.Errorf("metapackages = %q, want %q", snapshot.Metapackages, wantSets)
+	}
+	wantNote := "7 of those came with ubuntu-standard, ubuntu-wsl: "
+	if !slices.ContainsFunc(snapshot.Evidence, func(line string) bool { return strings.HasPrefix(line, wantNote) }) {
+		t.Errorf("the report should say what came with a set, as %q: %q", wantNote, snapshot.Evidence)
+	}
+	if !strings.Contains(snapshot.Report(), "- "+wantNote) {
+		t.Errorf("the report lacks %q:\n%s", wantNote, snapshot.Report())
+	}
+	if machine := snapshot.Finding(AreaMachinePackages); !slices.Equal(machine.Examples, []string{"plymouth"}) {
+		t.Errorf("machine packages = %+v, want plymouth, which ubuntu-standard recommends, reported as left out", machine)
+	}
+	if problems := recipe.Validate(snapshot.Recipe()); len(problems) != 0 {
+		t.Errorf("the captured recipe does not validate: %v", problems)
+	}
+}
+
+// Without a set installed nothing changes: an automatic package is a
+// dependency of something the recipe names, and comes with it.
+func TestCaptureListsNothingAutomaticWithoutAMetapackage(t *testing.T) {
+	status, extendedStates := stockWSLStatus()
+	for _, set := range metapackages {
+		status = strings.ReplaceAll(status, "Package: "+set+"\nStatus: "+installed, "Package: "+set+"\nStatus: deinstall ok config-files")
+	}
+	snapshot, err := Read(buildRoot(t, map[string]string{
+		"etc/os-release":              "ID=ubuntu\nVERSION_ID=\"24.04\"\n",
+		"etc/hostname":                "wsl\n",
+		"etc/passwd":                  "root:x:0:0::/root:/bin/bash\nmelik:x:1000:1000::/home/melik:/bin/bash\n",
+		"var/lib/dpkg/status":         status,
+		"var/lib/apt/extended_states": extendedStates,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"git"}; !slices.Equal(snapshot.Packages, want) {
+		t.Errorf("packages = %q, want %q: a removed set brings in nothing", snapshot.Packages, want)
+	}
+	if len(snapshot.FromMetapackages) != 0 || len(snapshot.Metapackages) != 0 {
+		t.Errorf("from metapackages = %q of %q, want none", snapshot.FromMetapackages, snapshot.Metapackages)
+	}
+	if slices.ContainsFunc(snapshot.Evidence, func(line string) bool { return strings.Contains(line, "came with") }) {
+		t.Errorf("the report names a set that is not installed: %q", snapshot.Evidence)
+	}
+}
+
+func TestDependencyNames(t *testing.T) {
+	cases := []struct {
+		fields []string
+		want   []string
+	}{
+		{fields: []string{"rsync, wget"}, want: []string{"rsync", "wget"}},
+		{fields: []string{"wget (>= 1.0), man-db:any"}, want: []string{"wget", "man-db"}},
+		{fields: []string{"dbus-x11 | dbus-broker (>= 30) | dbus:amd64"}, want: []string{"dbus-x11", "dbus-broker", "dbus"}},
+		{fields: []string{"a,\nb (>= 1),\nc"}, want: []string{"a", "b", "c"}},
+		{fields: []string{"a", "", "b(= 2)"}, want: []string{"a", "b"}},
+		{fields: []string{" , | ,"}, want: nil},
+		{fields: nil, want: nil},
+	}
+	for _, c := range cases {
+		if got := dependencyNames(c.fields...); !slices.Equal(got, c.want) {
+			t.Errorf("dependencyNames(%q) = %q, want %q", c.fields, got, c.want)
+		}
 	}
 }

@@ -1587,10 +1587,21 @@ form with those values, and writes the recipe. On Windows itself it exits
 
 It recovers what you asked for, not the dependency closure: apt remembers
 which packages were installed automatically, and `capture` drops those, the
-base system and frostroot's own essentials. The user comes from
-`/etc/wsl.conf` or the first ordinary account, sudo from the `sudo` group,
-timezone and locale from `/etc/timezone` and `/etc/default/locale`, the
-image name from the hostname. Third-party apt sources that have a signing
+base system and frostroot's own essentials. One kind of automatic package
+it keeps: what Ubuntu's own sets brought in. An Ubuntu installation is made
+of `ubuntu-minimal`, `ubuntu-standard` and `ubuntu-wsl`, `ubuntu-server` or
+`ubuntu-desktop`, and apt marks everything such a set depends on or
+recommends as automatic: `rsync`, `wget` and `man-db` on a stock WSL
+distribution. A recipe names no set, so `capture` lists by name what an
+installed one brought in and the machine still has, and says how many names
+those are and which sets they came with, on its first page and in the
+report. A machine installed as a desktop lists its desktop that way too:
+read the list before you build, and take out what the image has no use for.
+
+The user comes from `/etc/wsl.conf` or the first ordinary account, sudo
+from the `sudo` group, timezone and locale from `/etc/timezone` and
+`/etc/default/locale`, the image name from the hostname. Third-party apt
+sources that have a signing
 key (`signed-by` in a `.list` file, `Signed-By` in a `.sources` file, as a
 key file or inline) become `[[sources]]` entries, with their keys saved
 under `keys/`; sources without one, and flat repositories, are reported.
@@ -1605,11 +1616,12 @@ a certificate only found there is reported instead, with what to do about it.
 
 A machine installed from the Ubuntu installer needs two things said about
 it. Its package list is long, because the installer marks much of its seed
-as manually installed and capture cannot tell those from what you chose.
+as manually installed and capture cannot tell those from what you chose,
+and because what its sets brought in is listed by name.
 And its kernel, bootloader, firmware and drivers — `linux-image-*`,
 `grub-*`, `linux-firmware`, `*-microcode`, `nvidia-driver-*`, `mdadm`,
-`lvm2` and the rest — belong to the machine, not to an image: WSL supplies
-its own kernel and has no bootloader or disks to assemble. Capture leaves
+`lvm2`, `plymouth`, the `cloud-initramfs-*` hooks and the rest — belong to
+the machine, not to an image: WSL supplies its own kernel and has no bootloader or disks to assemble. Capture leaves
 those out and lists every one under "Packages that belong to the machine",
 so you can put back any you meant. `linux-tools-*` is not among them: perf
 is useful inside WSL. Snaps stay report-only.
