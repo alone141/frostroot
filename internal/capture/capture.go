@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"frostroot/internal/builder"
 	"frostroot/internal/distro"
@@ -52,7 +53,14 @@ type Snapshot struct {
 	Systemd   bool
 	Locale    string
 	Timezone  string
-	Packages  []string // packages asked for, sorted
+	Packages  []string // packages the recipe names, sorted
+	// Metapackages are the sets of Ubuntu's that the recipe does not name
+	// and whose packages it lists instead, sorted.
+	Metapackages []string
+	// FromMetapackages are those of Packages that nobody asked for by name:
+	// apt marks them automatic, and they are listed because one of
+	// Metapackages brought them in.
+	FromMetapackages []string
 	// Sources are the machine's third-party apt sources the recipe can hold,
 	// and Keys their signing keys, armored, by source name.
 	Sources []recipe.Source
@@ -123,13 +131,18 @@ func Read(rootDir string) (Snapshot, error) {
 	if err != nil {
 		return Snapshot{}, err
 	}
-	requested, dropped, machinePackages := requestedPackages(installed, auto)
-	snapshot.Packages = requested
+	members := membersOfMetapackages(installed)
+	requested, fromSets, dropped, machinePackages := requestedPackages(installed, auto, members)
+	sets := setsOf(fromSets, members)
+	snapshot.Packages, snapshot.Metapackages, snapshot.FromMetapackages = requested, sets, fromSets
 	switch {
 	case haveAutoMarks:
 		snapshot.note("%d packages asked for, of %d installed (apt's automatic marks in /%s)", len(requested), len(installed), extendedStatesPath)
 	default:
 		snapshot.note("%d packages listed, of %d installed: apt kept no record of which were automatic, so every non-base package is included; the recipe rebuilds the same set but is verbose", len(requested), len(installed))
+	}
+	if len(fromSets) > 0 {
+		snapshot.note("%d of those came with %s: apt marks what such a set brings in as automatic, and a recipe does not name the set, so they are listed by name", len(fromSets), strings.Join(sets, ", "))
 	}
 	if len(dropped) > 0 {
 		snapshot.note("dropped %d installed names that are not valid apt package names: %v", len(dropped), dropped)

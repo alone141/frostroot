@@ -580,3 +580,53 @@ func TestCaptureLeavesARecipeThatAppearedWhileTheFormWasOpen(t *testing.T) {
 		t.Errorf("a capture that wrote no recipe wrote a report: %v", err)
 	}
 }
+
+// TestCaptureSaysWhatCameWithAMetapackage: a stock Ubuntu's rsync is there
+// because ubuntu-wsl depends on it, and apt marks it automatic. The recipe
+// names it, and the first page says how many names are there for a set and
+// which, so that a long list is no surprise.
+func TestCaptureSaysWhatCameWithAMetapackage(t *testing.T) {
+	root := fakeUbuntuRoot(t, "24.04")
+	for relative, content := range map[string]string{
+		"var/lib/dpkg/status": "Package: dpkg\nStatus: install ok installed\nPriority: required\nArchitecture: amd64\n\n" +
+			"Package: git\nStatus: install ok installed\nPriority: optional\nArchitecture: amd64\n\n" +
+			"Package: ubuntu-wsl\nStatus: install ok installed\nPriority: optional\nArchitecture: amd64\nDepends: rsync, wget (>= 1.0)\n\n" +
+			"Package: rsync\nStatus: install ok installed\nPriority: optional\nArchitecture: amd64\n\n" +
+			"Package: wget\nStatus: install ok installed\nPriority: optional\nArchitecture: amd64\n\n" +
+			"Package: libpopt0\nStatus: install ok installed\nPriority: optional\nArchitecture: amd64\n\n",
+		"var/lib/apt/extended_states": "Package: rsync\nArchitecture: amd64\nAuto-Installed: 1\n\n" +
+			"Package: wget\nArchitecture: amd64\nAuto-Installed: 1\n\n" +
+			"Package: libpopt0\nArchitecture: amd64\nAuto-Installed: 1\n\n",
+	} {
+		path := filepath.Join(root, filepath.FromSlash(relative))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	recipeDir := t.TempDir()
+	exitCode, stdout, stderr := runCaptureWithAnswers(recipeDir, root, nil)
+	if exitCode != exitSuccess {
+		t.Fatalf("exit code = %d, stderr %s", exitCode, stderr)
+	}
+	if want, got := []string{"git", "rsync", "wget"}, loadWrittenRecipe(t, recipeDir).Packages.Include; !slices.Equal(got, want) {
+		t.Errorf("packages = %q, want %q", got, want)
+	}
+	for _, wantText := range []string{
+		"6 packages installed, 3 asked for",
+		"2 of the packages asked for came with a set the recipe does not name\n(ubuntu-wsl). They are listed by name.\n",
+	} {
+		if !strings.Contains(stdout, wantText) {
+			t.Errorf("stdout lacks %q:\n%s", wantText, stdout)
+		}
+	}
+	report, err := os.ReadFile(filepath.Join(recipeDir, captureReportFileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wantText := "- 2 of those came with ubuntu-wsl: "; !strings.Contains(string(report), wantText) {
+		t.Errorf("report lacks %q:\n%s", wantText, report)
+	}
+}

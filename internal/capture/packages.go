@@ -28,8 +28,13 @@ const (
 // Priorities that --variant=important installs without being asked.
 var basePriorities = []string{"required", "important"}
 
-// metapackages pull in sets frostroot either provides or reports on its
-// own; listing them in a recipe would hide what they contain.
+// metapackages are the sets an Ubuntu installation is made of. A recipe does
+// not name one: it would hide what the image holds, and bring in whatever
+// the set has become by the day of the build. What an installed one brought
+// in is listed by name instead (membersOfMetapackages): apt marks those
+// packages automatic, so nothing else would list them, and rsync, wget and
+// man-db, which ubuntu-standard and ubuntu-wsl depend on, once went missing
+// from every recipe captured from a stock Ubuntu.
 var metapackages = []string{"ubuntu-minimal", "ubuntu-standard", "ubuntu-wsl", "ubuntu-server", "ubuntu-desktop", "ubuntu-desktop-minimal"}
 
 // conffile is one configuration file a package owns, with the checksum of
@@ -45,6 +50,9 @@ type installedPackage struct {
 	priority  string
 	arch      string
 	conffiles []conffile
+	// brings names what a metapackage depends on and recommends, every
+	// alternative of each; it is read for no other package.
+	brings []string
 }
 
 // installedPackages reads the dpkg status and returns the packages whose
@@ -74,6 +82,9 @@ func (root systemRoot) installedPackages() (packages []installedPackage, found b
 			if len(fields) >= 2 && fields[1] != "obsolete" {
 				installed.conffiles = append(installed.conffiles, conffile{path: fields[0], md5: fields[1]})
 			}
+		}
+		if slices.Contains(metapackages, installed.name) {
+			installed.brings = dependencyNames(entry["Pre-Depends"], entry["Depends"], entry["Recommends"])
 		}
 		packages = append(packages, installed)
 	}
@@ -121,10 +132,15 @@ var (
 	machinePackageNames = []string{
 		"linux-firmware", "shim-signed", "ubuntu-drivers-common", "efibootmgr",
 		"os-prober", "initramfs-tools", "cryptsetup-initramfs", "mdadm", "lvm2",
+		// What ubuntu-standard and ubuntu-server bring to a machine that
+		// boots: the splash and the recovery menu, initramfs hooks, storage
+		// the kernel assembles, firmware updates and hypervisors' agents.
+		"plymouth", "friendly-recovery", "overlayroot", "multipath-tools",
+		"open-iscsi", "bcache-tools", "fwupd", "open-vm-tools", "lxd-agent-loader",
 	}
 	machinePackagePrefixes = []string{
 		"linux-image-", "linux-headers-", "linux-modules-", "linux-generic",
-		"grub-", "nvidia-driver-", "nvidia-dkms-",
+		"grub-", "nvidia-driver-", "nvidia-dkms-", "plymouth-", "cloud-initramfs-",
 	}
 	machinePackageSuffixes = []string{"-microcode"}
 )
@@ -148,15 +164,70 @@ func belongsToTheMachine(name string) bool {
 	return false
 }
 
-// requestedPackages returns the packages someone asked for, in name order:
-// installed, not automatic, not part of the base a build provides anyway.
-// dropped lists names that fail the recipe's package rule, and machine lists
-// the ones that belong to the hardware; both are reported rather than
-// written, since the form's free-text field has no "present but unselected".
-func requestedPackages(installed []installedPackage, auto map[string]bool) (requested, dropped, machine []string) {
+// dependencyNames returns the package names that dependency fields of a
+// status stanza list, every alternative of each, without versions and
+// architectures: "a (>= 1), b:any | c" names a, b and c.
+func dependencyNames(fields ...string) []string {
+	var names []string
+	for _, field := range fields {
+		for _, clause := range strings.FieldsFunc(field, func(r rune) bool { return r == ',' || r == '|' }) {
+			name := strings.TrimSpace(clause)
+			if end := strings.IndexAny(name, " \t\n(["); end >= 0 {
+				name = name[:end]
+			}
+			name, _, _ = strings.Cut(name, ":")
+			if name != "" {
+				names = append(names, name)
+			}
+		}
+	}
+	return names
+}
+
+// membersOfMetapackages returns, for every name an installed metapackage
+// depends on or recommends, the metapackages that name it, in name order.
+func membersOfMetapackages(installed []installedPackage) map[string][]string {
+	members := map[string][]string{}
 	for _, pkg := range installed {
+		if !slices.Contains(metapackages, pkg.name) {
+			continue
+		}
+		for _, name := range pkg.brings {
+			if !slices.Contains(members[name], pkg.name) {
+				members[name] = append(members[name], pkg.name)
+			}
+		}
+	}
+	return members
+}
+
+// setsOf returns the metapackages that brought in any of names, sorted.
+func setsOf(names []string, members map[string][]string) []string {
+	var sets []string
+	for _, name := range names {
+		for _, set := range members[name] {
+			if !slices.Contains(sets, set) {
+				sets = append(sets, set)
+			}
+		}
+	}
+	slices.Sort(sets)
+	return sets
+}
+
+// requestedPackages returns the packages a recipe has to name, in name
+// order: installed, not part of the base a build provides anyway, and
+// either not automatic or brought in by a metapackage, whose members apt
+// marks automatic and the recipe has no other name for. fromSets lists
+// those of requested that are there for a metapackage alone. dropped lists
+// names that fail the recipe's package rule, and machine lists the ones
+// that belong to the hardware; both are reported rather than written, since
+// the form's free-text field has no "present but unselected".
+func requestedPackages(installed []installedPackage, auto map[string]bool, members map[string][]string) (requested, fromSets, dropped, machine []string) {
+	for _, pkg := range installed {
+		ofASet := auto[pkg.name] && len(members[pkg.name]) > 0
 		switch {
-		case auto[pkg.name],
+		case auto[pkg.name] && !ofASet,
 			slices.Contains(basePriorities, pkg.priority),
 			slices.Contains(builder.EssentialPackages, pkg.name),
 			slices.Contains(metapackages, pkg.name):
@@ -171,8 +242,11 @@ func requestedPackages(installed []installedPackage, auto map[string]bool) (requ
 			continue
 		}
 		requested = append(requested, pkg.name)
+		if ofASet {
+			fromSets = append(fromSets, pkg.name)
+		}
 	}
-	return requested, dropped, machine
+	return requested, fromSets, dropped, machine
 }
 
 // dpkgArchitecture returns the architecture of the dpkg package itself,

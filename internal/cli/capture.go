@@ -155,6 +155,9 @@ func captureNoteText(snapshot capture.Snapshot) string {
 		fmt.Fprintf(&text, ", %d certificate authorities", count)
 	}
 	text.WriteString(".\n")
+	if count := len(snapshot.FromMetapackages); count > 0 {
+		fmt.Fprintf(&text, "\n%d of the packages asked for came with a set the recipe does not name\n(%s). They are listed by name.\n", count, strings.Join(snapshot.Metapackages, ", "))
+	}
 	if machine := snapshot.Finding(capture.AreaMachinePackages); machine.Count > 0 {
 		fmt.Fprintf(&text, "\n%d packages belong to the machine, not the image (kernel, bootloader, firmware,\ndrivers). They are left out; the report lists every one.\n", machine.Count)
 	}
