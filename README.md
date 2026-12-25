@@ -2196,7 +2196,7 @@ What was run for real, release by release since v0.1.0, is recorded in
 | Document | What it is |
 |---|---|
 | [AGENTS.md](AGENTS.md) | For AI models and anyone new: the commands, the design rules that are easy to break, where the project's state lives. |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | The code standard: names, errors, design, comments, tests, commits. |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Who writes the code (language models only), and the code standard: names, errors, design, comments, tests, commits. |
 | [End-to-end scenarios](scripts/e2e/README.md) | What each real-build scenario proves, and how to write one. |
 | [Verification record](docs/VERIFICATION.md) | What was run for real, release by release: the boot checks, the scenarios and CI. |
 | [Design spec](docs/superpowers/specs/2026-09-14-frostroot-design.md) | Source of truth for v1: recipe, lock, tarball, build pipeline. |
@@ -2262,6 +2262,13 @@ testdata/           recipe fixtures
 scripts/            check.sh (every check before a push), integration.sh, mutate.sh, guest-image.sh (rebuild the guest image and check it against the pin), qemu-build.sh and windows-zip.sh (the Windows zip's qemu folder, built from QEMU's pinned release tarball in MSYS2, and the zip), and wsl.sh/wsl.ps1 to run any of them in WSL from Windows
 scripts/e2e/        real-build scenarios that check themselves: byte identity, what reaches the image, trust, the form in a terminal
 ```
+
+## Contributing
+
+Code in frostroot is written by large language models, and pull requests
+with hand-written code are not accepted. Bug reports, ideas, reviews and
+documentation from people are welcome. [CONTRIBUTING.md](CONTRIBUTING.md)
+has the whole rule and the code standard.
 
 ## License
 

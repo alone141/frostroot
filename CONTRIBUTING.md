@@ -9,6 +9,33 @@ state lives; it is written for AI models, and holds for everyone.
 
 If this document and the code disagree, fix one of them in the same change.
 
+## Who writes the code
+
+**Large language models write all of frostroot's code. A pull request with
+code a person wrote by hand is not accepted, however small or correct it
+is.** All the code already here was written this way.
+
+Code is everything that is compiled or run: Go, the pages, scripts, tests,
+workflows and their configuration. What a tool generates, such as `gofmt`'s
+formatting, `go.sum` or a Dependabot update, is fine, since nobody typed it.
+
+People do everything else, and all of it is welcome:
+
+- report bugs and ask for features; an issue needs no code, and code in one
+  is read as a description of the fix
+- direct a model, and send what it wrote
+- review, and test on real machines
+- write and correct documentation, by hand or not
+
+If you send a model's work, you answer for it: read it, run
+`scripts/check.sh`, and be sure you may contribute it under the
+[MIT license](LICENSE). Name the model or tool in the pull request. To
+change a line in review, ask the model for the change instead of typing it.
+
+Nobody runs a detector over your pull request, because none is reliable.
+The rule rests on your word. It covers this repository only: the license
+lets you change your own copy however you like.
+
 ## Before you push
 
 ```sh
