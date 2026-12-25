@@ -487,6 +487,10 @@ Hand-typed alternatives break in ways that are easy to miss:
 
 ## Working agreements
 
+- Only language models write code here, by the owner's decision of
+  2026-12-25; CONTRIBUTING.md's "Who writes the code" is the rule. Don't
+  ask a person to type a fix, and don't commit code one typed: write the
+  change yourself from what it shows.
 - A branch per change, and a pull request into `master`. Never commit to
   `master` directly.
 - CI runs only on pull requests and on pushes to `master`, so open the PR
